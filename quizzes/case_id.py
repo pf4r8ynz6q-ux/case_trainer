@@ -1,0 +1,37 @@
+"""Quiz plugin for identifying grammatical cases from sentence phrases."""
+from core import Quiz, register
+
+CASE_MAPPINGS = (
+    ("Nominativ", "nom n"),
+    ("Akkusativ", "akk a"),
+    ("Dativ", "dat d"),
+    ("Genitiv", "gen g"),
+)
+ALIASES = {}
+for full_name, short_names in CASE_MAPPINGS:
+    for alias in [full_name.lower()] + short_names.split():
+        ALIASES[alias] = full_name
+
+
+@register
+class CaseID(Quiz):
+    """Which case is the [bracketed] phrase in? Answer: nom / akk / dat / gen (or full name)."""
+
+    type_id = "case_id"
+    type_name = "Identify the case"
+    instructions = "Which case is the [bracketed] phrase?  (nom / akk / dat / gen)"
+
+    def parse(self, line):
+        """Parse question line and normalize the target case answer."""
+        question = super().parse(line)
+        question["answer"] = ALIASES[question["answer"].strip().lower()]
+        question["tags"]["case"] = question["answer"]
+        return question
+
+    def n_inputs(self, _question):
+        """Return the number of input fields required (always 1 for case ID)."""
+        return 1
+
+    def check(self, question, given):
+        """Validate the submitted answer against accepted case aliases."""
+        return ALIASES.get(given[0].strip().lower()) == question["answer"]
