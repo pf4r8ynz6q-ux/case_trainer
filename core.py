@@ -1,6 +1,7 @@
 """Core logic (no GUI): config, quiz base class, plugin registry, history."""
 import configparser
 from datetime import datetime
+import importlib
 import importlib.util
 import json
 from pathlib import Path
@@ -252,7 +253,7 @@ class History:
 def load_plugins():
     """Load built-in and external quiz plugins from the plugins directory."""
     try:
-        import quizzes  # pylint: disable=import-outside-toplevel,unused-import # noqa: F401
+        importlib.import_module("quizzes")
     except ImportError:
         pass
 
