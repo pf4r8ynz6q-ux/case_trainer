@@ -8,7 +8,7 @@ Run it on your own computer (it needs internet access). Python 3.9+, standard li
     python tools/check_vocab_dwds.py --word Kassenbon     # first test: shows what was parsed
     python tools/check_vocab_dwds.py --selftest           # parser self-test (no internet)
     python tools/check_vocab_dwds.py                      # check every noun in content/<lang>/
-    python tools/check_vocab_dwds.py --deck vocab_b1 --limit 20 # only decks whose file name has "vocab_b1"
+    python tools/check_vocab_dwds.py --deck vocab_b1 --limit 20   # only decks named like that
 
 Be polite to the DWDS server: the default is one request per second, results are cached in
 ``tools/dwds_cache.json`` (so a second run is fast and an interrupted run can be resumed).
@@ -205,16 +205,20 @@ def compare(card, result):
     matching = [e for e in entries if article in e["genders"]]
     if not matching:
         return "GENDER_DIFFERS", shown_gender, shown_plural
-    expected = card["plural"].strip()
+    return _plural_status(card["plural"].strip(), matching), shown_gender, shown_plural
+
+
+def _plural_status(expected, matching):
+    """Compare the plural written on the card with the plurals DWDS lists for the noun."""
     if expected in NO_PLURAL:
         listed = any(plural_set(e["plural"]) for e in matching)
-        return ("PLURAL_LISTED_BY_DWDS" if listed else "OK"), shown_gender, shown_plural
+        return "PLURAL_LISTED_BY_DWDS" if listed else "OK"
     wanted = expected.lower()
     if wanted.startswith("die "):
         wanted = wanted[4:]
     if any(wanted in plural_set(e["plural"]) for e in matching):
-        return "OK", shown_gender, shown_plural
-    return "PLURAL_DIFFERS", shown_gender, shown_plural
+        return "OK"
+    return "PLURAL_DIFFERS"
 
 
 # ---------------------------------------------------------------- command line
@@ -275,14 +279,19 @@ def run(args, fetcher=fetch_page):
         if failures >= 5:
             print("Stopping: 5 failed requests in a row (blocked, offline or rate-limited).")
             break
+    write_report(rows)
+    return rows
+
+
+def write_report(rows):
+    """Write the CSV report and print the summary line."""
     with open(REPORT_FILE, "w", newline="", encoding="utf-8-sig") as handle:
         writer = csv.writer(handle)
         writer.writerow(["deck", "english", "card", "card_plural", "dwds_gender",
                          "dwds_plural", "status"])
         writer.writerows(rows)
-    problems = sum(1 for r in rows if r[-1] != "OK")
+    problems = sum(1 for row in rows if row[-1] != "OK")
     print(f"Checked {len(rows)} nouns, {problems} to look at. Report: {REPORT_FILE}")
-    return rows
 
 
 def main():

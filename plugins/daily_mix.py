@@ -8,7 +8,7 @@ NEVER_MIXED = {"mix", "cloze"}  # a mix of mixes makes no sense; cloze texts are
 
 
 @register
-class DailyMix(Quiz):
+class DailyMix(Quiz):  # pylint: disable=too-many-instance-attributes
     """Draw questions from all other quizzes; what is due for review comes first.
 
     Options under ``[quiz]`` in the .ini file (all optional):
