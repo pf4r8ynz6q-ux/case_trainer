@@ -4,6 +4,33 @@ import tkinter.font as tkf
 from tkinter import messagebox, ttk
 
 import core
+from reference import ReferenceWindow, reference_target
+from results import Results
+from settings import SettingsDialog
+from theme import LIGHT, apply_theme
+
+
+FEEDBACK_MIN = 96
+LEVEL_ORDER = ("A1", "A2", "B1", "B2", "C1", "C2")
+LEVEL_NAMES = {"A1": "A1 - Beginner", "A2": "A2 - Elementary", "B1": "B1 - Intermediate"}
+DAILY = "Daily practice"
+OTHER = "Other"
+MENU_HEADINGS = (
+    ("#0", "Quiz", 470),
+    ("n", "Questions", 90),
+    ("tries", "Attempts", 80),
+    ("best", "Best", 70),
+    ("avg", "Avg", 70),
+)
+
+
+def level_rank(level):
+    """Sort key: Daily practice, then A1 < A2 < B1 ..., unknown levels, then Other."""
+    if level == DAILY:
+        return 0
+    if level in LEVEL_ORDER:
+        return 1 + LEVEL_ORDER.index(level)
+    return 50 if level != OTHER else 99
 
 
 class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attributes
@@ -14,6 +41,7 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
         super().__init__()
         core.load_plugins()
         self.cfg = core.Config()
+        core.apply_renames(self.cfg)
         self.hist = core.History(core.BASE / self.cfg.history_file)
 
         self.quizzes = []
@@ -25,20 +53,71 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
         self.last = None
         self.feedback_label = None
         self.btn = None
-        self.checked = False
-        self.ref_dialog = None
+        self.phase = 0  # 0 answering, 1 retyping a missed answer, 2 ready for the next one
+        self.main_len = 0  # questions of the scored round (second-chance ones come after)
+        self.missed_idx = []
+        self.skip_btn = None
+        self.ref_btn = None
+        self.bold_font = None
+        self.note_label = None
         self.tree = None
         self.quiz_by_id = {}
+        self.pal = LIGHT
+        self.menu_sort = ("#0", False, False)  # column, descending, chosen by the user
+        self.cover = {}  # per-level progress, filled in when the menu is drawn
+        self.reference = ReferenceWindow(self)
+        self.results = Results(self)
+        self.settings = SettingsDialog(self)
+        self._restore_state()
 
         self.title(f"Case Trainer ({self.cfg.lang})")
-        self.geometry(self.cfg.size)
-        for name in ("TkDefaultFont", "TkTextFont", "TkHeadingFont"):
-            tkf.nametofont(name).configure(size=self.cfg.font)
-        self.big = tkf.Font(size=self.cfg.font + 7)
-        self.hint_font = tkf.Font(size=self.cfg.font, slant="italic")
+        self.geometry(self.state.get("geometry") or self.cfg.size)
+        self.protocol("WM_DELETE_WINDOW", self._on_close)
+        self.big = tkf.Font()
+        self.hint_font = tkf.Font(slant="italic")
+        self.normal_font = tkf.nametofont("TkDefaultFont")
+        self.bold_font = tkf.Font(font=self.normal_font, weight="bold")
+        self.default_theme = ttk.Style(self).theme_use()
+        self.default_bg = self.cget("background")
+        self.apply_fonts()
+        apply_theme(self, self.cfg.theme)
         self.box = ttk.Frame(self, padding=16)
         self.box.pack(fill="both", expand=True)
         self._setup_menu()
+        self.menu()
+
+    def _restore_state(self):  # pylint: disable=attribute-defined-outside-init
+        """Load state.json: hidden levels, menu open state and sort, plus the menu variables."""
+        self.state = core.State(core.BASE / self.cfg.state_file)
+        hidden = self.state.get("hidden_levels", [])
+        self.level_vars = {level: tk.BooleanVar(value=False) for level in hidden}
+        self.menu_open = dict(self.state.get("menu_open", {}))  # group iid -> expanded?
+        saved_sort = self.state.get("menu_sort", ["#0", False, False])
+        self.menu_sort = tuple(saved_sort)  # column, descending, chosen by the user
+        self.cover = {}
+        self.search_var = tk.StringVar(value="")
+        self.search_var.trace_add("write", self._on_search)
+        self.dark_var = tk.BooleanVar(value=self.cfg.theme == "dark")
+
+    def apply_fonts(self):
+        """Set every font to the configured size."""
+        for name in ("TkDefaultFont", "TkTextFont", "TkHeadingFont"):
+            tkf.nametofont(name).configure(size=self.cfg.font)
+        self.big.configure(size=self.cfg.font + 7)
+        self.hint_font.configure(size=self.cfg.font)
+        self.bold_font.configure(size=self.cfg.font)
+
+    def _on_close(self):
+        """Remember the window size, then quit."""
+        self.state.set("geometry", self.geometry().split("+")[0])
+        self.destroy()
+
+    def toggle_theme(self):
+        """View > Dark mode: switch the look and rebuild the menu."""
+        name = "dark" if self.dark_var.get() else "light"
+        core.save_settings({"Theme": name})
+        self.cfg = core.Config()
+        apply_theme(self, name)
         self.menu()
 
     def clear(self):
@@ -54,15 +133,13 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
         self.cfg = core.Config()
         self.quizzes, errors = core.discover(self.cfg)
         ttk.Label(self.box, text="Choose a quiz", font=self.big).pack(anchor="w")
-        tree = ttk.Treeview(self.box, columns=("n", "tries", "best", "avg"), height=12)
-        for col, title, width in (
-            ("#0", "Quiz", 380),
-            ("n", "Questions", 90),
-            ("tries", "Attempts", 80),
-            ("best", "Best", 70),
-            ("avg", "Avg", 70),
-        ):
-            tree.heading(col, text=title)
+        self._due_banner()
+        self._level_filter()
+        self._search_box()
+        tree = ttk.Treeview(
+            self.box, columns=("n", "tries", "best", "avg"), height=12, selectmode="browse"
+        )
+        for col, _title, width in MENU_HEADINGS:
             tree.column(col, width=width, anchor="w" if col == "#0" else "center")
         tree.pack(fill="both", expand=True, pady=8)
 
@@ -70,6 +147,8 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
         self.tree = tree
         self.quiz_by_id = quiz_by_id
         self._populate_tree(tree)
+        self._restore_selection(tree)
+        tree.bind("<<TreeviewSelect>>", self._remember_selection)
 
         frame_bar = ttk.Frame(self.box)
         frame_bar.pack(anchor="w")
@@ -83,6 +162,8 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
             "<Double-1>",
             lambda _event: self._on_tree_double_click(tree, quiz_by_id),
         )
+        for button in ("<Button-3>", "<Button-2>", "<Control-Button-1>"):
+            tree.bind(button, self._on_tree_right_click)
         if errors:
             ttk.Label(self.box, text="\n".join(errors), foreground="red").pack(anchor="w", pady=6)
         if not self.quizzes and not errors:
@@ -92,25 +173,189 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
                 text=f"No quizzes found in {content_path}",
             ).pack(anchor="w")
 
-    def _populate_tree(self, tree):
-        """Populate the quiz selection tree with available quizzes and attempt stats."""
-        for type_id, quiz_cls in core.REGISTRY.items():
-            group = [quiz for quiz in self.quizzes if quiz.type_id == type_id]
-            if not group:
+    def _due_count(self):
+        """How many answered questions are due for review today (vocabulary has its own)."""
+        prompts = {
+            quiz.id: {question["prompt"] for question in quiz.questions}
+            for quiz in self.quizzes if quiz.type_id not in ("mix", "vocab")
+        }
+        return sum(
+            1 for quiz_id, prompt in self.hist.due(self.cfg.lang)
+            if prompt in prompts.get(quiz_id, ())
+        )
+
+    def _due_banner(self):
+        """One line above the list: what is due today, with a button to review it."""
+        due = self._due_count()
+        row = ttk.Frame(self.box)
+        row.pack(fill="x", pady=(6, 0))
+        review = next((quiz for quiz in self.quizzes if getattr(quiz, "due_only", False)), None)
+        if due and review is not None:
+            plural = "" if due == 1 else "s"
+            ttk.Label(row, text=f"Due for review today: {due} question{plural}",
+                      font=self.bold_font).pack(side="left", padx=(0, 10))
+            ttk.Button(row, text="Review now", command=lambda: self.start(review)).pack(
+                side="left"
+            )
+        else:
+            ttk.Label(row, text="Nothing is due for review today.",
+                      foreground=self.pal["muted"]).pack(side="left")
+
+    def _search_box(self):
+        """Search field that narrows the quiz list as you type."""
+        row = ttk.Frame(self.box)
+        row.pack(fill="x", pady=(6, 0))
+        ttk.Label(row, text="Search:").pack(side="left", padx=(0, 6))
+        ttk.Entry(row, textvariable=self.search_var, width=28).pack(side="left")
+        ttk.Button(row, text="Clear", command=lambda: self.search_var.set("")).pack(
+            side="left", padx=6
+        )
+
+    def _on_search(self, *_args):
+        """Refill the list while typing in the search box."""
+        if self.tree is not None and self.tree.winfo_exists():
+            self._populate_tree(self.tree)
+
+    def _restore_selection(self, tree):
+        """Select the quiz that was selected last time (if it is still listed)."""
+        last = self.state.get("last_quiz")
+        if last in self.quiz_by_id and tree.exists(last):
+            tree.selection_set(last)
+            tree.focus(last)
+            tree.see(last)
+
+    def _remember_selection(self, _event=None):
+        """Remember which quiz was selected for the next start."""
+        chosen = self.tree.focus()
+        if chosen in self.quiz_by_id:
+            self.state.set("last_quiz", chosen)
+
+    def _on_level_toggle(self):
+        """A level check box changed: remember it and refill the list."""
+        hidden = sorted(level for level, var in self.level_vars.items() if not var.get())
+        self.state.set("hidden_levels", hidden)
+        self._populate_tree(self.tree)
+
+    def _level_filter(self):
+        """Row of check buttons that show or hide whole levels."""
+        levels = sorted({quiz.level for quiz in self.quizzes if quiz.level and
+                         quiz.type_id != "mix"}, key=level_rank)
+        if not levels:
+            return
+        level_row = ttk.Frame(self.box)
+        level_row.pack(anchor="w", pady=(4, 0))
+        ttk.Label(level_row, text="Show levels:").pack(side="left", padx=(0, 8))
+        for level in levels:
+            var = self.level_vars.setdefault(level, tk.BooleanVar(value=True))
+            ttk.Checkbutton(
+                level_row, text=level, variable=var, command=self._on_level_toggle
+            ).pack(side="left", padx=4)
+
+    def _menu_rows(self):
+        """One record per quiz with the numbers the menu shows and sorts by."""
+        rows = []
+        for quiz in self.quizzes:
+            runs = self.hist.runs(quiz.id, self.cfg.lang)
+            pct = [100 * run["score"] / run["total"] for run in runs if run["total"]]
+            rows.append({
+                "quiz": quiz, "tries": len(runs), "n": len(quiz.questions),
+                "best": max(pct) if pct else -1,
+                "avg": sum(pct) / len(pct) if pct else -1,
+            })
+        return rows
+
+    def _sorted_rows(self, rows):
+        """Order quizzes inside a group by the chosen heading (default: file order)."""
+        col, descending, chosen = self.menu_sort
+        if col != "#0":
+            return sorted(rows, key=lambda row: (row[col], row["quiz"].id), reverse=descending)
+        if chosen:
+            return sorted(rows, key=lambda row: row["quiz"].title.lower(), reverse=descending)
+        return sorted(rows, key=lambda row: row["quiz"].id)
+
+    def _sort_menu(self, column):
+        """Heading click: sort by that column, click again to reverse."""
+        old, descending, _chosen = self.menu_sort
+        if column == old:
+            descending = not descending
+        else:
+            descending = column != "#0"  # numbers: best first; titles: A-Z
+        self.menu_sort = (column, descending, True)
+        self.state.set("menu_sort", list(self.menu_sort))
+        self._populate_tree(self.tree)
+
+    def _group_node(self, parent, iid, text, default_open):
+        """Insert a group row once (kept open or closed as the user left it)."""
+        if not self.tree.exists(iid):
+            searching = bool(self.search_var.get().strip())
+            is_open = True if searching else self.menu_open.get(iid, default_open)
+            self.tree.insert(parent, "end", iid=iid, text=text, open=is_open)
+        return iid
+
+    def _menu_groups(self):
+        """Map (level, kind) to the quiz rows shown there, honouring hidden levels."""
+        groups = {}
+        query = self.search_var.get().strip().lower()
+        for row in self._menu_rows():
+            quiz = row["quiz"]
+            if query and query not in f"{quiz.title} {quiz.level} {quiz.description}".lower():
                 continue
-            tree.insert("", "end", iid="type:" + type_id, text=quiz_cls.type_name, open=True)
-            for quiz_item in group:
-                runs = self.hist.runs(quiz_item.id, self.cfg.lang)
-                pct = [100 * run["score"] / run["total"] for run in runs if run["total"]]
-                best = f"{max(pct):.0f}%" if pct else "-"
-                avg = f"{sum(pct) / len(pct):.0f}%" if pct else "-"
-                tree.insert(
-                    "type:" + type_id,
-                    "end",
-                    iid=quiz_item.id,
-                    text=quiz_item.title,
-                    values=(len(quiz_item.questions), len(runs), best, avg),
-                )
+            if quiz.type_id == "mix":
+                groups.setdefault((DAILY, ""), []).append(row)
+                continue
+            level = quiz.level or OTHER
+            if level in self.level_vars and not self.level_vars[level].get():
+                continue
+            kind = "Vocabulary" if quiz.type_id == "vocab" else "Grammar and practice"
+            groups.setdefault((level, kind), []).append(row)
+        return groups
+
+    def _level_label(self, level):
+        """Level name with a small progress bar: how much was seen and how much was right."""
+        label = LEVEL_NAMES.get(level, level)
+        info = self.cover.get(level)
+        if not info or not info["total"]:
+            return label
+        seen = 100 * info["seen"] // info["total"]
+        meter = "\u2588" * (seen // 10) + "\u2591" * (10 - seen // 10)
+        label += f"    {meter}  {seen}% seen"
+        if info["seen"]:
+            label += f"  \u00b7  {100 * info['right'] // info['seen']}% right"
+        return label
+
+    def _insert_group(self, level, kind, rows):
+        """Add one group (level + kind) with its quizzes to the menu tree."""
+        if level == DAILY:
+            parent = self._group_node("", "lvl:" + DAILY, DAILY, True)
+        else:
+            top = self._group_node("", "lvl:" + level, self._level_label(level), True)
+            parent = self._group_node(
+                top, f"{top}:{kind}", f"{kind} ({len(rows)})", kind != "Vocabulary"
+            )
+        for row in rows:
+            best = f"{row['best']:.0f}%" if row["best"] >= 0 else "-"
+            avg = f"{row['avg']:.0f}%" if row["avg"] >= 0 else "-"
+            self.tree.insert(parent, "end", iid=row["quiz"].id, text=row["quiz"].title,
+                             values=(row["n"] or "-", row["tries"], best, avg))
+
+    def _populate_tree(self, tree):
+        """Fill the menu: Daily practice first, then A1 / A2 / B1 with Grammar and Vocabulary."""
+        tree.delete(*tree.get_children())
+        self.cover = self.hist.coverage(self.cfg.lang, self.quizzes)
+        col, descending, chosen = self.menu_sort
+        for key, title, _width in MENU_HEADINGS:
+            arrow = (" \u25bc" if descending else " \u25b2") if chosen and key == col else ""
+            tree.heading(key, text=title + arrow, command=lambda c=key: self._sort_menu(c))
+        groups = self._menu_groups()
+        for level, kind in sorted(groups, key=lambda g: (level_rank(g[0]), g[1])):
+            self._insert_group(level, kind, self._sorted_rows(groups[(level, kind)]))
+        tree.bind("<<TreeviewOpen>>", lambda _e: self._remember_open(tree, True))
+        tree.bind("<<TreeviewClose>>", lambda _e: self._remember_open(tree, False))
+
+    def _remember_open(self, tree, is_open):
+        """Keep groups expanded or collapsed when the menu is rebuilt."""
+        self.menu_open[tree.focus()] = is_open
+        self.state.set("menu_open", self.menu_open)
 
     def _on_quiz_action(self, tree, quiz_by_id, action):
         """Execute an action on the currently focused quiz in the tree."""
@@ -126,11 +371,29 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
         if selected_quiz:
             self.start(selected_quiz)
 
+    def _on_tree_right_click(self, event):
+        """Right-click on a quiz: select it and offer take / weak spots / stats."""
+        row = self.tree.identify_row(event.y)
+        quiz = self.quiz_by_id.get(row)
+        if quiz is None:
+            return
+        self.tree.selection_set(row)
+        self.tree.focus(row)
+        popup = tk.Menu(self, tearoff=0)
+        popup.add_command(label="Take quiz", command=lambda: self.start(quiz))
+        popup.add_command(label="Review weak spots", command=lambda: self.review(quiz))
+        popup.add_command(label="Stats", command=lambda: self.stats(quiz))
+        try:
+            popup.tk_popup(event.x_root, event.y_root)
+        finally:
+            popup.grab_release()
+
     def _setup_menu(self):
         """Create the top menu bar with File, Review, and Case Reference options."""
         menubar = tk.Menu(self)
         file_menu = tk.Menu(menubar, tearoff=0)
         file_menu.add_command(label="Reload files", command=self.menu)
+        file_menu.add_command(label="Settings...", command=self.settings.show)
         file_menu.add_separator()
         file_menu.add_command(label="Clear quiz results", command=self.clear_results)
         menubar.add_cascade(label="File", menu=file_menu)
@@ -138,9 +401,20 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
         review_menu = tk.Menu(menubar, tearoff=0)
         review_menu.add_command(label="Review weak spots", command=self._menu_review)
         review_menu.add_command(label="Stats", command=self._menu_stats)
+        review_menu.add_command(label="Readiness (all quizzes)", command=self.readiness)
+        review_menu.add_command(label="Common mistakes (all quizzes)",
+                                command=self.results.mistakes_all)
+        review_menu.add_command(label="Progress over time", command=self.results.progress)
         menubar.add_cascade(label="Review", menu=review_menu)
 
+        view_menu = tk.Menu(menubar, tearoff=0)
+        view_menu.add_checkbutton(
+            label="Dark mode", variable=self.dark_var, command=self.toggle_theme
+        )
+        menubar.add_cascade(label="View", menu=view_menu)
         menubar.add_command(label="Case reference", command=self.show_case_reference)
+        menubar.add_command(label="Grammar guide",
+                            command=lambda: self.show_case_reference("Grammar guide"))
         self.config(menu=menubar)
 
     def _menu_review(self):
@@ -179,91 +453,25 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
                 "Quiz Results Cleared", "All quiz results have been cleared."
             )
 
-    @staticmethod
-    def _populate_case_reference(tree, parser):
-        """Populate the case reference treeview with styled zebra rows."""
-        if not parser.has_section("rows"):
-            return
-        for idx, line in enumerate(parser["rows"].values()):
-            parts = [part.strip() for part in line.split("|")]
-            tag = "even" if idx % 2 == 0 else "odd"
-            tree.insert("", "end", values=parts, tags=(tag,))
-
-    def show_case_reference(self):
-        """Display a reference dialog with German grammatical cases."""
-        if self.ref_dialog is not None and self.ref_dialog.winfo_exists():
-            self.ref_dialog.lift()
-            return
-
-        ref_path = core.BASE / self.cfg.content_dir / self.cfg.lang / "cases.ini"
-        if not ref_path.exists():
-            messagebox.showinfo(
-                "Reference Not Found",
-                f"No reference file found at {ref_path.name}.",
-            )
-            return
-
-        parser = core.read_ini(ref_path)
-        title = parser.get("reference", "title", fallback="German Cases Reference")
-        raw_cols = parser.get("reference", "columns", fallback="Case, Question, Role")
-        columns = [col.strip() for col in raw_cols.split(",")]
-
-        dialog = tk.Toplevel(self)
-        self.ref_dialog = dialog
-        dialog.title(title)
-        dialog.geometry("1200x340")
-        dialog.minsize(850, 260)
-        dialog.transient(self)
-
-        frame = ttk.Frame(dialog, padding=14)
-        frame.pack(fill="both", expand=True)
-
-        ttk.Label(frame, text=title, font=self.big).pack(anchor="w", pady=(0, 8))
-        ttk.Button(frame, text="Close", command=dialog.destroy).pack(
-            side="bottom", anchor="e", pady=(8, 0)
-        )
-
-        style = ttk.Style(dialog)
-        style.configure("CaseRef.Treeview", rowheight=28)
-
-        table_frame = ttk.Frame(frame)
-        table_frame.pack(side="top", fill="both", expand=True)
-        table_frame.rowconfigure(0, weight=1)
-        table_frame.columnconfigure(0, weight=1)
-
-        tree = ttk.Treeview(
-            table_frame, columns=columns, show="headings", height=4, style="CaseRef.Treeview"
-        )
-        h_scroll = ttk.Scrollbar(table_frame, orient="horizontal", command=tree.xview)
-        tree.configure(xscrollcommand=h_scroll.set)
-        for col in columns:
-            tree.heading(col, text=col)
-            if "Possessive" in col:
-                width = 300
-            elif "Pronoun" in col:
-                width = 250
-            elif "Preposition" in col:
-                width = 210
-            elif "Role" in col or "Question" in col:
-                width = 130
-            else:
-                width = 90
-            tree.column(col, width=width, minwidth=70, anchor="w" if width > 100 else "center")
-
-        tree.tag_configure("even", background="#f7f9fa")
-        tree.tag_configure("odd", background="#ffffff")
-        self._populate_case_reference(tree, parser)
-
-        tree.grid(row=0, column=0, sticky="nsew")
-        h_scroll.grid(row=1, column=0, sticky="ew")
+    def show_case_reference(self, tab=None, row=None):
+        """Open the grammar reference (optionally at a tab and row)."""
+        self.reference.show(tab, row)
 
     # ---------- quiz flow ----------
     def start(self, quiz, only=None):
         """Start a quiz session with the given quiz and optional question indices."""
         self.quiz = quiz
         self.order = quiz.pick(only)
+        if not self.order:
+            messagebox.showinfo(
+                "Nothing to practice",
+                getattr(quiz, "empty_message", "This quiz has no questions to draw from."),
+            )
+            return
         self.pos = 0
         self.items = []
+        self.main_len = len(self.order)
+        self.missed_idx = []
         self.show_q()
 
     def review(self, quiz):
@@ -276,59 +484,151 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
         self.start(quiz, indices)
 
     def show_q(self):
-        """Render the current question and input fields."""
+        """Render the current question: header, question card, feedback area and buttons."""
         self.clear()
         quiz = self.quiz
         question = quiz.questions[self.order[self.pos]]
-        ttk.Label(self.box, text=f"{quiz.title}  -  {self.pos + 1}/{len(self.order)}").pack(
-            anchor="w"
+        self._question_header(quiz)
+        card = self._question_card(quiz, question)
+        self._answer_boxes(card, quiz, question)
+        self._special_keys(card)
+        self._feedback_and_buttons()
+        self.bind("<Return>", lambda _event: self.advance())
+        self.phase = 0
+
+    def _question_header(self, quiz):
+        """Quiz title, progress text and progress bar."""
+        top = ttk.Frame(self.box)
+        top.pack(fill="x")
+        ttk.Label(top, text=quiz.title, font=self.bold_font).pack(side="left")
+        done = sum(1 for item in self.items if item["ok"])
+        if self.pos < self.main_len:
+            where = f"Question {self.pos + 1} of {self.main_len}   \u00b7   {done} correct"
+        else:
+            where = (f"Second chance {self.pos - self.main_len + 1} of "
+                     f"{len(self.order) - self.main_len}   \u00b7   not scored")
+        ttk.Label(top, text=where).pack(side="right")
+        if quiz.description:
+            holder = ttk.Frame(self.box)
+            holder.pack(fill="x", pady=(2, 0))
+            self._fluid(ttk.Label(
+                holder, text=quiz.description, foreground=self.pal["muted"],
+                font=self.hint_font, wraplength=740,
+            )).pack(anchor="w")
+        ttk.Progressbar(self.box, maximum=len(self.order), value=self.pos).pack(
+            fill="x", pady=(8, 12)
         )
-        ttk.Label(self.box, text=quiz.description,
-                  foreground="#555555",
-                  font=self.hint_font
-                  ).pack(anchor="w", padx=(10, 0), pady=(0, 6))
-        ttk.Progressbar(self.box, maximum=len(self.order), value=self.pos).pack(fill="x", pady=6)
-        ttk.Label(self.box, text=quiz.instructions).pack(anchor="w", pady=(12, 4))
-        ttk.Label(self.box, text=quiz.display(question), font=self.big, wraplength=740).pack(
-            anchor="w"
+
+    def _question_card(self, quiz, question):
+        """White card with the instruction, the prompt and the hint; returns its inner frame."""
+        card = tk.Frame(self.box, bg=self.pal["card"], highlightthickness=1,
+                        highlightbackground=self.pal["edge"])
+        card.pack(fill="x")
+        inner = tk.Frame(card, bg=self.pal["card"])
+        inner.pack(fill="x", padx=24, pady=18)
+        instructions = quiz.instructions_for(question)
+        if instructions:
+            self._card_label(inner, instructions, muted=True, font=self.normal_font).pack(
+                anchor="w"
+            )
+        prompt_font = self.big if quiz.prompt_big else self.normal_font
+        self._card_label(inner, quiz.display(question), font=prompt_font).pack(
+            anchor="w", pady=(10, 4)
         )
         if self.cfg.show_hint and question.get("hint"):
-            ttk.Label(
-                self.box,
-                text=f"Hint: {question['hint']}",
-                font=self.hint_font,
-                foreground="#555555",
-                wraplength=740,
-            ).pack(anchor="w", padx=(10, 0), pady=(3, 10))
-        row = ttk.Frame(self.box)
-        row.pack(anchor="w")
+            self._card_label(
+                inner, f"Hint:  {question['hint']}", muted=True, font=self.hint_font
+            ).pack(anchor="w")
+        return inner
+
+    @staticmethod
+    def _fluid(label, pad=4):
+        """Re-wrap a label whenever the frame holding it changes width (resizable window)."""
+        def rewrap(event):
+            label.configure(wraplength=max(200, event.width - pad))
+
+        label.master.bind("<Configure>", rewrap, add="+")
+        return label
+
+    def _card_label(self, parent, text, muted=False, **options):
+        """A label on the question card (grey when ``muted``)."""
+        return self._fluid(tk.Label(
+            parent, text=text, bg=self.pal["card"], fg=self.pal["muted" if muted else "fg"],
+            wraplength=700, justify="left", **options,
+        ))
+
+    def _answer_boxes(self, parent, quiz, question):
+        """One entry box per blank (numbered when there are several), four per row."""
+        grid = tk.Frame(parent, bg=self.pal["card"])
+        grid.pack(anchor="w", pady=(14, 0))
+        count = quiz.n_inputs(question)
         self.entries = []
-        for _ in range(quiz.n_inputs(question)):
-            entry = ttk.Entry(row, width=14, font=self.big)
-            entry.pack(side="left", padx=(0, 10))
+        for idx in range(count):
+            cell = tk.Frame(grid, bg=self.pal["card"])
+            cell.grid(row=idx // 4, column=idx % 4, padx=(0, 12), pady=(0, 8), sticky="w")
+            if count > 1:
+                tk.Label(cell, text=f"({idx + 1})", bg=self.pal["card"], fg=self.pal["muted"],
+                         font=self.hint_font).pack(anchor="w")
+            entry = ttk.Entry(cell, width=quiz.entry_width_for(question), font=self.big)
+            entry.pack(anchor="w")
             entry.bind("<FocusIn>", lambda _event, current=entry: setattr(self, "last", current))
             self.entries.append(entry)
         self.last = self.entries[0]
         self.last.focus_set()
-        frame_bar = ttk.Frame(self.box)
-        frame_bar.pack(anchor="w", pady=6)
+
+    def _special_keys(self, parent):
+        """Buttons that insert special characters (umlauts, ß) into the active box."""
+        keys = tk.Frame(parent, bg=self.pal["card"])
+        keys.pack(anchor="w", pady=(2, 0))
+        self._card_label(keys, "Insert:", muted=True, font=self.hint_font).pack(
+            side="left", padx=(0, 6)
+        )
         for char in self.cfg.special:
             ttk.Button(
-                frame_bar,
+                keys,
                 text=char,
                 width=3,
                 takefocus=False,
                 command=lambda character=char: self.ins(character),
             ).pack(side="left")
-        self.feedback_label = ttk.Label(self.box, wraplength=740, font=self.big)
-        self.feedback_label.pack(anchor="w", pady=10)
-        action_bar = ttk.Frame(self.box)
-        action_bar.pack(anchor="w")
-        self.btn = ttk.Button(action_bar, text="Check", command=self.advance)
+
+    def _feedback_and_buttons(self):
+        """Feedback area (keeps a minimum height so buttons do not jump) and action buttons."""
+        neutral = self.cget("background")
+        area = tk.Frame(self.box, bg=neutral)
+        area.pack(fill="x", pady=(14, 0))
+        tk.Frame(area, width=1, height=FEEDBACK_MIN, bg=neutral).pack(side="left")
+        text_box = tk.Frame(area, bg=neutral)
+        text_box.pack(side="left", fill="both", expand=True)
+        self.feedback_label = self._fluid(tk.Label(
+            text_box, text="", bg=neutral, fg=self.pal["fg"], font=self.big,
+            wraplength=720, justify="left", anchor="w",
+        ), pad=32)
+        self.feedback_label.pack(fill="x", padx=14, pady=(8, 2))
+        self.note_label = self._fluid(tk.Label(
+            text_box, text="", bg=neutral, fg=self.pal["dim"], font=self.normal_font,
+            wraplength=720, justify="left", anchor="w",
+        ), pad=32)
+        self.note_label.pack(fill="x", padx=14)
+        buttons = ttk.Frame(self.box)
+        buttons.pack(fill="x", pady=(12, 0))
+        self.btn = ttk.Button(buttons, text="Check", command=self.advance)
         self.btn.pack(side="left", padx=(0, 8))
-        ttk.Button(action_bar, text="Back", command=self.confirm_exit).pack(side="left")
-        self.bind("<Return>", lambda _event: self.advance())
-        self.checked = False
+        self.skip_btn = ttk.Button(buttons, text="I don't know", command=self.skip)
+        self.skip_btn.pack(side="left", padx=(0, 8))
+        self.ref_btn = ttk.Button(
+            buttons, text="See in reference", command=self.open_reference, state="disabled"
+        )
+        self.ref_btn.pack(side="left", padx=(0, 8))
+        ttk.Button(buttons, text="Back to menu", command=self.confirm_exit).pack(side="left")
+        ttk.Label(buttons, text="Press Enter to check, and again to continue",
+                  foreground=self.pal["muted"], font=self.hint_font).pack(side="right")
+
+    def _tint(self, widget, colour):
+        """Give the feedback area and everything inside it the same background."""
+        widget.configure(bg=colour)
+        for child in widget.winfo_children():
+            self._tint(child, colour)
 
     def ins(self, char):
         """Insert a special character into the currently active input field."""
@@ -343,13 +643,48 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
         ):
             self.menu()
 
+    def _show_feedback(self, question, given, is_ok):
+        """Colour the feedback area and show the result, what was typed, and the note."""
+        details = []
+        if not is_ok:
+            details.append(f"You typed:  {', '.join(given).strip(', ') or '(nothing)'}")
+        if self.cfg.show_note and question["note"]:
+            details.append(question["note"])
+        text = (
+            "\u2713  Correct!" if is_ok
+            else f"\u2717  Answer:  {self.quiz.answer_text(question)}"
+        )
+        tint = self.pal["ok_tint"] if is_ok else self.pal["bad_tint"]
+        self._tint(self.feedback_label.master.master, tint)
+        self.feedback_label.config(text=text, fg=self.pal["ok_fg"] if is_ok else self.pal["bad_fg"])
+        self.note_label.config(text="\n".join(details))
+
+    def _current(self):
+        """The question being shown (from the quiz, or from the mix's source quiz)."""
+        return self.quiz.questions[self.order[self.pos]]
+
     def advance(self):
-        """Evaluate current answers or move forward to the next question."""
+        """Check the answer, check a retyped answer, or move on, depending on the phase."""
+        if self.phase == 0:
+            self._grade([entry.get() for entry in self.entries])
+        elif self.phase == 1:
+            self._grade_retype([entry.get() for entry in self.entries])
+        else:
+            self._next_question()
+
+    def skip(self):
+        """'I don't know' (counts as wrong, no guessing) or 'Skip' while retyping."""
+        if self.phase == 0:
+            self._grade([""] * len(self.entries), skipped=True)
+        elif self.phase == 1:
+            self._lock_question()
+
+    def _grade(self, given, skipped=False):
+        """Score the first attempt, show the feedback, then ask for a retype after a miss."""
         quiz = self.quiz
-        question = quiz.questions[self.order[self.pos]]
-        if not self.checked:
-            given = [entry.get() for entry in self.entries]
-            is_ok = quiz.check(question, given)
+        question = self._current()
+        is_ok = False if skipped else quiz.check(question, given)
+        if self.pos < self.main_len:  # second-chance answers are practice only
             self.items.append(
                 {
                     "q": question["prompt"],
@@ -359,120 +694,78 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
                     "tags": question["tags"],
                 }
             )
-            msg = "Correct!" if is_ok else f"Answer: {quiz.answer_text(question)}"
-            if self.cfg.show_note and question["note"]:
-                msg += "\n" + question["note"]
-            self.feedback_label.config(text=msg, foreground="#1a7f37" if is_ok else "#c62828")
-            for entry in self.entries:
-                entry.config(state="disabled")
-            self.btn.config(text="Next" if self.pos + 1 < len(self.order) else "Finish")
-            self.checked = True
+            if not is_ok:
+                self.missed_idx.append(self.order[self.pos])
+        self._show_feedback(question, given, is_ok)
+        source = question.get("_quiz", quiz)
+        self.ref_btn.config(state="normal" if reference_target(source, question) else "disabled")
+        if is_ok or not self.cfg.retype:
+            self._lock_question()
+            return
+        for entry in self.entries:
+            entry.config(state="normal")
+            entry.delete(0, "end")
+        self.last = self.entries[0]
+        self.last.focus_set()
+        self.note_label.config(
+            text=self.note_label.cget("text") + "\nNow type the correct answer to lock it in."
+        )
+        self.btn.config(text="Check again")
+        self.skip_btn.config(text="Skip")
+        self.phase = 1
+
+    def _grade_retype(self, given):
+        """After a miss: the retyped answer must be right before moving on."""
+        question = self._current()
+        if self.quiz.check(question, given):
+            self.feedback_label.config(
+                text=f"\u2713  Got it:  {self.quiz.answer_text(question)}", fg=self.pal["ok_fg"]
+            )
+            self._tint(self.feedback_label.master.master, self.pal["ok_tint"])
+            self.note_label.config(text=question["note"] if self.cfg.show_note else "")
+            self._lock_question()
         else:
-            self.pos += 1
-            if self.pos < len(self.order):
-                self.show_q()
-            else:
-                self.finish()
+            self.note_label.config(
+                text="Not quite. Look at the answer above and type it exactly (or press Skip)."
+            )
+
+    def _lock_question(self):
+        """Question finished: lock the boxes and offer Next / Finish."""
+        for entry in self.entries:
+            entry.config(state="disabled")
+        self.btn.config(text="Next" if self.pos + 1 < len(self.order) else "Finish")
+        self.skip_btn.config(state="disabled")
+        self.phase = 2
+
+    def _next_question(self):
+        """Go to the next question; after the scored round, replay the misses once."""
+        self.pos += 1
+        if self.pos == self.main_len and self.cfg.second_chance and self.missed_idx:
+            self.order = self.order + list(dict.fromkeys(self.missed_idx))
+        if self.pos < len(self.order):
+            self.show_q()
+        else:
+            self.finish()
+
+    def open_reference(self):
+        """Open the case reference at the table and row that explain this question."""
+        question = self._current()
+        target = reference_target(question.get("_quiz", self.quiz), question)
+        if target:
+            self.show_case_reference(*target)
 
     # ---------- results / stats ----------
-    def kpi_table(self, parent, items):
-        """Build and return a Treeview displaying KPI breakdown."""
-        table = ttk.Treeview(parent, columns=("score", "pct"), height=12)
-        table.heading("#0", text="KPI")
-        table.heading("score", text="Correct")
-        table.heading("pct", text="%")
-        table.column("#0", width=420)
-        table.column("score", width=100, anchor="center")
-        table.column("pct", width=80, anchor="center")
-        for key, (ok_count, total) in self.quiz.kpis(items).items():
-            table.insert(
-                "",
-                "end",
-                text=key,
-                values=(f"{ok_count}/{total}", f"{100 * ok_count // total}%"),
-            )
-        return table
-
     def finish(self):
-        """Display the completion screen with score summary and KPI review."""
-        self.hist.add(self.quiz, self.cfg.lang, self.items)
-        self.clear()
-        ok_count = sum(item["ok"] for item in self.items)
-        total = len(self.items)
-        score_pct = (100 * ok_count // total) if total else 0
-        ttk.Label(
-            self.box,
-            text=f"Score: {ok_count}/{total}  ({score_pct}%)",
-            font=self.big,
-        ).pack(anchor="w")
-        notebook = ttk.Notebook(self.box)
-        notebook.pack(fill="both", expand=True, pady=8)
-        table = ttk.Treeview(notebook, columns=("you", "ans"), height=12)
-        for col, heading, width in (
-            ("#0", "Question", 400),
-            ("you", "You typed", 150),
-            ("ans", "Correct", 150),
-        ):
-            table.heading(col, text=heading)
-            table.column(col, width=width)
-        table.tag_configure("bad", foreground="#c62828")
-        for item in self.items:
-            prefix = "OK  " if item["ok"] else "X   "
-            table.insert(
-                "",
-                "end",
-                text=prefix + item["q"],
-                values=(item["given"], item["a"]),
-                tags=() if item["ok"] else ("bad",),
-            )
-        notebook.add(table, text="Answers")
-        notebook.add(self.kpi_table(notebook, self.items), text="KPIs")
-        frame_bar = ttk.Frame(self.box)
-        frame_bar.pack(anchor="w")
-        quiz = self.quiz
-        missed_prompts = {item["q"] for item in self.items if not item["ok"]}
-        missed = [
-            idx for idx, question in enumerate(quiz.questions)
-            if question["prompt"] in missed_prompts
-        ]
-        ttk.Button(frame_bar, text="Retake (new draw)", command=lambda: self.start(quiz)).pack(
-            side="left", padx=(0, 8)
-        )
-        if missed:
-            ttk.Button(
-                frame_bar, text="Retry missed", command=lambda: self.start(quiz, missed)
-            ).pack(side="left", padx=(0, 8))
-        ttk.Button(frame_bar, text="Menu", command=self.menu).pack(side="left")
+        """Show the summary of the finished round."""
+        self.results.finish()
+
+    def readiness(self):
+        """Show accuracy per area across all quizzes."""
+        self.results.readiness()
 
     def stats(self, quiz):
-        """Show historical attempt stats and cumulative KPIs for a quiz."""
-        self.quiz = quiz
-        self.clear()
-        runs = self.hist.runs(quiz.id, self.cfg.lang)
-        ttk.Label(self.box, text=f"Stats: {quiz.title}", font=self.big).pack(anchor="w")
-        if not runs:
-            ttk.Label(self.box, text="No attempts yet.").pack(anchor="w", pady=10)
-        else:
-            notebook = ttk.Notebook(self.box)
-            notebook.pack(fill="both", expand=True, pady=8)
-            all_items = [item for run in runs for item in run["items"]]
-            notebook.add(self.kpi_table(notebook, all_items), text="KPIs (all attempts)")
-            table = ttk.Treeview(notebook, columns=("score", "pct"), height=12)
-            table.heading("#0", text="When")
-            table.heading("score", text="Score")
-            table.heading("pct", text="%")
-            for run in reversed(runs):
-                timestamp = run["ts"].replace("T", " ")
-                total = max(run["total"], 1)
-                pct = 100 * run["score"] // total
-                table.insert(
-                    "",
-                    "end",
-                    text=timestamp,
-                    values=(f"{run['score']}/{run['total']}", f"{pct}%"),
-                )
-            notebook.add(table, text="Attempts")
-        ttk.Button(self.box, text="Menu", command=self.menu).pack(anchor="w")
+        """Show the statistics of one quiz."""
+        self.results.stats(quiz)
 
 
 if __name__ == "__main__":

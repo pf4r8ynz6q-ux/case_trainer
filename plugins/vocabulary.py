@@ -1,0 +1,113 @@
+"""Vocabulary plugin: typed flashcards with Leitner-style spaced repetition."""
+import json
+import random
+from datetime import datetime, timedelta
+
+import core
+from core import Quiz, register
+
+# Days to wait before a word comes up again, by Leitner box (1 = new or just missed)
+BOX_INTERVAL_DAYS = {1: 0, 2: 1, 3: 3, 4: 7, 5: 14}
+ARTICLE_GENDER = {"der": "masculine", "die": "feminine", "das": "neuter"}
+
+
+@register
+class VocabularyQuiz(Quiz):
+    """English prompt, German answer. Rounds favour words that are due for review.
+
+    Line format: ``english | german | plural | theme | level | note``. Nouns are
+    written with their article (``der Bahnhof``); the article is part of the answer.
+    Box state is replayed from history.json, so no extra save file is needed, and it is
+    shared by every vocabulary deck: a word learned in a small starter deck counts in the
+    bigger ones too (cards are matched by their English prompt).
+
+    A deck can pull in other decks with ``include = file_stem, file_stem`` under
+    ``[quiz]`` (stems of .ini files in the same language folder). That is how the
+    cumulative "complete" decks are built: more words at every level.
+    """
+
+    type_id = "vocab"
+    type_name = "Vocabulary (spaced repetition)"
+    instructions = "Type the German word (nouns with their article: der / die / das):"
+    default_fields = "prompt,answer,plural,theme,level,note"
+    entry_width = 28
+    deck_ids = set()  # ids of every vocabulary deck loaded, used to share progress
+
+    def __init__(self, path, cfg, _depth=0):
+        """Load the deck, then append the cards of any included decks (no duplicates)."""
+        super().__init__(path, cfg)
+        VocabularyQuiz.deck_ids.add(self.id)
+        stems = core.read_ini(path).get("quiz", "include", fallback="")
+        self.cumulative = bool(stems.strip())  # "complete" decks only repeat other decks' cards
+        seen = {question["prompt"] for question in self.questions}
+        folder = core.BASE / cfg.content_dir / cfg.lang
+        for stem in (part.strip() for part in stems.split(",") if part.strip()):
+            if _depth >= 3:
+                break
+            other = VocabularyQuiz(folder / f"{stem}.ini", cfg, _depth + 1)
+            for question in other.questions:
+                if question["prompt"] not in seen:
+                    seen.add(question["prompt"])
+                    self.questions.append(question)
+
+    def parse(self, line):
+        """Parse a card; the plural goes into the note and the article gives a gender tag."""
+        question = super().parse(line)
+        plural = question["tags"].pop("plural", "")
+        words = question["answer"].split()
+        if words and words[0].lower() in ARTICLE_GENDER:
+            question["tags"]["gender"] = ARTICLE_GENDER[words[0].lower()]
+        extra = ""
+        if plural == "-":
+            extra = "No plural"
+        elif plural:
+            extra = f"Plural: {plural}"
+        question["note"] = " | ".join(part for part in (extra, question["note"]) if part)
+        return question
+
+    def _states(self):
+        """Replay history.json (all vocab decks) into {prompt: (Leitner box, last seen)}."""
+        try:
+            data = json.loads((core.BASE / self.cfg.history_file).read_text("utf-8"))
+        except (OSError, ValueError):
+            return {}
+        state = {}
+        for run in data:
+            if run.get("quiz") not in VocabularyQuiz.deck_ids or run.get("lang") != self.cfg.lang:
+                continue
+            seen = datetime.fromisoformat(run["ts"])
+            for item in run["items"]:
+                box = state.get(item["q"], (1, seen))[0]
+                state[item["q"]] = (min(5, box + 1) if item["ok"] else 1, seen)
+        return state
+
+    def pick(self, only=None):
+        """Pick due reviews first (weakest box first), then new words, then the rest."""
+        if only is not None:
+            return super().pick(only)
+        state = self._states()
+        now = datetime.now()
+
+        def rank(idx):
+            # Tier 0: seen before and due again; tier 1: never seen; tier 2: not due yet
+            box, seen = state.get(self.questions[idx]["prompt"], (1, None))
+            if seen is None:
+                tier = 1
+            elif now - seen >= timedelta(days=BOX_INTERVAL_DAYS[box]):
+                tier = 0
+            else:
+                tier = 2
+            return (tier, box, random.random())
+
+        chosen = sorted(range(len(self.questions)), key=rank)[: self.cfg.questions_per_round]
+        if self.cfg.shuffle:
+            random.shuffle(chosen)
+        return chosen
+
+    def kpis(self, items):
+        """Add a 'words well known' row (Leitner box 4-5) to the usual tag KPIs."""
+        result = super().kpis(items)
+        state = self._states()
+        known = sum(1 for q in self.questions if state.get(q["prompt"], (1, None))[0] >= 4)
+        result["Words well known (box 4-5)"] = [known, len(self.questions)]
+        return result

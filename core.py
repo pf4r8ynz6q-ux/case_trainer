@@ -1,6 +1,6 @@
 """Core logic (no GUI): config, quiz base class, plugin registry, history."""
 import configparser
-from datetime import datetime
+from datetime import date, datetime, timedelta
 import importlib
 import importlib.util
 import json
@@ -16,6 +16,8 @@ BASE = (
     else Path(__file__).resolve().parent
 )
 REGISTRY = {}
+BOX_DAYS = {1: 0, 2: 1, 3: 3, 4: 7, 5: 14}  # days until a question is due again, per box
+MAX_BOX = 5
 
 
 def register(cls):
@@ -52,6 +54,10 @@ class Config:  # pylint: disable=too-few-public-methods,too-many-instance-attrib
         "font_size": "13",
         "content_dir": "content",
         "history_file": "history.json",
+        "state_file": "state.json",
+        "theme": "light",
+        "second_chance": "true",
+        "retype_after_miss": "true",
     }
 
     def __init__(self, path=None):
@@ -72,9 +78,13 @@ class Config:  # pylint: disable=too-few-public-methods,too-many-instance-attrib
         self.font = int(settings["font_size"])
         self.content_dir = settings["content_dir"].strip()
         self.history_file = settings["history_file"].strip()
+        self.state_file = settings["state_file"].strip()
+        self.theme = settings["theme"].strip().lower()
+        self.second_chance = _to_bool(settings["second_chance"])
+        self.retype = _to_bool(settings["retype_after_miss"])
 
 
-class Quiz:
+class Quiz:  # pylint: disable=too-many-instance-attributes
     """Base quiz type. Subclass, set type_id/type_name, \
     override what you need, decorate with @register."""
 
@@ -82,6 +92,8 @@ class Quiz:
     type_name = "Base"
     instructions = ""
     default_fields = "prompt,answer,note"
+    entry_width = 14  # width of the answer box(es); wide quizzes (full sentences) raise this
+    prompt_big = True  # False = show the prompt in the normal font (long texts)
 
     def __init__(self, path, cfg):
         """Load quiz definition from the given INI file."""
@@ -97,6 +109,12 @@ class Quiz:
         self.questions = [
             self.parse(val) for val in parser["questions"].values() if val.strip()
         ]
+        # Optional quiz-level CEFR tag (level = A1/A2/B1 under [quiz]); a per-question
+        # `level` column wins. The level becomes a KPI tag and shows in the menu.
+        self.level = meta.get("level", "").strip()
+        if self.level:
+            for question in self.questions:
+                question["tags"].setdefault("level", self.level)
 
     # --- parsing: "prompt | answer | tag1 | tag2 | ... | note" (columns set by `fields`) ---
     def parse(self, line):
@@ -125,6 +143,19 @@ class Quiz:
             "note": note,
             "tags": {key: val for key, val in row.items() if val},
         }
+
+    # --- per-question hooks (mixed quizzes override these) ---
+    def instructions_for(self, _question):
+        """Instruction line shown above a question."""
+        return self.instructions
+
+    def entry_width_for(self, _question):
+        """Width of the answer boxes for a question."""
+        return self.entry_width
+
+    def record(self, history, lang, items):
+        """Store a finished round (mixed quizzes also credit their source quizzes)."""
+        history.add(self, lang, items)
 
     # --- presenting / checking ---
     def n_inputs(self, question):
@@ -196,6 +227,51 @@ class Quiz:
         return dict(sorted(aggregated.items(), key=lambda kv: (kv[0] != "Overall", kv[0])))
 
 
+def save_settings(updates, path=None):
+    """Write changed options into cfg.ini, keeping its comments and the keys' own spelling."""
+    path = Path(path or BASE / "cfg.ini")
+    text = path.read_text("utf-8") if path.exists() else "[general]\n"
+    newline = "\r\n" if "\r\n" in text else "\n"
+    lines = text.splitlines()
+    for key, value in updates.items():
+        pattern = re.compile(rf"^\s*{re.escape(key)}\s*=", re.IGNORECASE)
+        for idx, line in enumerate(lines):
+            if pattern.match(line):
+                lines[idx] = f"{line.split('=', 1)[0].rstrip()} = {value}"
+                break
+        else:
+            lines.append(f"{key} = {value}")
+    path.write_text(newline.join(lines) + newline, encoding="utf-8")
+
+
+class State:
+    """Small JSON file for what the app remembers between runs (window, filters, ...)."""
+
+    def __init__(self, path):
+        """Load the remembered values; a missing or broken file simply means 'nothing yet'."""
+        self.path = Path(path)
+        try:
+            self.data = json.loads(self.path.read_text("utf-8"))
+        except (FileNotFoundError, json.JSONDecodeError, OSError):
+            self.data = {}
+
+    def get(self, key, default=None):
+        """Return a remembered value."""
+        return self.data.get(key, default)
+
+    def set(self, key, value):
+        """Remember a value and save at once (failures are ignored: it is only a convenience)."""
+        self.update(**{key: value})
+
+    def update(self, **values):
+        """Remember several values with a single save."""
+        self.data.update(values)
+        try:
+            self.path.write_text(json.dumps(self.data, ensure_ascii=False, indent=1), "utf-8")
+        except OSError:
+            pass
+
+
 class History:
     """Track user quiz attempts, scores, and missed questions."""
 
@@ -207,27 +283,29 @@ class History:
         except (FileNotFoundError, json.JSONDecodeError, OSError):
             self.data = []
 
-    def add(self, quiz, lang, items):
-        """Record a completed quiz attempt."""
+    def add(self, quiz, lang, items, derived=False):
+        """Record a completed quiz attempt (derived = a copy kept only for a mixed quiz)."""
         score = sum(int(item["ok"]) for item in items)
-        self.data.append(
-            {
-                "quiz": quiz.id,
-                "lang": lang,
-                "ts": datetime.now().isoformat(timespec="seconds"),
-                "score": score,
-                "total": len(items),
-                "items": items,
-            }
-        )
-        self.path.write_text(
-            json.dumps(self.data, ensure_ascii=False, indent=1),
-            encoding="utf-8",
-        )
+        run = {
+            "quiz": quiz.id,
+            "lang": lang,
+            "ts": datetime.now().isoformat(timespec="seconds"),
+            "score": score,
+            "total": len(items),
+            "items": items,
+        }
+        if derived:
+            run["derived"] = True  # its answers are also stored under their source quizzes
+        self.data.append(run)
+        self.save()
 
     def clear(self):
         """Clear all recorded quiz history."""
         self.data = []
+        self.save()
+
+    def save(self):
+        """Write the history file."""
         self.path.write_text(
             json.dumps(self.data, ensure_ascii=False, indent=1),
             encoding="utf-8",
@@ -241,6 +319,112 @@ class History:
             if entry["quiz"] == quiz_id and entry["lang"] == lang
         ]
 
+    def tag_stats(self, lang, min_answers=3, recent=20):
+        """Accuracy per tag (like 'case: Dativ') over all attempts, weakest first.
+
+        Each row has tag, total, ok, pct (all answers) and recent_pct (last `recent`).
+        Copies kept for mixed quizzes are skipped, so no answer is counted twice.
+        """
+        flags = {}
+        for run in self.data:
+            if run["lang"] != lang or run.get("derived"):
+                continue
+            for item in run["items"]:
+                for key, value in item["tags"].items():
+                    flags.setdefault(f"{key}: {value}", []).append(bool(item["ok"]))
+        rows = []
+        for tag, seen in flags.items():
+            if len(seen) < min_answers:
+                continue
+            last = seen[-recent:]
+            rows.append(
+                {
+                    "tag": tag,
+                    "total": len(seen),
+                    "ok": sum(seen),
+                    "pct": 100 * sum(seen) / len(seen),
+                    "recent_pct": 100 * sum(last) / len(last),
+                }
+            )
+        return sorted(rows, key=lambda row: (row["pct"], -row["total"], row["tag"]))
+
+    def _answers(self, lang, quiz_id=None):
+        """Yield (run, item) for real attempts; copies kept for mixed quizzes are skipped."""
+        for run in self.data:
+            if run["lang"] != lang or run.get("derived"):
+                continue
+            if quiz_id is not None and run["quiz"] != quiz_id:
+                continue
+            for item in run["items"]:
+                yield run, item
+
+    def srs(self, lang):
+        """Leitner box and due date of every answered question: {(quiz id, prompt): {...}}.
+
+        A right answer moves the question up one box (due later), a wrong one sends it
+        back to box 1 (due again at once). Boxes: 1 now, 2 one day, 3 three days,
+        4 a week, 5 two weeks.
+        """
+        state = {}
+        for run, item in self._answers(lang):
+            entry = state.setdefault((run["quiz"], item["q"]), {"box": 1})
+            entry["box"] = min(entry["box"] + 1, MAX_BOX) if item["ok"] else 1
+            entry["last_ok"] = bool(item["ok"])
+            entry["due"] = datetime.fromisoformat(run["ts"]).date() + timedelta(
+                days=BOX_DAYS[entry["box"]]
+            )
+        return state
+
+    def due(self, lang, today=None):
+        """Questions that are due for review today (or overdue): {(quiz id, prompt): entry}."""
+        today = today or date.today()
+        return {key: entry for key, entry in self.srs(lang).items() if entry["due"] <= today}
+
+    def mistakes(self, lang, quiz_id=None, limit=15):
+        """The most repeated wrong answers as (typed, expected) pairs, commonest first."""
+        counts = {}
+        for _run, item in self._answers(lang, quiz_id):
+            if item["ok"]:
+                continue
+            given = " ".join(item.get("given", "").split()).lower() or "(nothing)"
+            pair = (given, item.get("a", ""))
+            entry = counts.setdefault(pair, {"count": 0, "example": item["q"]})
+            entry["count"] += 1
+        rows = [
+            {"given": given, "answer": answer, "count": found["count"], "example": found["example"]}
+            for (given, answer), found in counts.items()
+        ]
+        rows.sort(key=lambda row: (-row["count"], row["given"]))
+        return rows[:limit]
+
+    def daily_accuracy(self, lang, days=30):
+        """[(date, percent right, answers)] for each day with answers in the last ``days`` days."""
+        first = date.today() - timedelta(days=days - 1)
+        per_day = {}
+        for run, item in self._answers(lang):
+            day = datetime.fromisoformat(run["ts"]).date()
+            if day >= first:
+                tally = per_day.setdefault(day, [0, 0])
+                tally[0] += int(item["ok"])
+                tally[1] += 1
+        return [(day, 100 * ok / total, total) for day, (ok, total) in sorted(per_day.items())]
+
+    def coverage(self, lang, quizzes):
+        """Per level: how many questions exist, were seen, and were right last time."""
+        state = self.srs(lang)
+        out = {}
+        for quiz in quizzes:
+            if quiz.type_id == "mix" or getattr(quiz, "cumulative", False) or not quiz.level:
+                continue
+            row = out.setdefault(quiz.level, {"total": 0, "seen": 0, "right": 0})
+            for question in quiz.questions:
+                row["total"] += 1
+                entry = state.get((quiz.id, question["prompt"]))
+                if entry:
+                    row["seen"] += 1
+                    row["right"] += int(entry["last_ok"])
+        return out
+
     def weak(self, quiz_id, lang):
         """Prompts whose most recent result was wrong."""
         last_result = {}
@@ -250,13 +434,38 @@ class History:
         return {prompt for prompt, is_ok in last_result.items() if not is_ok}
 
 
-def load_plugins():
-    """Load built-in and external quiz plugins from the plugins directory."""
-    try:
-        importlib.import_module("quizzes")
-    except ImportError:
-        pass
+def apply_renames(cfg):
+    """Carry results over when quiz files were renumbered (content/<lang>/renames.json).
 
+    The file maps old file names (without ``.ini``) to new ones. History and the remembered
+    quiz are rewritten once; an old file that sits next to its renamed copy (for example after
+    unzipping an update over an old install) is moved to ``_replaced/`` so it is not listed twice.
+    """
+    folder = BASE / cfg.content_dir / cfg.lang
+    try:
+        renames = json.loads((folder / "renames.json").read_text("utf-8"))
+    except (OSError, ValueError):
+        return
+    for old, new in renames.items():
+        old_file = folder / f"{old}.ini"
+        if old_file.exists() and (folder / f"{new}.ini").exists():
+            (folder / "_replaced").mkdir(exist_ok=True)
+            old_file.replace(folder / "_replaced" / old_file.name)
+    history = History(BASE / cfg.history_file)
+    changed = False
+    for run in history.data:
+        if run.get("lang") == cfg.lang and run.get("quiz") in renames:
+            run["quiz"] = renames[run["quiz"]]
+            changed = True
+    if changed:
+        history.save()
+    state = State(BASE / cfg.state_file)
+    if state.get("last_quiz") in renames:
+        state.set("last_quiz", renames[state.get("last_quiz")])
+
+
+def load_plugins():
+    """Load every quiz type: each .py file in the plugins folder registers its own types."""
     plugin_dir = BASE / "plugins"
     if not plugin_dir.is_dir():
         return

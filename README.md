@@ -14,6 +14,11 @@ A lightweight, desktop-based language trainer built with Python and Tkinter, des
 - **Interactive Case Reference Table:** Modeless grammar overview covering articles, personal pronouns, possessive pronouns, and governing prepositions that can stay open side-by-side during quizzes.
 - **Accented / Special Character Bar:** Clickable on-screen buttons for characters not easily accessible on standard keyboards.
 - **Menu Bar Navigation & Safe Exit:** Top menu bar with File operations (reload quizzes, clear history), Review options (weak spots, stats), and an in-round Back button with confirmation.
+- **Spaced repetition for every quiz:** each answered question has a Leitner box (1-5). Wrong answers come back at once, right ones after 1, 3, 7 and 14 days. The menu shows how many are due today, and *Due for review* plays only those.
+- **Learning loop on the question screen:** *I don't know* (counts as wrong, no guessing), retype the correct answer after a miss, a scored-free *second chance* for missed questions at the end of the round, and *See in reference* to jump to the matching row of the case reference.
+- **Find and organise quizzes:** grouped by level (A1/A2/B1) with progress per level, search box, level check boxes, sortable columns, right-click menu (take, weak spots, stats), and the app remembers your choices between runs.
+- **Insight:** common-mistakes lists (what you typed instead of what was right), trend charts per quiz and over the last 30 days, and the readiness heat-map.
+- **Settings and dark mode:** File > Settings edits `cfg.ini`; View > Dark mode switches the look.
 - **Plugin Architecture:** Extend with custom quiz formats and evaluation logic by dropping `.py` files into `plugins/`.
 - **Portable Packaging:** Includes a batch script to package into a standalone Windows executable.
 
@@ -23,15 +28,22 @@ A lightweight, desktop-based language trainer built with Python and Tkinter, des
 
 ```text
 case_trainer/
-├── app.py             # Tkinter GUI application
-├── core.py            # Core engine, config parsing, plugin loader, history tracking
+├── app.py             # Tkinter GUI: menu, question screen
+├── reference.py       # Case reference window (tabs, colour coding, examples)
+├── guide.py           # The "Grammar guide" tab (topic list, formatted text)
+├── results.py         # Round summary, stats, mistakes, trends, readiness
+├── settings.py        # Settings dialog (writes cfg.ini)
+├── theme.py           # Light / dark palettes
+├── charts.py          # Small line chart on a Tk canvas
+├── core.py            # Core engine, config, plugin loader, history, spaced repetition
 ├── cfg.ini            # User configuration (language, round size, window settings)
 ├── build_exe.bat      # Windows batch file to bundle using PyInstaller
 ├── content/           # Quiz content organized by language code
-│   └── de/            # German quiz files and cases.ini reference table
-├── quizzes/           # Built-in quiz types (fill_blank, case_id)
-├── plugins/           # Drop-in custom Quiz subclasses
-└── history.json       # User attempt history and scores (created at runtime)
+│   └── de/            # German quiz files, cases.ini reference table, guide.txt grammar guide
+├── plugins/           # Every quiz type (fill_blank, case_id, ...) plus your own drop-ins
+├── tools/             # check_vocab_dwds.py (optional vocabulary check)
+├── history.json       # User attempt history and scores (created at runtime)
+└── state.json         # Remembered window size, hidden levels, last quiz (created at runtime)
 ```
 
 ---
@@ -75,6 +87,12 @@ Adjust settings without modifying source code:
 | `Font_Size` | Base font size for GUI labels and inputs | `13` |
 | `Content_Dir` | Base folder containing language quiz directories | `content` |
 | `History_File` | Path to JSON file tracking attempt history | `history.json` |
+| `State_File` | Path to the file that remembers window size, hidden levels, last quiz | `state.json` |
+| `Theme` | `light` (system look) or `dark` | `light` |
+| `Retype_After_Miss` | After a wrong answer, type the correct one before moving on | `true` |
+| `Second_Chance` | Replay missed questions once at the end of a round (not scored) | `true` |
+
+Most of these can be changed from **File > Settings** without editing the file.
 
 ---
 
@@ -120,6 +138,10 @@ Case Trainer supports runtime extensibility through drop-in Python plugins. Any 
 | `type_name` | Category header displayed in the menu tree | `"Base"` |
 | `instructions` | Instructions shown above the question prompt | `""` |
 | `default_fields` | Column names when `fields` is omitted from `.ini` | `"prompt,answer,note"` |
+| `entry_width` | Width (characters) of the answer box; raise it for full-sentence answers | `14` |
+| `prompt_big` | `False` shows the prompt in the normal font (long texts) | `True` |
+| `instructions_for(question)`, `entry_width_for(question)` | Per-question versions of the two settings above (mixed quizzes delegate them) | Return the class attributes |
+| `record(history, lang, items)` | Saves a finished round | `history.add(...)` |
 | `n_inputs(question)` | Number of entry fields Tkinter renders | Counts `___` in prompt (min. 1) |
 | `display(question)` | Formats prompt text for presentation | Numbers blanks: `(1)___`, `(2)___` |
 | `norm(text)` | Normalizes user input and expected answers | Handles whitespace, case, and lenient umlauts |
@@ -129,7 +151,7 @@ Case Trainer supports runtime extensibility through drop-in Python plugins. Any 
 
 ### Step-by-Step Example: Preposition Case Quiz
 
-To support quizzes testing preposition cases (such as `content/de/04_prepositions.ini` with `type = prep_case`):
+To support quizzes testing preposition cases (such as `content/de/215_prepositions.ini` with `type = prep_case`):
 
 1. Create `plugins/prepositions.py`:
    ```python
@@ -168,7 +190,7 @@ To support quizzes testing preposition cases (such as `content/de/04_preposition
            return user_case in expected_cases
    ```
 
-2. Reference the plugin type in `content/de/04_prepositions.ini`:
+2. Reference the plugin type in `content/de/215_prepositions.ini`:
    ```ini
    [quiz]
    title = Preposition Cases
@@ -176,6 +198,119 @@ To support quizzes testing preposition cases (such as `content/de/04_preposition
    ```
 
 When launching the application, `core.load_plugins()` imports `plugins/prepositions.py`, and the quiz will automatically appear in the tree under `"Preposition -> Case"`.
+
+---
+
+## Included Quizzes (content/de)
+
+The file name starts with a number, and the number decides the order inside each menu group. Numbers are spaced in steps of 5 so you can add a quiz between two others without renaming anything (`112_a1_articles.ini` goes between `110` and `115`). Quizzes are grouped in the menu by their `level =` line, not by the number, so the number only needs to sort sensibly.
+
+| Numbers | What | In use |
+|---|---|---|
+| `100`-`199` | A1 grammar | `100`-`130`: present tense, modal verbs, negation and imperative, word order basics, numbers/dates/time, noun gender, plurals |
+| `200`-`299` | A2 grammar | `200`-`240`: articles in all cases, determiners, identify the case, prepositions, separable verbs, reflexive pronouns, comparatives, haben/sein, verb government |
+| `300`-`399` | B1 grammar | `300`-`350`: adjective endings, verb forms, word order, genitive, relative pronouns, verb prepositions, da-/wo- compounds, Konjunktiv II, passive, combining sentences, cloze texts |
+| `400`-`499` | B2 grammar | free |
+| `500`-`599` | A1 vocabulary | `500`-`535`: basics and the seven starter decks |
+| `600`-`699` | A2 vocabulary | `600`-`630`: daily life, food, shopping, hobbies, travel, weather, verbs |
+| `700`-`799` | B1 vocabulary | `700`-`720`: work, society and media, feelings, connectors, verbs |
+| `800`-`899` | B2 vocabulary | free |
+| `900`-`949` | Cumulative "complete" vocabulary decks | `900` A1, `910` A2, `920` B1 (`930` is free for B2) |
+| `950`-`998` | Mixed practice | `950` daily mix, `955` with vocabulary, `960` B1 exam practice |
+| `999` | Due for review (spaced repetition mix) | `999` |
+
+A "complete" deck includes other decks by file name (`include = ...`), so if you rename a deck, update the `include` lines too. Results are stored under the file name. If you do rename a quiz, add `"old_name": "new_name"` to `content/<lang>/renames.json` and the history is carried over the next time the app starts. That is how the move from the old two-digit numbers was done, and an old file left next to its renamed copy is moved to `content/<lang>/_replaced/` automatically.
+
+
+The sentences and word lists were written and proof-read by an AI model, not a native-speaker teacher. A review pass checked every article, ending and verb form against the standard paradigms, but for anything you rely on (an exam, a document) confirm doubtful items in a dictionary such as Duden or DWDS, or with a teacher. If you spot a mistake, fix the line in the `.ini` file; no rebuild is needed.
+
+---
+
+## Included B1 Plugins
+
+| Plugin file | `type =` | What you do | KPI tags |
+|---|---|---|---|
+| `fill_blank.py` | `fill_blank` | The standard type: type the missing word(s) in a sentence (`___`), several blanks separated by commas | case, gender, tense, level |
+| `case_id.py` | `case_id` | Name the case (Nominativ / Akkusativ / Dativ / Genitiv) of the marked phrase | case, level |
+| `adjective_endings.py` | `adj_ending` | Type the missing ending (`alt___` -> `e`); typing the whole adjective also works | declension, case, gender, ending |
+| `verb_forms.py` | `verb_forms` | Conjugate `gehen - er - Perfekt` -> `ist gegangen`; a leading pronoun is ignored | tense, kind |
+| `word_order.py` | `word_order` | Pieces are shown scrambled; type the sentence in the right order | structure |
+| `vocabulary.py` | `vocab` | English prompt, type the German word with its article. Leitner boxes (1-5) decide what comes back: due reviews first, then new words | theme, gender, level, words well known |
+| `sentence_combine.py` | `combine` | Join two sentences with the connector in brackets; punctuation ignored, several orders via `~~` | connector, level |
+| `verb_case.py` | `verb_case` | Type the case a verb takes (akk / dat / nom) | case, level |
+| `cloze.py` | `cloze` | One paragraph with 5-6 numbered blanks; at most 3 paragraphs per round; never used in mixes | topic, level |
+| `daily_mix.py` | `mix` | Mixed round built from all quizzes: your weak spots first, then practised and untried quizzes (`size`, `max_per_quiz`, `exclude_types` options) | source quiz tags |
+
+Quiz files can carry a CEFR tag with `level = A1` under `[quiz]` (or a `level` column per question). It decides where the quiz sits in the menu and becomes a KPI row, so every quiz reports accuracy by level. Vocabulary lines are `english | german | plural | theme | level | note`; write nouns with their article and use `-` for "no plural". Box state is rebuilt from `history.json`, so clearing history resets it.
+
+### Vocabulary decks (small to large)
+
+Words are grouped into small themed decks. Progress is shared by all vocabulary decks (cards are matched by their English prompt), so a word learned in a starter deck also counts in the bigger ones.
+
+| Tier | Decks | Words |
+|---|---|---|
+| Starter (A1) | greetings, colors, time, first verbs, clothes, animals and nature, classroom and office | 12-17 each |
+| A1 / A2 | everyday basics (`500`), work/health/daily life (`600`), food, shopping, hobbies, travel, weather, more verbs (`605`-`630`) | 21-57 each |
+| B1 | work, society and media, feelings, connectors and adverbs, verbs (`700`-`720`) | 38-47 each |
+| Complete | `900` A1 complete, `910` A2 complete (A1 + A2), `920` B1 complete (everything) | 154 / 362 / 576 |
+
+A "complete" deck has no cards of its own. It lists other decks with `include = stem, stem` under `[quiz]` (file names without `.ini`; nesting works) and the plugin merges their cards without duplicates. Use the same trick to build your own mixed decks, for example only the verb decks. Keep an English prompt mapped to the same German answer in every deck.
+
+Word-order lines look like `chunk / chunk / chunk | structure | English | note`. Chunk marks (`/`) are removed to build the sentence, punctuation and capitals are not checked, and alternative correct orders can be added with `~~` (`a b c ~~ a c b`). Plugins loaded from `plugins/` can only import modules that `core.py` already imports (such as `re` and `random`), because the packaged exe bundles just those.
+
+---
+
+## The Quiz Menu
+
+Quizzes are grouped by `level`: **Daily practice** (mixed rounds) first, then **A1**, **A2**, **B1**, each split into *Grammar and practice* and *Vocabulary* (vocabulary starts collapsed). Quizzes without a level go to **Other**. Use the "Show levels" check boxes to hide whole levels, click a heading (Quiz, Questions, Attempts, Best, Avg) to sort inside every group, and click again to reverse. Expanded/collapsed groups and hidden levels are remembered while the app is running.
+
+## Spaced Repetition and Due Review
+
+Every answered question (in any quiz except vocabulary, which keeps its own scheduler) gets a Leitner box that is replayed from `history.json`: a right answer moves it up one box, a wrong answer or *I don't know* sends it back to box 1. Boxes 1-5 come due after 0, 1, 3, 7 and 14 days. The menu shows the number due today. The mix `999_mix_due.ini` (`due_only = true`) plays only due questions; the other mixes take due questions first. Mix options in `[quiz]`: `exclude_types`, `levels` (for example `B1`), `due_only`, `max_per_quiz`, `size`.
+
+## Mixed Practice and Readiness
+
+* **Mixed practice** (`950_mix_daily.ini`, `955_mix_with_vocab.ini`): every round is built from the questions you missed most recently, then from quizzes you have practised, then from untried quizzes. `max_per_quiz` caps how many questions one quiz contributes. Each answer is also credited to its source quiz, so the statistics stay accurate.
+* **Review -> Readiness (all quizzes):** a heat-map of accuracy by tag (case, gender, tense, connector, level ...) across every quiz, weakest first, with an "all time" and a "recent" column. Red is under 50 %, yellow 50-74 %, green 75 % and above. Tags need at least 3 answers to appear. Mixed rounds are not counted twice.
+
+## Case Reference Window (`content/<lang>/cases.ini`)
+
+The menu entry "Case reference" opens a tabbed grammar reference (articles, dieser/kein, adjective endings, pronouns, possessives, relative pronouns, prepositions, quick rules). Rows are colour-coded by case. **Click a row** to see example sentences with the relevant word highlighted and an English translation.
+
+Each `[tableN]` section is a tab (`title`, `columns`, optional `note` and `label_cols`, then rows `1 = cell | cell | ...`). Examples live in `[examples.tableN]`, where the key is the row number and the value is `German :: English | German :: English | ...`; `[word]` marks the form to highlight. A file with only `[rows]` (the old format) still works as a single table.
+
+### Grammar guide (`content/<lang>/guide.txt`)
+
+The last tab of the same window, also available from the menu bar ("Grammar guide"), is a readable English guide to German grammar: the four cases, gender and articles, pronouns and possessives, prepositions, adjective endings, present tense, modal verbs, separable verbs, Perfekt and participles, participles as adjectives, word order, subordinate clauses, relative clauses, passive, Konjunktiv II, comparatives, reflexive verbs, genitive, verbs with prepositions (da-/wo-), negation, imperative, plurals and Präteritum. Pick a topic in the list on the left. Each topic has short explanations, tables and example sentences with the key word highlighted. During a quiz, "See in reference" opens the matching topic for quizzes that have no table of their own (for example Konjunktiv II or the passive).
+
+The guide is plain text, so you can add or edit topics without touching the code. Lines starting with `;` are comments.
+
+| Line | Result |
+|---|---|
+| `# Title` | A new topic (appears in the list) |
+| `## Heading` | A heading inside the topic |
+| plain text | A paragraph; `**word**` makes bold text |
+| `- text` | A bullet |
+| `> German [word] :: English` | An example; `[word]` is highlighted |
+| `! text` | A tip box |
+| `\| a \| b \| c \|` | A table row (the first row is the header; a row starting with Nominativ/Akkusativ/Dativ/Genitiv is colour-coded) |
+
+The guide was written by an AI model and is a study aid, not a textbook. Check anything important against a grammar book or the Duden.
+
+---
+
+## Checking Vocabulary Against DWDS (`tools/check_vocab_dwds.py`)
+
+Run it on your own computer (it needs internet access and only the Python standard library). It compares the article and plural of every noun card with the entry on dwds.de:
+
+```
+python tools/check_vocab_dwds.py --word Kassenbon     # try one word first (add --debug to see the parsing)
+python tools/check_vocab_dwds.py --selftest           # offline parser test
+python tools/check_vocab_dwds.py --limit 30           # first 30 nouns only
+python tools/check_vocab_dwds.py                      # everything (about 1 request per second)
+```
+
+Results go to `tools/dwds_report.csv`; answers are cached in `tools/dwds_cache.json`. Statuses: `OK`, `GENDER_DIFFERS`, `PLURAL_DIFFERS`, `PLURAL_LISTED_BY_DWDS`, `NOT_FOUND`, `NO_NOUN_ENTRY`, `ERROR`. Please respect the DWDS terms of use and keep the delay. The page parser was written without access to the live site, so test it on one word first.
 
 ---
 
@@ -193,6 +328,7 @@ This compiles `app.py` using PyInstaller into `dist\CaseTrainer.exe` alongside t
 
 ## About
 
-Author:           Jason Senecal
-Last Update:      10.12.26
-Version:          1.0
+Author:             Jason Senecal
+Last Update:        11.12.26
+Version:            1.2
+Latest Change:      Added Leitner SRS due reviews, learning loop (retype & second chance), grammar guide & modeless reference, English hints, and top menu navigation

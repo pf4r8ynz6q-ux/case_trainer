@@ -1,0 +1,552 @@
+; German grammar guide, shown on the "Grammar guide" tab of the Case reference window.
+; Format (one topic per "# " line):
+;   # Topic title          starts a new topic (appears in the list on the left)
+;   ## Heading             a heading inside the topic
+;   plain lines            a paragraph (consecutive lines are joined); **bold** works
+;   - text                 a bullet
+;   > German [mark] :: English     an example; [word] is highlighted
+;   ! text                 a tip box
+;   | a | b | c |          a table row (the first row is the header)
+; Lines starting with ";" are comments.
+
+# The four cases
+German shows the job of a noun in a sentence with its **case**. The case is shown mostly by the article (der, den, dem, des) and sometimes by an ending on the noun. To find the case, ask a question about the noun.
+
+| Case | Ask | Job in the sentence | Example |
+| Nominativ | Wer? Was? | Subject; after sein, werden, bleiben | Der Mann liest. |
+| Akkusativ | Wen? Was? | Direct object; after some prepositions | Ich sehe den Mann. |
+| Dativ | Wem? | Indirect object; after some prepositions and verbs | Ich gebe dem Mann das Buch. |
+| Genitiv | Wessen? | Possession; after some prepositions | Das ist das Auto des Mannes. |
+
+## Examples
+> [Der Mann] liest die Zeitung. :: The man reads the newspaper. (who reads? = Nominativ)
+> Er liest [die Zeitung]. :: He reads the newspaper. (reads what? = Akkusativ)
+> Ich helfe [dem Kind]. :: I help the child. (help whom? = Dativ)
+> Das ist das Fahrrad [meines Bruders]. :: That is my brother's bike. (whose? = Genitiv)
+
+## Remember
+- A sentence can have all of them: **Der Lehrer** (Nom) gibt **dem Schüler** (Dat) **das Buch** (Akk).
+- Only the masculine changes between Nominativ and Akkusativ: der becomes den. Feminine, neuter and plural look the same in both.
+- Some verbs always take the Dativ (helfen, danken, gehören, gefallen, antworten) or the Akkusativ (haben, sehen, kaufen, brauchen). Learn the case together with the verb.
+! Tip: the dative is the "to whom / for whom" case. If you can say "to" or "for" in English (I give the book TO the man), it is usually Dativ.
+
+# Gender and articles
+Every German noun has a gender: **masculine** (der), **feminine** (die) or **neuter** (das). The plural always uses **die**. Always learn a noun with its article.
+
+| Case | Masculine | Feminine | Neuter | Plural |
+| Nominativ | der / ein | die / eine | das / ein | die / - |
+| Akkusativ | den / einen | die / eine | das / ein | die / - |
+| Dativ | dem / einem | der / einer | dem / einem | den / - (+n) |
+| Genitiv | des / eines | der / einer | des / eines | der / - |
+
+- The dative plural noun adds -n: den Kinder**n**, den Frauen (already ends in -n), but den Autos (plural in -s stays).
+- The genitive of masculine and neuter nouns adds -s or -es: des Mannes, des Hauses.
+- The words kein, mein, dein, sein, ihr, unser, euer take the same endings as ein.
+
+## Gender hints
+| Often die (feminine) | Often das (neuter) | Often der (masculine) |
+| -ung, -heit, -keit, -schaft, -tion, -ität, -ik, -ur | -chen, -lein, -um, -ment, nouns made from verbs (das Essen) | -er (people, tools), -ling, -ismus, days, months, seasons |
+> die Zeitung, die Freiheit, die Universität :: the newspaper, the freedom, the university
+> das Mädchen, das Datum, das Frühstück :: the girl, the date, the breakfast
+> der Lehrer, der Montag, der Sommer :: the teacher, Monday, summer
+! Tip: the hints are not perfect (das Wetter, der Bruder), so check new words in a dictionary and learn the article together with the word.
+
+# Pronouns and possessives
+A pronoun replaces a noun. It also changes with the case.
+
+| Nominativ | Akkusativ | Dativ |
+| ich | mich | mir |
+| du | dich | dir |
+| er | ihn | ihm |
+| sie (she) | sie | ihr |
+| es | es | ihm |
+| wir | uns | uns |
+| ihr | euch | euch |
+| sie (they) | sie | ihnen |
+| Sie (formal) | Sie | Ihnen |
+
+> Ich sehe [ihn]. :: I see him.
+> Er hilft [mir]. :: He helps me.
+> Gibst du [ihr] das Buch? :: Do you give her the book?
+
+## Possessives
+Possessive words (mein, dein, sein, ihr, unser, euer, ihr, Ihr) take the same endings as **ein**.
+
+| Person | Possessive | Example |
+| ich | mein | mein Bruder, meine Schwester |
+| du | dein | dein Auto, deine Eltern |
+| er / es | sein | sein Haus |
+| sie | ihr | ihre Mutter |
+| wir | unser | unser Lehrer |
+| ihr | euer | eure Kinder |
+| sie / Sie | ihr / Ihr | ihre Tasche, Ihr Name |
+
+> Ich besuche [meinen] Bruder. :: I visit my brother. (masculine Akkusativ: -en)
+> Sie hilft [ihrer] Mutter. :: She helps her mother. (feminine Dativ: -er)
+! Tip: sein = his or its, ihr = her or their. Look at who owns the thing, not at what is owned.
+
+# Prepositions and cases
+Every preposition takes a fixed case. Learn them in groups.
+
+| Case | Prepositions | Memory aid |
+| Akkusativ | durch, für, gegen, ohne, um, bis | "FUDGO": für, um, durch, gegen, ohne (bis is also Akkusativ) |
+| Dativ | aus, bei, mit, nach, seit, von, zu, gegenüber | aus, bei, mit, nach, seit, von, zu |
+| Genitiv | wegen, trotz, während, statt | spoken German often uses the Dativ |
+| Wechsel | an, auf, hinter, in, neben, über, unter, vor, zwischen | Wo? = Dativ, Wohin? = Akkusativ |
+
+> Ich gehe [durch den] Park. :: I walk through the park. (Akkusativ)
+> Wir fahren [mit dem] Zug. :: We travel by train. (Dativ)
+> [Wegen des] Regens bleiben wir zu Hause. :: Because of the rain we stay at home. (Genitiv)
+
+## Two-way prepositions (Wechselpräpositionen)
+- **Wo?** (where, a position, no movement) takes the **Dativ**.
+- **Wohin?** (where to, a movement to a new place) takes the **Akkusativ**.
+> Die Vase steht [auf dem] Tisch. :: The vase is standing on the table. (Wo? Dativ)
+> Ich stelle die Vase [auf den] Tisch. :: I put the vase on the table. (Wohin? Akkusativ)
+> Er wohnt [in der] Stadt. :: He lives in the city. (Wo? Dativ)
+> Er fährt [in die] Stadt. :: He drives into the city. (Wohin? Akkusativ)
+
+## Contractions
+Some prepositions merge with the article: an dem = **am**, in dem = **im**, zu dem = **zum**, zu der = **zur**, von dem = **vom**, bei dem = **beim**, in das = **ins**, an das = **ans**.
+> Ich gehe [zum] Arzt und [zur] Apotheke. :: I go to the doctor and to the pharmacy.
+
+# Adjective endings
+An adjective **before a noun** gets an ending. The ending depends on the case, the gender and on what comes before the adjective. The basic idea: the case needs to be shown once. If the article already shows it, the adjective takes a weak ending (-e or -en). If there is no clear article, the adjective shows it.
+
+## 1. After der, die, das, dieser, jeder (definite article)
+| Case | Masculine | Feminine | Neuter | Plural |
+| Nominativ | -e | -e | -e | -en |
+| Akkusativ | -en | -e | -e | -en |
+| Dativ | -en | -en | -en | -en |
+| Genitiv | -en | -en | -en | -en |
+> Der [alte] Mann wohnt hier. :: The old man lives here.
+> Ich kenne den [netten] Lehrer. :: I know the nice teacher.
+
+## 2. After ein, kein, mein (indefinite and possessive)
+The same as above, except where ein shows nothing: masculine Nominativ **-er**, neuter Nominativ and Akkusativ **-es**.
+| Case | Masculine | Feminine | Neuter | Plural |
+| Nominativ | -er | -e | -es | -en |
+| Akkusativ | -en | -e | -es | -en |
+| Dativ | -en | -en | -en | -en |
+| Genitiv | -en | -en | -en | -en |
+> Das ist ein [alter] Mann. :: That is an old man.
+> Sie hat ein [neues] Auto. :: She has a new car.
+
+## 3. With no article
+The adjective takes the ending of the missing article (almost like der, die, das).
+| Case | Masculine | Feminine | Neuter | Plural |
+| Nominativ | -er | -e | -es | -e |
+| Akkusativ | -en | -e | -es | -e |
+| Dativ | -em | -er | -em | -en |
+| Genitiv | -en | -er | -en | -er |
+> Ich trinke [kalte] Milch. :: I drink cold milk.
+> Mit [frischem] Brot schmeckt es gut. :: It tastes good with fresh bread.
+! Tip: in the Dativ and Genitiv, almost every adjective ends in -en, except with no article. If you are unsure, -en is the most common ending.
+
+# Present tense and verb position
+Regular verbs: take the stem (infinitive without -en) and add the ending.
+
+| Person | Ending | machen | wohnen |
+| ich | -e | mache | wohne |
+| du | -st | machst | wohnst |
+| er / sie / es | -t | macht | wohnt |
+| wir | -en | machen | wohnen |
+| ihr | -t | macht | wohnt |
+| sie / Sie | -en | machen | wohnen |
+
+- If the stem ends in -t or -d (or a consonant plus -n/-m), add an extra e: du arbeit**e**st, er arbeit**e**t.
+- If the stem ends in -s, -ß, -z or -x, the du-form is just -t: du heißt, du tanzt.
+- Some verbs change their stem vowel for du and er: sprechen (du sprichst), lesen (du liest), fahren (du fährst), nehmen (du nimmst).
+
+## sein and haben
+| Person | sein | haben |
+| ich | bin | habe |
+| du | bist | hast |
+| er / sie / es | ist | hat |
+| wir | sind | haben |
+| ihr | seid | habt |
+| sie / Sie | sind | haben |
+
+## Verb position
+- In a statement the conjugated verb is always in **second position**. Position 1 can be the subject or anything else (a time, a place).
+> [Ich] lerne heute Deutsch. :: I learn German today.
+> Heute lerne [ich] Deutsch. :: Today I learn German. (the subject moves after the verb)
+- In a yes/no question the verb is first: **Lernst** du Deutsch?
+- In a question with a question word (wer, was, wo, wann, warum, wie), the verb is second: **Wo wohnst** du?
+! Tip: German has only one present tense. Ich lerne means "I learn", "I am learning" and "I do learn".
+
+# Modal verbs
+Modal verbs express ability, duty, permission or a wish. The modal is conjugated and in second position. The main verb stays in the **infinitive at the end**.
+
+| Person | können | müssen | wollen | sollen | dürfen | möchte |
+| ich | kann | muss | will | soll | darf | möchte |
+| du | kannst | musst | willst | sollst | darfst | möchtest |
+| er / sie / es | kann | muss | will | soll | darf | möchte |
+| wir / sie / Sie | können | müssen | wollen | sollen | dürfen | möchten |
+| ihr | könnt | müsst | wollt | sollt | dürft | möchtet |
+
+> Ich [kann] gut schwimmen. :: I can swim well.
+> Du [musst] heute arbeiten. :: You have to work today.
+> Wir [wollen] morgen ins Kino gehen. :: We want to go to the cinema tomorrow.
+> Hier [darf] man nicht rauchen. :: You may not smoke here.
+
+## Meanings
+- **können**: can, be able to. **müssen**: must, have to. **wollen**: want to. **sollen**: should, be supposed to. **dürfen**: may, be allowed to. **möchte**: would like to.
+- **nicht müssen** means "do not have to"; **nicht dürfen** means "must not".
+> Du [musst nicht] kommen. :: You don't have to come.
+> Du [darfst nicht] kommen. :: You are not allowed to come.
+! Tip: ich and er/sie/es have the same form with modals (ich kann, er kann). There is no -t ending.
+
+# Separable and inseparable verbs
+Many German verbs have a prefix. With **separable** verbs, the prefix is stressed and separates in a main clause. With **inseparable** verbs, the prefix never separates.
+
+## Separable
+Common prefixes: ab-, an-, auf-, aus-, ein-, mit-, vor-, zu-, zurück-, fern-, weg-.
+> Ich [stehe] jeden Morgen um sechs Uhr [auf]. :: I get up at six every morning.
+> Der Zug [kommt] um acht Uhr in Berlin [an]. :: The train arrives in Berlin at eight.
+- With a modal verb, the verb stays whole: Ich muss früh **aufstehen**.
+- In a subordinate clause, the prefix joins again: ..., weil ich früh **aufstehe**.
+- Perfekt: **ge** goes between the prefix and the verb: aufgestanden, eingekauft. With zu-infinitive: aufzustehen, einzukaufen.
+
+## Inseparable
+The prefixes be-, emp-, ent-, er-, ge-, miss-, ver-, zer- never separate, and the Partizip II has **no ge-**.
+> Ich [besuche] meine Oma. :: I visit my grandma.
+> Er hat das Buch [verstanden]. :: He understood the book.
+! Tip: a few prefixes (über-, unter-, um-, durch-, hinter-) can be either. A separable verb is stressed on the prefix (ÜBERsetzen = to take across); an inseparable verb is stressed on the stem (überSETzen = to translate).
+
+# Perfekt and participles
+The Perfekt is the normal past tense in conversation. It has two parts: a form of **haben** or **sein** in position 2, and the **Partizip II** (past participle) at the end of the sentence.
+> Ich [habe] gestern einen Film [gesehen]. :: I watched a film yesterday.
+> Wir [sind] nach Berlin [gefahren]. :: We travelled to Berlin.
+
+## Forming the Partizip II
+| Type | Pattern | Examples |
+| Regular (weak) | ge- + stem + -t | machen > gemacht, lernen > gelernt, kaufen > gekauft |
+| Irregular (strong) | ge- + stem (often with a vowel change) + -en | gehen > gegangen, sehen > gesehen, trinken > getrunken, schreiben > geschrieben |
+| Mixed | ge- + changed stem + -t | bringen > gebracht, denken > gedacht, wissen > gewusst, kennen > gekannt |
+| Separable | prefix + ge + stem | aufstehen > aufgestanden, einkaufen > eingekauft, anrufen > angerufen |
+| Inseparable | no ge- | besuchen > besucht, verstehen > verstanden, bezahlen > bezahlt |
+| Verbs in -ieren | no ge- | studieren > studiert, telefonieren > telefoniert |
+
+## haben or sein?
+- **sein** with verbs of movement from A to B (gehen, fahren, kommen, fliegen, laufen) and changes of state (aufwachen, einschlafen, werden, sterben). Also: sein, bleiben, passieren.
+- **haben** with all other verbs: transitive verbs (with an accusative object), reflexive verbs, modals and most others.
+> Ich [bin] nach Hause [gegangen]. :: I went home.
+> Er [ist] schon früh [aufgewacht]. :: He woke up early.
+> Sie [hat] ein Buch [gelesen]. :: She read a book.
+> Wir [sind] zu Hause [geblieben]. :: We stayed at home.
+! Tip: verbs of movement or change take sein, but if there is a direct object it is haben: Ich bin nach Berlin gefahren, but Ich habe das Auto gefahren.
+
+# Participles as adjectives
+Both participles can be used like adjectives before a noun. They take the usual adjective endings.
+
+## Partizip I (infinitive + d)
+It shows an action happening at the same time, and it is active: spielen > spielend.
+> Die [spielenden] Kinder sind laut. :: The playing children are loud.
+> Ich sehe das [schlafende] Kind. :: I see the sleeping child.
+
+## Partizip II
+It shows a finished action, or a passive meaning: kochen > gekocht.
+> Das [gekochte] Ei ist heiß. :: The boiled egg is hot.
+> Das [geschlossene] Fenster ist kaputt. :: The closed window is broken.
+> Ich esse das [gekochte] Gemüse. :: I am eating the cooked vegetables.
+
+## As an adverb
+> Sie kam [lachend] herein. :: She came in laughing.
+! Tip: "die spielenden Kinder" = the children who are playing (Partizip I); "das gespielte Spiel" = the game that was played (Partizip II).
+
+# Word order
+## Main clauses (verb second)
+The conjugated verb is second. If a second verb part exists (infinitive, Partizip II, separable prefix), it goes to the **end**. This makes a "frame".
+> Ich [habe] gestern einen Film [gesehen]. :: I watched a film yesterday.
+> Ich [will] heute Abend nach Hause [gehen]. :: I want to go home this evening.
+> Er [ruft] seine Mutter [an]. :: He calls his mother.
+
+## Time, manner, place
+After the verb, the usual order of information is **Time - Manner - Place** (wann, wie, wo).
+> Ich fahre [morgen] [mit dem Zug] [nach Berlin]. :: I am travelling to Berlin by train tomorrow.
+If you start with the time, the subject follows the verb: **Morgen fahre ich** mit dem Zug nach Berlin.
+
+## Objects
+- Noun objects: Dativ before Akkusativ: Ich gebe **dem Mann das Buch**.
+- Pronouns come before nouns: Ich gebe **ihm das Buch**.
+- Two pronouns: Akkusativ before Dativ: Ich gebe **es ihm**.
+
+## Joining sentences
+The words **und, aber, oder, denn, sondern** do not change the word order. They count as position 0.
+> Ich bin müde, [denn] ich habe schlecht geschlafen. :: I am tired because I slept badly.
+
+# Subordinate clauses and conjunctions
+In a subordinate clause the conjugated verb goes to the **end**. A comma always separates it from the main clause.
+
+| Conjunction | Meaning | Example |
+| weil | because | ..., weil ich krank bin. |
+| dass | that | Ich glaube, dass er kommt. |
+| obwohl | although | ..., obwohl es regnet. |
+| wenn | if, when (repeated) | Wenn es regnet, bleibe ich hier. |
+| als | when (one time, past) | Als ich ein Kind war, ... |
+| ob | whether, if | Ich weiß nicht, ob er kommt. |
+| damit | so that | ..., damit du es verstehst. |
+| bevor | before | ..., bevor ich esse. |
+| nachdem | after | Nachdem ich gegessen hatte, ... |
+| während | while | ..., während ich koche. |
+| falls | in case | Falls du Zeit hast, ... |
+
+> Ich bleibe zu Hause, [weil] ich krank [bin]. :: I stay at home because I am ill.
+> [Weil] ich krank [bin], bleibe ich zu Hause. :: Because I am ill, I stay at home.
+If the subordinate clause comes first, the next verb is directly after the comma (the clause counts as position 1).
+
+## Verb at the end with several verbs
+> ..., weil ich nach Hause gehen [muss]. :: ... because I have to go home.
+> ..., weil er gestern [gekommen ist]. :: ... because he came yesterday.
+
+## wenn or als?
+- **als** for one single event in the past: Als ich in Wien war, ...
+- **wenn** for repeated events, the present, the future and conditions: Wenn ich Zeit habe, ...
+
+## Adverbs that connect main clauses
+Words like **deshalb, deswegen, trotzdem, außerdem, dann** are in position 1, so the verb follows immediately.
+> Ich bin müde, [deshalb] gehe ich schlafen. :: I am tired, so I am going to sleep.
+
+## um ... zu
+> Ich lerne Deutsch, [um] in Wien [zu] arbeiten. :: I learn German in order to work in Vienna.
+! Tip: use um ... zu when both clauses have the same subject, and damit when the subjects are different.
+
+# Relative clauses
+A relative clause gives more information about a noun. It starts with a **relative pronoun** and ends with the verb. **Gender and number** come from the noun it refers to; the **case** comes from its job in the relative clause.
+
+| Case | Masculine | Feminine | Neuter | Plural |
+| Nominativ | der | die | das | die |
+| Akkusativ | den | die | das | die |
+| Dativ | dem | der | dem | denen |
+| Genitiv | dessen | deren | dessen | deren |
+
+> Das ist der Mann, [der] neben mir wohnt. :: That is the man who lives next to me. (subject, Nominativ)
+> Die Frau, [die] ich gestern getroffen habe, ist meine Tante. :: The woman I met yesterday is my aunt. (object, Akkusativ)
+> Das Kind, [dem] ich helfe, ist krank. :: The child I am helping is ill. (Dativ)
+> Das ist die Frau, [deren] Auto gestohlen wurde. :: That is the woman whose car was stolen. (Genitiv)
+> Das ist der Mann, [mit dem] ich arbeite. :: That is the man I work with. (preposition + Dativ)
+
+## was
+After **alles, etwas, nichts, vieles** and after whole clauses, the pronoun is **was**.
+> Alles, [was] du sagst, ist wahr. :: Everything you say is true.
+! Tip: ask two questions. 1) Which noun does it refer to? (gender and number). 2) What is its job in the relative clause? (case).
+
+# Passive voice
+In the passive, the action is more important than the person doing it. The object of the active sentence becomes the subject of the passive sentence.
+
+> Der Vater repariert das Auto. :: The father repairs the car. (active)
+> Das Auto [wird] vom Vater [repariert]. :: The car is repaired by the father. (passive)
+
+## Forming the Vorgangspassiv (process)
+**werden + Partizip II** at the end.
+| Tense | Example |
+| Präsens | Das Auto wird repariert. |
+| Präteritum | Das Auto wurde repariert. |
+| Perfekt | Das Auto ist repariert worden. |
+| with modal | Das Auto muss repariert werden. |
+- The person doing the action is introduced with **von + Dativ** (a person) or **durch + Akkusativ** (a cause or a means).
+> Der Brief [wurde] gestern [geschrieben]. :: The letter was written yesterday.
+
+## Zustandspassiv (result)
+**sein + Partizip II** describes the state after the action.
+> Die Tür [ist] geschlossen. :: The door is closed. (the result)
+> Die Tür [wird] geschlossen. :: The door is being closed. (the process)
+> Hier [wird] viel [getanzt]. :: There is a lot of dancing here. (no subject, impersonal)
+! Tip: Perfekt of the passive uses worden, not geworden: Es ist gemacht worden.
+
+# Konjunktiv II
+The Konjunktiv II is used for things that are not real: wishes, unreal conditions and polite requests.
+
+## Forms
+Use **würde + infinitive** for most verbs. A few common verbs have their own forms.
+| Person | sein | haben | können | würde |
+| ich | wäre | hätte | könnte | würde |
+| du | wärst | hättest | könntest | würdest |
+| er / sie / es | wäre | hätte | könnte | würde |
+| wir | wären | hätten | könnten | würden |
+| ihr | wärt | hättet | könntet | würdet |
+| sie / Sie | wären | hätten | könnten | würden |
+- Modal verbs are like Präteritum plus an umlaut: könnte, müsste, dürfte (wollte and sollte have no umlaut and look like the Präteritum).
+- Some other verbs have their own forms (kam > käme, ging > ginge, wusste > wüsste) but würde + infinitive is always fine.
+
+## Uses
+> Wenn ich mehr Zeit [hätte], [würde] ich mehr reisen. :: If I had more time, I would travel more.
+> Wenn ich reich [wäre], [würde] ich um die Welt fahren. :: If I were rich, I would travel around the world.
+> [Könnten] Sie mir bitte helfen? :: Could you please help me? (polite)
+> Ich [hätte] gern einen Kaffee. :: I would like a coffee.
+> Ich wünschte, ich [wäre] zu Hause. :: I wish I were at home.
+> Er tut so, [als ob] er alles [wüsste]. :: He acts as if he knew everything.
+
+## In the past
+**hätte** or **wäre + Partizip II** for things that did not happen.
+> Wenn ich das [gewusst hätte], [wäre] ich [gekommen]. :: If I had known that, I would have come.
+! Tip: avoid würde with sein, haben and modals. Say "Ich wäre", not "Ich würde sein".
+
+# Comparatives and superlatives
+| Form | Pattern | Example |
+| Positive | adjective | schnell, alt |
+| Comparative | + -er | schneller, älter |
+| Superlative | am + -sten | am schnellsten, am ältesten |
+
+- Many short adjectives add an umlaut: alt - **ä**lter - am **ä**ltesten; groß - größer - am größten; jung - jünger - am jüngsten.
+- Adjectives ending in -d, -t, -s, -ß, -z, -sch add -est: am ältesten, am heißesten.
+- Irregular forms:
+| Positive | Comparative | Superlative |
+| gut | besser | am besten |
+| viel | mehr | am meisten |
+| gern | lieber | am liebsten |
+| hoch | höher | am höchsten |
+| nah | näher | am nächsten |
+
+## Comparing
+- **als** for "than": Mein Bruder ist **älter als** ich.
+- **so ... wie** for "as ... as": Ich bin **so groß wie** du.
+> Berlin ist [größer als] München. :: Berlin is bigger than Munich.
+> Das ist der [beste] Film. :: That is the best film. (before a noun: adjective ending)
+> Ich trinke [am liebsten] Tee. :: I like tea best.
+
+# Reflexive verbs
+With reflexive verbs the action goes back to the subject. The reflexive pronoun matches the subject.
+
+| Person | Akkusativ | Dativ |
+| ich | mich | mir |
+| du | dich | dir |
+| er / sie / es | sich | sich |
+| wir | uns | uns |
+| ihr | euch | euch |
+| sie / Sie | sich | sich |
+
+> Ich freue [mich] auf das Wochenende. :: I am looking forward to the weekend.
+> Du musst [dich] beeilen. :: You have to hurry.
+> Er setzt [sich] auf den Stuhl. :: He sits down on the chair.
+
+## Akkusativ or Dativ?
+The reflexive pronoun is **Dativ** if there is another accusative object in the sentence (usually a body part or an item). Otherwise it is Akkusativ.
+> Ich wasche [mich]. :: I wash (myself). (Akkusativ)
+> Ich wasche [mir] die Hände. :: I wash my hands. (Dativ, because "die Hände" is the Akkusativ)
+> Ich putze [mir] die Zähne. :: I brush my teeth.
+- Common reflexive verbs: sich freuen, sich interessieren für, sich erinnern an, sich beeilen, sich vorstellen, sich entscheiden, sich treffen.
+
+# Genitive
+The genitive shows possession and belonging ("of", "'s").
+
+| Gender | Article | Noun ending |
+| Masculine | des | + -s or -es: des Mannes, des Tisches |
+| Neuter | des | + -s or -es: des Kindes, des Hauses |
+| Feminine | der | no ending: der Frau |
+| Plural | der | no ending: der Kinder |
+
+- Weak masculine nouns add -(e)n instead: der Student > des Studenten, der Nachbar > des Nachbarn.
+- Names add -s: Annas Buch (no article).
+- Adjectives after des / der end in -en: des alt**en** Mannes.
+> Das ist das Auto [meines Vaters]. :: That is my father's car.
+> Die Tasche [der Frau] liegt auf dem Tisch. :: The woman's bag is on the table.
+
+## Genitive prepositions
+**wegen** (because of), **trotz** (despite), **während** (during), **statt / anstatt** (instead of).
+> [Trotz des] Regens gehen wir spazieren. :: Despite the rain we go for a walk.
+! Tip: in spoken German von + Dativ often replaces the genitive: das Auto von meinem Vater.
+
+# Verbs with prepositions (da- and wo-)
+Many verbs need a fixed preposition, and that preposition decides the case. Learn the verb together with the preposition.
+
+| Verb + preposition | Case | Meaning |
+| warten auf | Akkusativ | wait for |
+| denken an | Akkusativ | think of |
+| sich freuen auf | Akkusativ | look forward to |
+| sich freuen über | Akkusativ | be happy about |
+| sich interessieren für | Akkusativ | be interested in |
+| sich kümmern um | Akkusativ | take care of |
+| sprechen über | Akkusativ | talk about |
+| träumen von | Dativ | dream of |
+| teilnehmen an | Dativ | take part in |
+| abhängen von | Dativ | depend on |
+| Angst haben vor | Dativ | be afraid of |
+
+> Ich warte [auf den] Bus. :: I am waiting for the bus.
+> Sie freut sich [über das] Geschenk. :: She is happy about the present.
+
+## da- and wo- compounds
+For **things** (not people) the preposition joins da- or wo-. If the preposition starts with a vowel, add an r: da**r**auf, wo**r**auf.
+- **wo-** asks: **Worauf** wartest du? (What are you waiting for?)
+- **da-** answers: Ich warte **darauf**. (I am waiting for it.)
+- For **people**, use the preposition and the case: **Auf wen** wartest du? Ich warte **auf meinen Bruder**.
+> [Worüber] sprecht ihr? :: What are you talking about?
+> Ich warte [darauf], dass du kommst. :: I am waiting for you to come. (da- introduces a dass-clause)
+! Tip: wo(r)- + preposition is a question about a thing, da(r)- + preposition is the answer.
+
+# Negation: nicht and kein
+German has two main words for "not".
+
+## kein
+**kein** negates a noun that has **ein** or no article. It takes the same endings as ein.
+> Ich habe [keinen] Hund. :: I have no dog. (masculine Akkusativ)
+> Ich habe [keine] Zeit. :: I have no time.
+> Er hat [keine] Kinder. :: He has no children.
+
+## nicht
+**nicht** negates everything else: verbs, adjectives, adverbs and nouns with a definite article or a possessive.
+> Ich komme [nicht]. :: I am not coming.
+> Das ist [nicht] gut. :: That is not good.
+> Ich kenne den Mann [nicht]. :: I don't know the man.
+
+Position: if you negate the whole sentence, **nicht** goes to the end (before a second verb part). If you negate one part, nicht comes before that part.
+> Ich gehe [nicht] ins Kino. :: I am not going to the cinema. (just the cinema)
+> Ich habe das Buch [nicht] gelesen. :: I have not read the book.
+
+## Other negative words
+nie (never), niemand (nobody), nichts (nothing), nirgends (nowhere).
+> Das ist nicht ein Hund, [sondern] eine Katze. :: That is not a dog but a cat. (sondern after a negation)
+! Tip: "ein" Haus > kein Haus, but "das" Haus > nicht das Haus.
+
+# Imperative
+The imperative gives a command or an invitation. It has three forms, depending on whom you address.
+
+| Form | Rule | Examples |
+| du | stem (the -e is often dropped) | Komm! Mach das Fenster zu! Geh! |
+| ihr | stem + -t | Kommt! Macht das Fenster zu! |
+| Sie | infinitive + Sie | Kommen Sie! Machen Sie das Fenster zu! |
+
+- Verbs with a vowel change from e to i or ie keep the change in the du-form: Sprich! Lies! Nimm! Sieh! (but not for a to ä: Fahr!).
+- sein is irregular: **Sei** ruhig! **Seid** ruhig! **Seien** Sie ruhig!
+- Separable verbs put the prefix at the end: **Steh** früh **auf**!
+- Reflexive verbs keep the pronoun: **Setz dich**! **Beeilt euch**!
+> [Lies] das Buch! :: Read the book!
+> [Kommen Sie] bitte herein! :: Please come in!
+! Tip: bitte makes a command polite.
+
+# Plurals
+German has no single rule for the plural, so learn it with the noun. The groups below cover most nouns.
+
+| Type | Example | Notes |
+| + -e (often with umlaut) | der Tisch > die Tische, der Stuhl > die Stühle | many masculine nouns |
+| + -er (always with umlaut if possible) | das Kind > die Kinder, das Buch > die Bücher | many neuter nouns |
+| + -n or -en | die Frau > die Frauen, die Blume > die Blumen | most feminine nouns |
+| + -s | das Auto > die Autos, das Hotel > die Hotels | foreign words |
+| no ending (maybe umlaut) | der Lehrer > die Lehrer, der Bruder > die Brüder | masculine and neuter nouns in -er, -el, -en |
+
+- Feminine nouns almost always form the plural with -n or -en.
+- Dativ plural adds -n if the plural does not already end in -n or -s: den Kindern, den Frauen, den Autos.
+- The plural article is always **die** (Nominativ and Akkusativ): die Kinder, die Frauen.
+! Tip: the vocabulary decks show the plural in the note of every noun, so use them to practise.
+
+# Präteritum
+The Präteritum (simple past) is mainly used in writing, stories and news. In speech, only **sein, haben and the modal verbs** are normally used in the Präteritum; everything else is Perfekt.
+
+| Person | sein | haben | können | machen (regular) |
+| ich | war | hatte | konnte | machte |
+| du | warst | hattest | konntest | machtest |
+| er / sie / es | war | hatte | konnte | machte |
+| wir | waren | hatten | konnten | machten |
+| ihr | wart | hattet | konntet | machtet |
+| sie / Sie | waren | hatten | konnten | machten |
+
+- Regular verbs: stem + -te: machen > machte, lernen > lernte.
+- Irregular verbs change the stem: gehen > ging, sehen > sah, kommen > kam, fahren > fuhr. Learn these with the infinitive.
+- Modals: müssen > musste, wollen > wollte, sollen > sollte, dürfen > durfte.
+> Ich [war] gestern im Kino. :: I was at the cinema yesterday.
+> Wir [hatten] keine Zeit. :: We had no time.
+> Er [konnte] nicht kommen. :: He could not come.
+> Als ich ein Kind [war], [wohnte] ich in Hamburg. :: When I was a child, I lived in Hamburg.
+! Tip: als is almost always used with the Präteritum or Perfekt of one past event.

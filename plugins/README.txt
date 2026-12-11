@@ -9,6 +9,6 @@ Drop a .py file here to add a new quiz type (no rebuild needed). Minimal example
         instructions = "Which case does this preposition take?"
         default_fields = "prompt,answer,note"
 
-Override parse / check / display / kpis for custom behaviour. See quizzes/case_id.py.
+Override parse / check / display / kpis for custom behaviour. See case_id.py and fill_blank.py (the two core types) in this folder.
 
 An exampple inside this folder adds a Prepositions quiz
