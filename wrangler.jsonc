@@ -15,13 +15,26 @@
   // Optional: your own domain instead of the *.workers.dev address
   // "routes": [{ "pattern": "trainer.example.org", "custom_domain": true }],
   "vars": {
-    "CT_BASE_URL": "https://case-trainer.YOUR-SUBDOMAIN.workers.dev",
+    "CT_BASE_URL": "case-trainer.z9sb5s97y6.workers.prod",
+    "CT_D1_ACCOUNT_ID": "50408559017d83679539b9a52b0b80fd",
+    "CT_D1_DATABASE_ID": "c0382858-b132-4a2b-b16b-b23bf523271c",
+    "CT_MAIL_FROM": "noreply@sinknuckle.org",
     "CT_PROXY": "1",
-    "CT_D1_ACCOUNT_ID": "YOUR-ACCOUNT-ID",
-    "CT_D1_DATABASE_ID": "YOUR-D1-DATABASE-ID",
-    "CT_MAIL_FROM": "noreply@example.org",
     "CT_SMTP_HOST": "smtp.mx.cloudflare.net",
     "CT_SMTP_PORT": "465",
     "CT_SMTP_USER": "api_token"
+  },
+   "previews": {
+    // ...
+    "vars": {
+      "CT_BASE_URL": "case-trainer.z9sb5s97y6.workers.dev",
+      "CT_D1_ACCOUNT_ID": "50408559017d83679539b9a52b0b80fd",
+      "CT_D1_DATABASE_ID": "276e5da1-a0d3-4492-9977-007b6c9886de",
+      "CT_MAIL_FROM": "noreply@sinknuckle.org",
+      "CT_PROXY": "1",
+      "CT_SMTP_HOST": "smtp.mx.cloudflare.net",
+      "CT_SMTP_PORT": "465",
+      "CT_SMTP_USER": "api_token"
+    }
   }
 }
