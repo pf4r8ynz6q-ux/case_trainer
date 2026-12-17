@@ -1,0 +1,17 @@
+{
+  "name": "case-trainer-worker",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker that runs the Case Trainer website container",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "logs": "wrangler tail"
+  },
+  "dependencies": {
+    "@cloudflare/containers": "latest"
+  },
+  "devDependencies": {
+    "wrangler": "latest"
+  }
+}

@@ -63,6 +63,8 @@ target/
 *.json
 # ... except the content migration list the app needs
 !content/**/renames.json
+!package.json
+!package-lock.json
 dwds_report.csv
 content/*/_replaced/
 
