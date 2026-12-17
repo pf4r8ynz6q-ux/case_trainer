@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Account{% endblock %}
+{% block body %}
+<section class="panel narrow">
+  <h1>Account: {{ g.user['username'] }}</h1>
+
+  <h2>Change password</h2>
+  <form method="post" action="{{ url_for('account.password') }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>Current password <input name="current" type="password" autocomplete="current-password" required></label>
+    <label>New password <input name="new" type="password" autocomplete="new-password" required minlength="10"></label>
+    <label>Repeat new password <input name="confirm" type="password" autocomplete="new-password" required></label>
+    <button class="primary">Change password</button>
+  </form>
+
+  <h2>Your data</h2>
+  <p><a class="button" href="{{ url_for('account.export') }}">Download everything as JSON</a></p>
+  <form method="post" action="{{ url_for('account.clear_history') }}" data-confirm="Delete your whole learning history?">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>Type <code>clear</code> to delete your history <input name="confirm" autocomplete="off"></label>
+    <button>Delete history</button>
+  </form>
+
+  <h2>Delete account</h2>
+  <form method="post" action="{{ url_for('account.delete') }}" data-confirm="Delete your account and all its data for good?">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>Password <input name="current" type="password" autocomplete="current-password" required></label>
+    <button class="danger">Delete my account</button>
+  </form>
+</section>
+{% endblock %}

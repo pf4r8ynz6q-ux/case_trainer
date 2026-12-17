@@ -20,7 +20,7 @@ class ClozeQuiz(Quiz):
     entry_width = 12
     prompt_big = False
 
-    def pick(self, only=None):
+    def pick(self, only=None, history=None):
         """Limit a normal round to a few paragraphs; a retry keeps every missed one."""
-        indices = super().pick(only)
+        indices = super().pick(only, history)
         return indices if only is not None else indices[:MAX_PER_ROUND]

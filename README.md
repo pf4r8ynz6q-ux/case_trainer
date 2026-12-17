@@ -208,7 +208,7 @@ The file name starts with a number, and the number decides the order inside each
 | Numbers | What | In use |
 |---|---|---|
 | `100`-`199` | A1 grammar | `100`-`130`: present tense, modal verbs, negation and imperative, word order basics, numbers/dates/time, noun gender, plurals |
-| `200`-`299` | A2 grammar | `200`-`240`: articles in all cases, determiners, identify the case, prepositions, separable verbs, reflexive pronouns, comparatives, haben/sein, verb government |
+| `200`-`299` | A2 grammar | `200`-`240`: articles in all cases, determiners, identify the case, prepositions, contractions (am, im, zum, ins ...), separable verbs, reflexive pronouns, comparatives, haben/sein, verb government |
 | `300`-`399` | B1 grammar | `300`-`350`: adjective endings, verb forms, word order, genitive, relative pronouns, verb prepositions, da-/wo- compounds, Konjunktiv II, passive, combining sentences, cloze texts |
 | `400`-`499` | B2 grammar | free |
 | `500`-`599` | A1 vocabulary | `500`-`535`: basics and the seven starter decks |
@@ -275,13 +275,13 @@ Every answered question (in any quiz except vocabulary, which keeps its own sche
 
 ## Case Reference Window (`content/<lang>/cases.ini`)
 
-The menu entry "Case reference" opens a tabbed grammar reference (articles, dieser/kein, adjective endings, pronouns, possessives, relative pronouns, prepositions, quick rules). Rows are colour-coded by case. **Click a row** to see example sentences with the relevant word highlighted and an English translation.
+The menu entry "Case reference" opens a tabbed grammar reference (articles, dieser/kein, adjective endings, pronouns, possessives, relative pronouns, prepositions, contractions such as im / ins / zur, quick rules). Rows are colour-coded by case; rows without a case (possessives, reflexive pronouns, the spoken forms) cycle through a second set of colours so neighbouring rows are easy to tell apart. The colours live in `theme.py` (`bands`). In the quiz, "See in reference" on a contractions question jumps straight to the row of that contraction. **Click a row** to see example sentences with the relevant word highlighted and an English translation.
 
 Each `[tableN]` section is a tab (`title`, `columns`, optional `note` and `label_cols`, then rows `1 = cell | cell | ...`). Examples live in `[examples.tableN]`, where the key is the row number and the value is `German :: English | German :: English | ...`; `[word]` marks the form to highlight. A file with only `[rows]` (the old format) still works as a single table.
 
 ### Grammar guide (`content/<lang>/guide.txt`)
 
-The last tab of the same window, also available from the menu bar ("Grammar guide"), is a readable English guide to German grammar: the four cases, gender and articles, pronouns and possessives, prepositions, adjective endings, present tense, modal verbs, separable verbs, Perfekt and participles, participles as adjectives, word order, subordinate clauses, relative clauses, passive, Konjunktiv II, comparatives, reflexive verbs, genitive, verbs with prepositions (da-/wo-), negation, imperative, plurals and Präteritum. Pick a topic in the list on the left. Each topic has short explanations, tables and example sentences with the key word highlighted. During a quiz, "See in reference" opens the matching topic for quizzes that have no table of their own (for example Konjunktiv II or the passive).
+The last tab of the same window, also available from the menu bar ("Grammar guide"), is a readable English guide to German grammar: the four cases, gender and articles, pronouns and possessives, prepositions, contractions (am, im, zum, ins ...), adjective endings, present tense, modal verbs, separable verbs, Perfekt and participles, participles as adjectives, word order, subordinate clauses, relative clauses, passive, Konjunktiv II, comparatives, reflexive verbs, genitive, verbs with prepositions (da-/wo-), negation, imperative, plurals and Präteritum. Pick a topic in the list on the left. Each topic has short explanations, tables and example sentences with the key word highlighted. During a quiz, "See in reference" opens the matching topic for quizzes that have no table of their own (for example Konjunktiv II or the passive).
 
 The guide is plain text, so you can add or edit topics without touching the code. Lines starting with `;` are comments.
 
@@ -293,7 +293,7 @@ The guide is plain text, so you can add or edit topics without touching the code
 | `- text` | A bullet |
 | `> German [word] :: English` | An example; `[word]` is highlighted |
 | `! text` | A tip box |
-| `\| a \| b \| c \|` | A table row (the first row is the header; a row starting with Nominativ/Akkusativ/Dativ/Genitiv is colour-coded) |
+| `\| a \| b \| c \|` | A table row (the first row is the header; a row starting with Nominativ/Akkusativ/Dativ/Genitiv is colour-coded; bold markup does not work inside table cells) |
 
 The guide was written by an AI model and is a study aid, not a textbook. Check anything important against a grammar book or the Duden.
 
@@ -330,5 +330,11 @@ This compiles `app.py` using PyInstaller into `dist\CaseTrainer.exe` alongside t
 
 Author:             Jason Senecal
 Last Update:        11.12.26
-Version:            1.2
-Latest Change:      Added Leitner SRS due reviews, learning loop (retype & second chance), grammar guide & modeless reference, English hints, and top menu navigation
+Version:            1.3
+Latest Change:      Added web functionality for public hosting
+
+## Website
+
+The quizzes also run in a browser with user accounts: see `README_WEB.md`. The desktop app and
+the website share `core.py`, `engine.py` (the quiz rounds, no window code), `refdata.py` and
+`palettes.py` (reference tables, guide parser, colours), `plugins/` and `content/`; run `python -m pytest tests` after changing any of them.

@@ -206,8 +206,16 @@ class Quiz:  # pylint: disable=too-many-instance-attributes
         """Return the human-readable answer string for a question."""
         return question["answer"]
 
-    def pick(self, only=None):
-        """Select question indices for a practice round."""
+    def round_state(self):
+        """Extra data needed to resume a round later (only quizzes that draw fresh questions)."""
+        return None
+
+    def restore_round(self, _state):
+        """Rebuild what ``round_state`` saved; return False if that is no longer possible."""
+        return True
+
+    def pick(self, only=None, history=None):  # pylint: disable=unused-argument
+        """Select question indices for a practice round (``history`` may steer the choice)."""
         indices = list(range(len(self.questions))) if only is None else list(only)
         if self.cfg.shuffle:
             random.shuffle(indices)
@@ -215,7 +223,7 @@ class Quiz:  # pylint: disable=too-many-instance-attributes
         return indices[:limit] if limit is not None else indices
 
     # --- KPIs: override per quiz type if you want different metrics ---
-    def kpis(self, items):
+    def kpis(self, items, history=None):  # pylint: disable=unused-argument
         """Aggregate performance KPIs grouped by question tags."""
         aggregated = {}
         for item in items:

@@ -4,17 +4,16 @@ import tkinter.font as tkf
 from tkinter import messagebox, ttk
 
 import core
-from reference import ReferenceWindow, reference_target
+import engine
+from engine import DAILY, LEVEL_NAMES, OTHER, level_rank
+from reference import ReferenceWindow
+from refdata import reference_target
 from results import Results
 from settings import SettingsDialog
 from theme import LIGHT, apply_theme
 
 
 FEEDBACK_MIN = 96
-LEVEL_ORDER = ("A1", "A2", "B1", "B2", "C1", "C2")
-LEVEL_NAMES = {"A1": "A1 - Beginner", "A2": "A2 - Elementary", "B1": "B1 - Intermediate"}
-DAILY = "Daily practice"
-OTHER = "Other"
 MENU_HEADINGS = (
     ("#0", "Quiz", 470),
     ("n", "Questions", 90),
@@ -22,15 +21,6 @@ MENU_HEADINGS = (
     ("best", "Best", 70),
     ("avg", "Avg", 70),
 )
-
-
-def level_rank(level):
-    """Sort key: Daily practice, then A1 < A2 < B1 ..., unknown levels, then Other."""
-    if level == DAILY:
-        return 0
-    if level in LEVEL_ORDER:
-        return 1 + LEVEL_ORDER.index(level)
-    return 50 if level != OTHER else 99
 
 
 class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attributes
@@ -46,16 +36,11 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
 
         self.quizzes = []
         self.quiz = None
-        self.order = []
-        self.pos = 0
-        self.items = []
+        self.round = None  # the running engine.Round
         self.entries = []
         self.last = None
         self.feedback_label = None
         self.btn = None
-        self.phase = 0  # 0 answering, 1 retyping a missed answer, 2 ready for the next one
-        self.main_len = 0  # questions of the scored round (second-chance ones come after)
-        self.missed_idx = []
         self.skip_btn = None
         self.ref_btn = None
         self.bold_font = None
@@ -175,14 +160,7 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
 
     def _due_count(self):
         """How many answered questions are due for review today (vocabulary has its own)."""
-        prompts = {
-            quiz.id: {question["prompt"] for question in quiz.questions}
-            for quiz in self.quizzes if quiz.type_id not in ("mix", "vocab")
-        }
-        return sum(
-            1 for quiz_id, prompt in self.hist.due(self.cfg.lang)
-            if prompt in prompts.get(quiz_id, ())
-        )
+        return engine.due_count(self.quizzes, self.hist, self.cfg.lang)
 
     def _due_banner(self):
         """One line above the list: what is due today, with a button to review it."""
@@ -461,23 +439,18 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
     def start(self, quiz, only=None):
         """Start a quiz session with the given quiz and optional question indices."""
         self.quiz = quiz
-        self.order = quiz.pick(only)
-        if not self.order:
+        self.round = engine.Round.begin(quiz, self.cfg, self.hist, only)
+        if self.round is None:
             messagebox.showinfo(
                 "Nothing to practice",
                 getattr(quiz, "empty_message", "This quiz has no questions to draw from."),
             )
             return
-        self.pos = 0
-        self.items = []
-        self.main_len = len(self.order)
-        self.missed_idx = []
         self.show_q()
 
     def review(self, quiz):
         """Start a review round containing only recently missed questions."""
-        weak = self.hist.weak(quiz.id, self.cfg.lang)
-        indices = [idx for idx, question in enumerate(quiz.questions) if question["prompt"] in weak]
+        indices = engine.weak_indices(quiz, self.hist, self.cfg.lang)
         if not indices:
             messagebox.showinfo("Nothing to review", "No weak spots yet. Take a round first")
             return
@@ -487,27 +460,20 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
         """Render the current question: header, question card, feedback area and buttons."""
         self.clear()
         quiz = self.quiz
-        question = quiz.questions[self.order[self.pos]]
+        question = self.round.question
         self._question_header(quiz)
         card = self._question_card(quiz, question)
         self._answer_boxes(card, quiz, question)
         self._special_keys(card)
         self._feedback_and_buttons()
         self.bind("<Return>", lambda _event: self.advance())
-        self.phase = 0
 
     def _question_header(self, quiz):
         """Quiz title, progress text and progress bar."""
         top = ttk.Frame(self.box)
         top.pack(fill="x")
         ttk.Label(top, text=quiz.title, font=self.bold_font).pack(side="left")
-        done = sum(1 for item in self.items if item["ok"])
-        if self.pos < self.main_len:
-            where = f"Question {self.pos + 1} of {self.main_len}   \u00b7   {done} correct"
-        else:
-            where = (f"Second chance {self.pos - self.main_len + 1} of "
-                     f"{len(self.order) - self.main_len}   \u00b7   not scored")
-        ttk.Label(top, text=where).pack(side="right")
+        ttk.Label(top, text=self.round.progress_text()).pack(side="right")
         if quiz.description:
             holder = ttk.Frame(self.box)
             holder.pack(fill="x", pady=(2, 0))
@@ -515,7 +481,7 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
                 holder, text=quiz.description, foreground=self.pal["muted"],
                 font=self.hint_font, wraplength=740,
             )).pack(anchor="w")
-        ttk.Progressbar(self.box, maximum=len(self.order), value=self.pos).pack(
+        ttk.Progressbar(self.box, maximum=len(self.round.order), value=self.round.pos).pack(
             fill="x", pady=(8, 12)
         )
 
@@ -643,63 +609,45 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
         ):
             self.menu()
 
-    def _show_feedback(self, question, given, is_ok):
-        """Colour the feedback area and show the result, what was typed, and the note."""
-        details = []
-        if not is_ok:
-            details.append(f"You typed:  {', '.join(given).strip(', ') or '(nothing)'}")
-        if self.cfg.show_note and question["note"]:
-            details.append(question["note"])
-        text = (
-            "\u2713  Correct!" if is_ok
-            else f"\u2717  Answer:  {self.quiz.answer_text(question)}"
-        )
-        tint = self.pal["ok_tint"] if is_ok else self.pal["bad_tint"]
+    def _show_feedback(self, feedback):
+        """Colour the feedback area and show the headline and the small text under it."""
+        tint = self.pal["ok_tint"] if feedback.ok else self.pal["bad_tint"]
         self._tint(self.feedback_label.master.master, tint)
-        self.feedback_label.config(text=text, fg=self.pal["ok_fg"] if is_ok else self.pal["bad_fg"])
-        self.note_label.config(text="\n".join(details))
+        self.feedback_label.config(
+            text=feedback.headline, fg=self.pal["ok_fg"] if feedback.ok else self.pal["bad_fg"]
+        )
+        self.note_label.config(text=feedback.detail)
 
     def _current(self):
         """The question being shown (from the quiz, or from the mix's source quiz)."""
-        return self.quiz.questions[self.order[self.pos]]
+        return self.round.question
 
     def advance(self):
         """Check the answer, check a retyped answer, or move on, depending on the phase."""
-        if self.phase == 0:
+        phase = self.round.phase
+        if phase == engine.ANSWER:
             self._grade([entry.get() for entry in self.entries])
-        elif self.phase == 1:
+        elif phase == engine.RETYPE:
             self._grade_retype([entry.get() for entry in self.entries])
         else:
             self._next_question()
 
     def skip(self):
         """'I don't know' (counts as wrong, no guessing) or 'Skip' while retyping."""
-        if self.phase == 0:
+        if self.round.phase == engine.ANSWER:
             self._grade([""] * len(self.entries), skipped=True)
-        elif self.phase == 1:
+        elif self.round.phase == engine.RETYPE:
+            self.round.skip_retype()
             self._lock_question()
 
     def _grade(self, given, skipped=False):
         """Score the first attempt, show the feedback, then ask for a retype after a miss."""
-        quiz = self.quiz
+        feedback = self.round.grade(given, skipped)
         question = self._current()
-        is_ok = False if skipped else quiz.check(question, given)
-        if self.pos < self.main_len:  # second-chance answers are practice only
-            self.items.append(
-                {
-                    "q": question["prompt"],
-                    "ok": is_ok,
-                    "given": ", ".join(given),
-                    "a": quiz.answer_text(question),
-                    "tags": question["tags"],
-                }
-            )
-            if not is_ok:
-                self.missed_idx.append(self.order[self.pos])
-        self._show_feedback(question, given, is_ok)
-        source = question.get("_quiz", quiz)
+        self._show_feedback(feedback)
+        source = question.get("_quiz", self.quiz)
         self.ref_btn.config(state="normal" if reference_target(source, question) else "disabled")
-        if is_ok or not self.cfg.retype:
+        if feedback.phase == engine.NEXT:
             self._lock_question()
             return
         for entry in self.entries:
@@ -707,42 +655,28 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
             entry.delete(0, "end")
         self.last = self.entries[0]
         self.last.focus_set()
-        self.note_label.config(
-            text=self.note_label.cget("text") + "\nNow type the correct answer to lock it in."
-        )
         self.btn.config(text="Check again")
         self.skip_btn.config(text="Skip")
-        self.phase = 1
 
     def _grade_retype(self, given):
         """After a miss: the retyped answer must be right before moving on."""
-        question = self._current()
-        if self.quiz.check(question, given):
-            self.feedback_label.config(
-                text=f"\u2713  Got it:  {self.quiz.answer_text(question)}", fg=self.pal["ok_fg"]
-            )
-            self._tint(self.feedback_label.master.master, self.pal["ok_tint"])
-            self.note_label.config(text=question["note"] if self.cfg.show_note else "")
+        feedback = self.round.grade_retype(given)
+        if feedback.ok:
+            self._show_feedback(feedback)
             self._lock_question()
         else:
-            self.note_label.config(
-                text="Not quite. Look at the answer above and type it exactly (or press Skip)."
-            )
+            self.note_label.config(text=feedback.detail)
 
     def _lock_question(self):
         """Question finished: lock the boxes and offer Next / Finish."""
         for entry in self.entries:
             entry.config(state="disabled")
-        self.btn.config(text="Next" if self.pos + 1 < len(self.order) else "Finish")
+        self.btn.config(text=self.round.next_label())
         self.skip_btn.config(state="disabled")
-        self.phase = 2
 
     def _next_question(self):
         """Go to the next question; after the scored round, replay the misses once."""
-        self.pos += 1
-        if self.pos == self.main_len and self.cfg.second_chance and self.missed_idx:
-            self.order = self.order + list(dict.fromkeys(self.missed_idx))
-        if self.pos < len(self.order):
+        if self.round.advance():
             self.show_q()
         else:
             self.finish()

@@ -1,0 +1,46 @@
+{% extends "bare.html" if fragment else "base.html" %}
+{% block title %}Reference{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block body %}
+<section class="refpage">
+  <div class="ref-top">
+    <h1>{{ ref.title }}</h1>
+    <p class="legend" aria-label="Colour key">
+      {% for name in ['Nominativ', 'Akkusativ', 'Dativ', 'Genitiv', 'Wechsel'] %}<span class="swatch case-{{ name }}">{{ name }}</span>{% endfor %}
+    </p>
+  </div>
+  {% include "_tabs.html" %}
+
+  {% if table %}
+  <div class="scroll">
+  <table class="ref">
+    <thead><tr>{% for column in table.columns %}<th>{{ column }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for row in rows %}
+    <tr class="datarow {{ row.klass }}{{ ' selected' if loop.index0 == focus }}" data-ex="ex{{ loop.index0 }}">
+      {% for cell in row.cells %}<td{% if loop.index0 < table.label_cols %} class="label"{% endif %}>{{ cell }}</td>{% endfor %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <section class="ex-box" aria-live="polite"><div class="ex-box-body"><p class="muted">Click a row to see example sentences.</p></div></section>
+  <div class="ex-store">
+    {% for row in rows %}
+    <div class="ex-item m-{{ row.case }}" id="ex{{ loop.index0 }}">
+      <p class="ex-head">Examples: {{ row.label }}</p>
+      {% if row.examples %}
+      <ul>{% for german, english in row.examples %}
+        <li>{{ german|marked }}{% if english %} <span class="muted">&mdash; {{ english }}</span>{% endif %}</li>
+      {% endfor %}</ul>
+      {% else %}<p class="muted">No examples for this row yet.</p>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% if table.note %}<p class="ref-note">{{ table.note }}</p>{% endif %}
+  {% else %}
+  <h2>Quick rules</h2>
+  <ul class="tips">{% for tip in tips %}<li>{{ tip }}</li>{% endfor %}</ul>
+  {% endif %}
+</section>
+{% endblock %}

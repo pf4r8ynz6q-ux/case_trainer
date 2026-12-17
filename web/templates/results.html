@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Results{% endblock %}
+{% block body %}
+<section class="panel">
+  <h1>Score: {{ run.score }}/{{ run.total }} ({{ percent }}%)</h1>
+  <p class="muted">{{ quiz.title if quiz else run.quiz }} &middot; {{ run.ts[:16].replace('T', ' ') }}</p>
+
+  <div class="buttons">
+    {% if quiz %}
+    <form method="post" action="{{ url_for('quiz.start', quiz_id=quiz.id) }}" class="inline">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <button class="primary">Retake (new draw)</button>
+      {% if missed and quiz.type_id != 'mix' %}
+      <button name="mode" value="missed">Retry missed</button>
+      <input type="hidden" name="run" value="{{ run.id }}">
+      {% endif %}
+    </form>
+    {% endif %}
+    <a class="button" href="{{ url_for('quiz.menu') }}">Menu</a>
+  </div>
+
+  <h2>Answers</h2>
+  <table>
+    <thead><tr><th></th><th>Question</th><th>You typed</th><th>Correct</th></tr></thead>
+    <tbody>
+    {% for item in items %}
+    <tr class="{{ '' if item.ok else 'miss' }}">
+      <td>{{ 'OK' if item.ok else 'X' }}</td><td>{{ item.q }}</td>
+      <td>{{ item.given }}</td><td>{{ item.a }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>KPIs</h2>
+  <table>
+    <thead><tr><th>KPI</th><th class="num">Correct</th><th class="num">%</th></tr></thead>
+    <tbody>
+    {% for name, ok, total, pct in kpis %}
+    <tr><td>{{ name }}</td><td class="num">{{ ok }}/{{ total }}</td><td class="num">{{ pct }}%</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

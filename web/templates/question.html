@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}{{ view.title }}{% endblock %}
+{% block main_class %}quiz-page{% endblock %}
+{% block body %}
+<div class="split">
+<section class="quiz">
+  <div class="row between">
+    <h1>{{ view.title }}</h1>
+    <span class="muted">{{ view.progress }}</span>
+  </div>
+  {% if view.description %}<p class="muted small">{{ view.description }}</p>{% endif %}
+  <progress max="{{ view.total }}" value="{{ view.position }}"></progress>
+
+  <form method="post" class="card" autocomplete="off">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="step" value="{{ step }}">
+    {% if view.instructions %}<p class="muted">{{ view.instructions }}</p>{% endif %}
+    <p class="prompt {{ '' if view.prompt_big else 'small-prompt' }}">{{ view.prompt }}</p>
+    {% if view.hint %}<p class="muted">Hint: {{ view.hint }}</p>{% endif %}
+
+    <div class="answers">
+      {% for i in range(view.inputs) %}
+      <label>{% if view.inputs > 1 %}<span class="muted small">({{ i + 1 }})</span>{% endif %}
+        <input class="answer" name="a{{ i }}" lang="de" size="{{ view.width }}"
+               value="{{ ui.given[i] if ui.given and i < ui.given|length else '' }}"
+               {% if phase == 2 %}disabled{% else %}{% if i == 0 %}autofocus{% endif %}{% endif %}
+               autocapitalize="off" autocorrect="off" spellcheck="false">
+      </label>
+      {% endfor %}
+    </div>
+    {% if phase != 2 and special %}
+    <div class="chars" aria-label="Special characters">
+      {% for ch in special %}<button type="button" class="char" data-char="{{ ch }}">{{ ch }}</button>{% endfor %}
+    </div>
+    {% endif %}
+
+    {% if ui.headline or ui.detail %}
+    <div class="feedback {{ 'ok' if ui.ok else 'bad' }}" role="status">
+      {% if ui.headline %}<p class="headline">{{ ui.headline }}</p>{% endif %}
+      {% if ui.detail %}<p class="detail">{{ ui.detail }}</p>{% endif %}
+    </div>
+    {% endif %}
+
+    <div class="buttons">
+      {% if phase == 0 %}
+        <button class="primary" name="action" value="check">Check</button>
+        <button name="action" value="skip" formnovalidate>I don't know</button>
+      {% elif phase == 1 %}
+        <button class="primary" name="action" value="check">Check again</button>
+        <button name="action" value="skip" formnovalidate>Skip</button>
+      {% else %}
+        <button class="primary" name="action" value="next" autofocus>{{ next_label }}</button>
+      {% endif %}
+      {% if phase != 0 %}{% set ref_url = reference_link(source, question) %}
+        {% if ref_url %}<a class="button ref-link" href="{{ ref_url }}">See in reference</a>{% endif %}
+      {% endif %}
+      <button name="action" value="exit" formnovalidate class="quiet"
+              data-confirm="Leave this round? Your progress will not be saved.">Back to menu</button>
+    </div>
+  </form>
+  <p class="muted small">Press Enter to check, and again to continue.</p>
+</section>
+<aside id="ref-panel" class="ref-panel" hidden aria-label="Reference">
+  <div class="panel-bar"><strong>Reference</strong><button type="button" class="quiet" id="ref-close">Close</button></div>
+  <div class="ref-body"></div>
+</aside>
+</div>
+{% endblock %}

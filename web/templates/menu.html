@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Quizzes{% endblock %}
+{% block body %}
+<section class="banner">
+  {% if due and review %}
+  <form method="post" action="{{ url_for('quiz.start', quiz_id=review.id) }}" class="inline">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <strong>Due for review today: {{ due }} question{{ '' if due == 1 else 's' }}</strong>
+    <button class="primary">Review now</button>
+  </form>
+  {% else %}
+  <span class="muted">Nothing is due for review today.</span>
+  {% endif %}
+  <input id="filter" type="search" placeholder="Search quizzes" aria-label="Search quizzes">
+</section>
+
+{% for shelf in shelves %}
+<details class="shelf" open>
+  <summary>
+    <span class="level-name">{{ shelf.name }}</span>
+    {% if shelf.seen is not none %}
+    <meter min="0" max="100" value="{{ shelf.seen }}"></meter>
+    <span class="muted small">{{ shelf.seen }}% seen{% if shelf.right is not none %} &middot; {{ shelf.right }}% right{% endif %}</span>
+    {% endif %}
+  </summary>
+  {% for kind in shelf.kinds %}
+  <details class="kind" {% if kind.open %}open{% endif %}>
+    {% if kind.name %}<summary>{{ kind.name }} ({{ kind.rows|length }})</summary>{% endif %}
+    <table class="quizzes">
+      <thead><tr><th>Quiz</th><th class="num">Questions</th><th class="num">Tries</th><th class="num">Best</th><th class="num">Avg</th><th></th></tr></thead>
+      <tbody>
+      {% for row in kind.rows %}
+      <tr data-search="{{ (row.title ~ ' ' ~ shelf.level ~ ' ' ~ row.description)|lower }}">
+        <td><strong>{{ row.title }}</strong>{% if row.description %}<br><span class="muted small">{{ row.description }}</span>{% endif %}</td>
+        <td class="num">{{ row.n or '-' }}</td><td class="num">{{ row.tries }}</td>
+        <td class="num">{{ row.best }}</td><td class="num">{{ row.avg }}</td>
+        <td class="actions">
+          <form method="post" action="{{ url_for('quiz.start', quiz_id=row.id) }}" class="inline">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <button class="primary">Start</button>
+            {% if not row.is_mix %}<button name="mode" value="review" {% if not row.weak %}disabled{% endif %}>Weak spots</button>{% endif %}
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </details>
+  {% endfor %}
+</details>
+{% endfor %}
+{% endblock %}

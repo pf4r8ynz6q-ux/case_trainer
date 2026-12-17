@@ -1,0 +1,241 @@
+"""Quiz pages: menu, a round question by question, results and statistics."""
+import json
+
+from flask import (Blueprint, abort, current_app, flash, g, redirect, render_template, request,
+                   url_for)
+
+import engine
+from engine import Round
+from web import store
+from web.auth import login_required
+from web.db import get_db
+
+bp = Blueprint("quiz", __name__)
+MAX_ANSWER_LENGTH = 200
+
+
+def catalog():
+    """The site's quiz catalog."""
+    return current_app.extensions["catalog"]
+
+
+def user_history():
+    """The logged-in user's history, loaded from the database."""
+    return store.UserHistory(get_db(), g.user["id"])
+
+
+# ---------- menu ----------
+def _quiz_row(quiz, history, lang):
+    """One line of the menu: counts, best and average score, and whether weak spots exist."""
+    runs = history.runs(quiz.id, lang)
+    pct = [100 * run["score"] / run["total"] for run in runs if run["total"]]
+    return {
+        "id": quiz.id, "title": quiz.title, "description": quiz.description,
+        "n": len(quiz.questions), "tries": len(runs),
+        "best": f"{max(pct):.0f}%" if pct else "-",
+        "avg": f"{sum(pct) / len(pct):.0f}%" if pct else "-",
+        "weak": bool(history.weak(quiz.id, lang)),
+        "is_mix": quiz.type_id == "mix",
+    }
+
+
+def _level_caption(level, cover):
+    """'A1 - Beginner' plus how much of the level was seen and answered right."""
+    info = cover.get(level)
+    seen = right = None
+    if info and info["total"]:
+        seen = 100 * info["seen"] // info["total"]
+        right = 100 * info["right"] // info["seen"] if info["seen"] else None
+    return {"name": engine.LEVEL_NAMES.get(level, level), "seen": seen, "right": right}
+
+
+def build_shelves(cat, history):
+    """Menu structure: levels (Daily practice first), each with its kinds of quiz."""
+    lang = cat.cfg.lang
+    cover = history.coverage(lang, cat.quizzes)
+    grouped = {}
+    for quiz in cat.quizzes:
+        level, kind = engine.menu_group(quiz)
+        grouped.setdefault(level, {}).setdefault(kind, []).append(_quiz_row(quiz, history, lang))
+    shelves = []
+    for level in sorted(grouped, key=engine.level_rank):
+        kinds = [{"name": kind, "rows": rows, "open": kind != "Vocabulary"}
+                 for kind, rows in sorted(grouped[level].items())]
+        shelves.append({"level": level, "kinds": kinds, **_level_caption(level, cover)})
+    return shelves
+
+
+@bp.get("/quizzes")
+@login_required
+def menu():
+    """The quiz list, grouped by level, with the 'due for review' banner."""
+    cat, history = catalog(), user_history()
+    review = cat.review_quiz()
+    due = engine.due_count(cat.quizzes, history, cat.cfg.lang)
+    return render_template("menu.html", shelves=build_shelves(cat, history), due=due,
+                           review=review, daily=engine.DAILY)
+
+
+# ---------- starting and playing a round ----------
+def _missed_indices(quiz, history, run_id):
+    """Indices of the questions a finished run got wrong (for 'Retry missed')."""
+    run = next((run for run in history.data if run.get("id") == run_id
+                and run["quiz"] == quiz.id), None)
+    if run is None:
+        return []
+    missed = {item["q"] for item in run["items"] if not item["ok"]}
+    return [idx for idx, question in enumerate(quiz.questions) if question["prompt"] in missed]
+
+
+@bp.post("/start/<quiz_id>")
+@login_required
+def start(quiz_id):
+    """Begin a round: a normal draw, a review of weak spots, or a retry of missed questions."""
+    cat = catalog()
+    quiz = cat.load(quiz_id)
+    if quiz is None:
+        abort(404)
+    history, mode, only = user_history(), request.form.get("mode", "normal"), None
+    if mode == "review":
+        only = engine.weak_indices(quiz, history, cat.cfg.lang)
+    elif mode == "missed" and quiz.type_id != "mix":
+        only = _missed_indices(quiz, history, request.form.get("run", type=int))
+    if only is not None and not only:
+        flash("No weak spots yet. Take a round first.", "info")
+        return redirect(url_for("quiz.menu"))
+    rnd = Round.begin(quiz, cat.cfg, history, only)
+    if rnd is None:
+        flash(getattr(quiz, "empty_message", "This quiz has no questions to draw from."), "info")
+        return redirect(url_for("quiz.menu"))
+    _save(rnd, {"given": [], "ok": None, "headline": "", "detail": ""}, 0)
+    return redirect(url_for("quiz.play"))
+
+
+def _save(rnd, ui, step):
+    """Persist the round together with what the page shows and a step counter."""
+    store.save_round(get_db(), g.user["id"],
+                     {"engine": rnd.to_state(), "ui": ui, "step": step})
+
+
+def _resume():
+    """Load the user's round in progress: (round, ui, step), or None."""
+    saved = store.load_round(get_db(), g.user["id"])
+    if saved is None:
+        return None
+    cat = catalog()
+    quiz = cat.load(saved["engine"]["quiz"])
+    rnd = Round.from_state(saved["engine"], quiz, cat.cfg) if quiz else None
+    if rnd is None:
+        store.drop_round(get_db(), g.user["id"])
+        return None
+    return rnd, saved["ui"], saved["step"]
+
+
+@bp.get("/quiz")
+@login_required
+def play():
+    """Show the current question, or its feedback."""
+    resumed = _resume()
+    if resumed is None:
+        flash("There is no round in progress. Pick a quiz.", "info")
+        return redirect(url_for("quiz.menu"))
+    rnd, ui, step = resumed
+    question = rnd.question
+    return render_template("question.html", view=rnd.view(), phase=rnd.phase, ui=ui, step=step,
+                           next_label=rnd.next_label(), special=catalog().cfg.special,
+                           source=question.get("_quiz", rnd.quiz), question=question)
+
+
+def _given(count):
+    """The typed answers of the form, one per box, with a sane length limit."""
+    return [request.form.get(f"a{idx}", "")[:MAX_ANSWER_LENGTH] for idx in range(count)]
+
+
+def _apply_check(rnd, ui, count, skipped):
+    """Grade or re-grade the current question and update what the page shows."""
+    if rnd.phase == engine.ANSWER:
+        given = [""] * count if skipped else _given(count)
+        feedback = rnd.grade(given, skipped)
+    elif skipped:
+        rnd.skip_retype()
+        lines = [line for line in ui["detail"].split("\n") if not line.startswith("Now type")]
+        return {**ui, "given": [], "detail": "\n".join(lines)}
+    else:
+        given = _given(count)
+        feedback = rnd.grade_retype(given)
+        if not feedback.ok:
+            return {**ui, "detail": feedback.detail}
+    shown = given if feedback.phase == engine.NEXT else []
+    return {"given": shown, "ok": feedback.ok, "headline": feedback.headline,
+            "detail": feedback.detail}
+
+
+@bp.post("/quiz")
+@login_required
+def answer():
+    """Handle Check / I don't know / Next / Exit; stale or repeated submits are ignored."""
+    resumed = _resume()
+    if resumed is None:
+        return redirect(url_for("quiz.menu"))
+    rnd, ui, step = resumed
+    action = request.form.get("action", "")
+    if action == "exit":
+        store.drop_round(get_db(), g.user["id"])
+        flash("Round abandoned. Nothing was saved.", "info")
+        return redirect(url_for("quiz.menu"))
+    if request.form.get("step", type=int) != step:
+        return redirect(url_for("quiz.play"))
+    count = rnd.quiz.n_inputs(rnd.question)
+    if action in ("check", "skip") and rnd.phase != engine.NEXT:
+        ui = _apply_check(rnd, ui, count, skipped=action == "skip")
+    elif action == "next" and rnd.phase == engine.NEXT:
+        if not rnd.advance():
+            return _finish(rnd)
+        ui = {"given": [], "ok": None, "headline": "", "detail": ""}
+    _save(rnd, ui, step + 1)
+    return redirect(url_for("quiz.play"))
+
+
+def _finish(rnd):
+    """Store the scored answers, drop the round and show the results."""
+    history = user_history()
+    rnd.record(history)
+    store.drop_round(get_db(), g.user["id"])
+    return redirect(url_for("quiz.results", run_id=history.inserted[0]))
+
+
+# ---------- results and statistics ----------
+@bp.get("/results/<int:run_id>")
+@login_required
+def results(run_id):
+    """Score, every answer and the KPIs of one finished round."""
+    row = get_db().execute("SELECT * FROM runs WHERE id = ? AND user_id = ?",
+                           (run_id, g.user["id"])).fetchone()
+    if row is None:
+        abort(404)
+    items = json.loads(row["items"])
+    quiz = catalog().load(row["quiz"])
+    kpis = quiz.kpis(items, user_history()) if quiz else {}
+    return render_template(
+        "results.html", run=row, items=items, quiz=quiz, missed=any(not i["ok"] for i in items),
+        kpis=[(name, ok, total, 100 * ok // total) for name, (ok, total) in kpis.items()],
+        percent=100 * row["score"] // row["total"] if row["total"] else 0,
+    )
+
+
+@bp.get("/stats")
+@login_required
+def stats():
+    """Weakest areas, most repeated mistakes, accuracy per day and the latest rounds."""
+    cat, history = catalog(), user_history()
+    lang = cat.cfg.lang
+    recent = [
+        {"id": run["id"], "ts": run["ts"][:16].replace("T", " "),
+         "title": cat.by_id[run["quiz"]].title if run["quiz"] in cat.by_id else run["quiz"],
+         "score": run["score"], "total": run["total"]}
+        for run in reversed(history.data) if run["lang"] == lang
+    ][:15]
+    return render_template(
+        "stats.html", areas=history.tag_stats(lang), mistakes=history.mistakes(lang),
+        days=history.daily_accuracy(lang, 30), recent=recent,
+    )

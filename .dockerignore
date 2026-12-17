@@ -1,0 +1,9 @@
+history.json
+state.json
+instance
+build
+dist
+__pycache__
+*.pyc
+.git
+tests

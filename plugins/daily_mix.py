@@ -68,9 +68,10 @@ class DailyMix(Quiz):  # pylint: disable=too-many-instance-attributes
             keys |= {self._key(quiz, q) for q in quiz.questions if q["prompt"] in weak_prompts}
         return keys
 
-    def _pool(self):
+    def _pool(self, history=None):
         """Return (due, weak, practiced, untried) lists of (label, quiz, question)."""
-        history = core.History(core.BASE / self.cfg.history_file)
+        if history is None:
+            history = core.History(core.BASE / self.cfg.history_file)
         self.sources = labels = self._sources()
         due_state = history.due(self.cfg.lang)
         weak_keys = self._weak_keys(history, labels.values())
@@ -115,11 +116,11 @@ class DailyMix(Quiz):  # pylint: disable=too-many-instance-attributes
                     taken[label] = taken.get(label, 0) + 1
         return chosen
 
-    def pick(self, only=None):
+    def pick(self, only=None, history=None):
         """Draw a new round, or replay the given indices of the last draw."""
         if only is not None:
             return list(only)
-        due, weak, practiced, untried = self._pool()
+        due, weak, practiced, untried = self._pool(history)
         groups = [due] if self.due_only else [due, weak, practiced, untried]
         for group in groups[1:]:
             random.shuffle(group)
@@ -131,6 +132,27 @@ class DailyMix(Quiz):  # pylint: disable=too-many-instance-attributes
             drawn["_quiz"] = quiz
             self.questions.append(drawn)
         return list(range(len(self.questions)))
+
+    # --- resuming a round (the website keeps rounds between requests) ---
+    def round_state(self):
+        """Which source quiz and prompt every drawn question came from."""
+        return [[q["tags"]["source"], q["_quiz"].id, q["prompt"]] for q in self.questions]
+
+    def restore_round(self, state):
+        """Rebuild the drawn questions from ``round_state``; False if a source is gone."""
+        by_id = {quiz.id: quiz for quiz in self._sources().values()}
+        self.sources, self.questions = {}, []
+        for label, quiz_id, prompt in state:
+            quiz = by_id.get(quiz_id)
+            question = next((q for q in quiz.questions if q["prompt"] == prompt), None) \
+                if quiz else None
+            if question is None:
+                return False
+            self.sources[label] = quiz
+            drawn = dict(question, tags=dict(question["tags"], source=label))
+            drawn["_quiz"] = quiz
+            self.questions.append(drawn)
+        return True
 
     # --- everything question-specific is handled by the quiz the question came from ---
     def instructions_for(self, question):

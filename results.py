@@ -20,7 +20,7 @@ class Results:
         table.column("#0", width=420)
         table.column("score", width=100, anchor="center")
         table.column("pct", width=80, anchor="center")
-        for key, (ok_count, total) in self.app.quiz.kpis(items).items():
+        for key, (ok_count, total) in self.app.quiz.kpis(items, self.app.hist).items():
             table.insert(
                 "",
                 "end",
@@ -31,10 +31,10 @@ class Results:
 
     def finish(self):
         """Display the completion screen with score summary and KPI review."""
-        self.app.quiz.record(self.app.hist, self.app.cfg.lang, self.app.items)
+        self.app.round.record(self.app.hist)
         self.app.clear()
-        ok_count = sum(item["ok"] for item in self.app.items)
-        total = len(self.app.items)
+        ok_count = sum(item["ok"] for item in self.app.round.items)
+        total = len(self.app.round.items)
         score_pct = (100 * ok_count // total) if total else 0
         ttk.Label(
             self.app.box,
@@ -52,7 +52,7 @@ class Results:
             table.heading(col, text=heading)
             table.column(col, width=width)
         table.tag_configure("bad", foreground=self.app.pal["bad_fg"])
-        for item in self.app.items:
+        for item in self.app.round.items:
             prefix = "OK  " if item["ok"] else "X   "
             table.insert(
                 "",
@@ -62,11 +62,11 @@ class Results:
                 tags=() if item["ok"] else ("bad",),
             )
         notebook.add(table, text="Answers")
-        notebook.add(self.kpi_table(notebook, self.app.items), text="KPIs")
+        notebook.add(self.kpi_table(notebook, self.app.round.items), text="KPIs")
         frame_bar = ttk.Frame(self.app.box)
         frame_bar.pack(anchor="w")
         quiz = self.app.quiz
-        missed_prompts = {item["q"] for item in self.app.items if not item["ok"]}
+        missed_prompts = {item["q"] for item in self.app.round.items if not item["ok"]}
         missed = [
             idx for idx, question in enumerate(quiz.questions)
             if question["prompt"] in missed_prompts

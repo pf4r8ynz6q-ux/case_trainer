@@ -3,108 +3,14 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 import core
-from guide import GUIDE_TITLE, GuidePage, parse_guide, split_marked
-from theme import CASE_NAMES
+from guide import GuidePage
+from refdata import (GUIDE_TITLE, case_tag, load_reference, parse_guide, row_matches,
+                     split_marked)
 
-REFERENCE_TABS = {
-    "205_dieser_ein_mein": "Dieser / kein",
-    "300_adjective_endings": "Adjective endings",
-    "225_a2_reflexive_pronouns": "Pronouns",
-    "320_b1_relative_pronouns": "Relative pronouns",
-}
-GUIDE_TOPICS = {  # quiz file name -> topic of the Grammar guide tab (when no table fits)
-    "100_a1_present_tense": "Present tense", "105_a1_modal_verbs": "Modal verbs",
-    "110_a1_negation_imperative": "Negation", "115_a1_a2_word_order": "Word order",
-    "125_a1_noun_gender": "Gender", "130_a1_noun_plurals": "Plurals",
-    "220_a2_separable_verbs": "Separable", "230_a2_comparatives": "Comparatives",
-    "235_a2_haben_sein_perfekt": "Perfekt", "240_verb_government": "The four cases",
-    "305_verb_forms": "Perfekt", "310_word_order": "Word order",
-    "315_b1_genitive": "Genitive", "325_b1_verb_prepositions": "Verbs with prepositions",
-    "330_b1_da_wo_compounds": "Verbs with prepositions", "335_b1_konjunktiv_ii": "Konjunktiv II",
-    "340_b1_passive": "Passive", "345_b1_combine_sentences": "Subordinate clauses",
-}
-PREP_CASES = {"akk": "Akkusativ", "dat": "Dativ", "gen": "Genitiv", "wechsel": "Wechsel"}
 EXAMPLE_LINES = 8
 TAB_PAD = 14  # horizontal padding inside every tab button
 TAB_PAD_TIGHT = 7  # used when the screen is too narrow for the normal padding
-TABLE_META_KEYS = ("title", "columns", "note", "label_cols")
-
-
-def reference_target(quiz, question):
-    """(tab title, row start) of the reference window that explains a question, or None."""
-    if quiz.type_id == "prep_case":
-        return "Prepositions", PREP_CASES.get(question["answer"].split("/")[0].strip().lower())
-    case = question["tags"].get("case", "")
-    tab = REFERENCE_TABS.get(quiz.id)
-    if tab == "Pronouns":
-        return tab, "Reflexiv (Akk)" if case.startswith("Akk") else "Reflexiv (Dat)"
-    if case:
-        return tab or "Articles", case
-    if quiz.id in GUIDE_TOPICS:
-        return GUIDE_TITLE, GUIDE_TOPICS[quiz.id]
-    return None
-
-
-def case_tag(first_cell):
-    """Return the colour tag for a row whose first cell starts with a case name."""
-    for name in CASE_NAMES:
-        if first_cell.startswith(name):
-            return name
-    return "plain"
-
-
-def split_row(line, width):
-    """Split a ``a | b | c`` row and pad it to the number of columns."""
-    cells = [cell.strip() for cell in line.split("|")]
-    return (cells + [""] * width)[:width]
-
-
-def read_examples(parser, section):
-    """Return {row key: [(german, english), ...]} from [examples.<section>]."""
-    name = f"examples.{section}"
-    if not parser.has_section(name):
-        return {}
-    found = {}
-    for key, val in parser.items(name):
-        pairs = []
-        for sentence in val.split(" | "):
-            german, _sep, english = sentence.strip().partition(" :: ")
-            if german:
-                pairs.append((german, english))
-        found[key] = pairs
-    return found
-
-
-def load_reference(parser):
-    """Read cases.ini into (title, tables, tips); old files with only [rows] still work."""
-    title = parser.get("reference", "title", fallback="German Grammar Reference")
-    tables = []
-    for section in parser.sections():
-        if not section.startswith("table"):
-            continue
-        columns = [col.strip() for col in parser.get(section, "columns", fallback="").split(",")]
-        keys = [
-            key for key, val in parser.items(section)
-            if key not in TABLE_META_KEYS and val.strip()
-        ]
-        tables.append({
-            "title": parser.get(section, "title", fallback=section),
-            "columns": columns,
-            "note": parser.get(section, "note", fallback=""),
-            "label_cols": parser.getint(section, "label_cols", fallback=1),
-            "keys": keys,
-            "rows": [split_row(parser.get(section, key), len(columns)) for key in keys],
-            "examples": read_examples(parser, section),
-        })
-    if not tables and parser.has_section("rows"):  # legacy single-table format
-        raw = parser.get("reference", "columns", fallback="Case, Question, Role")
-        columns = [col.strip() for col in raw.split(",")]
-        rows = [split_row(val, len(columns)) for val in parser["rows"].values()]
-        tables.append({"title": "Cases", "columns": columns, "note": "", "label_cols": 1,
-                       "keys": [str(idx + 1) for idx in range(len(rows))], "rows": rows,
-                       "examples": {}})
-    tips = [val.strip() for val in parser["tips"].values()] if parser.has_section("tips") else []
-    return title, tables, tips
+TAB_PAD_MIN = 3  # last step before the tabs wrap onto two rows
 
 
 class ReferenceWindow:  # pylint: disable=too-few-public-methods
@@ -155,7 +61,8 @@ class ReferenceWindow:  # pylint: disable=too-few-public-methods
         self.select_page(self.page_index[tab])
         tree, table = self.trees[tab]
         for item in tree.get_children():
-            if row and table["rows"][tree.index(item)][0].startswith(row):
+            cells = table["rows"][tree.index(item)]
+            if row and row_matches(cells, row):
                 tree.selection_set(item)
                 tree.see(item)
                 break
@@ -247,7 +154,7 @@ class ReferenceWindow:  # pylint: disable=too-few-public-methods
         """Widen the window so every tab fits in one row (tighter tabs, then two rows, if not)."""
         bold = self.app.bold_font
         screen = self.dialog.winfo_screenwidth()
-        for pad in (TAB_PAD, TAB_PAD_TIGHT):
+        for pad in (TAB_PAD, TAB_PAD_TIGHT, TAB_PAD_MIN):
             needed = sum(bold.measure(title) + pad * 2 + 4 for title in titles) + 60
             if needed <= screen - 40:
                 self.tab_pad = pad
@@ -298,16 +205,27 @@ class ReferenceWindow:  # pylint: disable=too-few-public-methods
             longest = max([len(col)] + [len(row[idx]) for row in table["rows"]])
             tree.heading(col, text=col)
             tree.column(col, width=max(70, longest * 9 + 24), minwidth=60, anchor="w")
-        pal = self.app.pal
-        for name, colour in pal["cases"].items():
-            tree.tag_configure(name, background=colour, foreground=pal["fg"])
-        tree.tag_configure("plain", background=pal["field"] or "#ffffff", foreground=pal["fg"])
-        for row in table["rows"]:
-            tree.insert("", "end", values=row, tags=(case_tag(row[0]),))
+        self._fill_tree(tree, table)
         tree.grid(row=0, column=0, sticky="nsew")
         scroll_x.grid(row=1, column=0, sticky="ew")
         scroll_y.grid(row=0, column=1, sticky="ns")
         return tree
+
+    def _fill_tree(self, tree, table):
+        """Define the row colours (cases, then bands for rows without a case) and add the rows."""
+        pal = self.app.pal
+        for name, colour in pal["cases"].items():
+            tree.tag_configure(name, background=colour, foreground=pal["fg"])
+        tree.tag_configure("plain", background=pal["field"] or "#ffffff", foreground=pal["fg"])
+        for idx, band in enumerate(pal["bands"]):
+            tree.tag_configure(f"band{idx}", background=band, foreground=pal["fg"])
+        plain = 0
+        for row in table["rows"]:
+            tag = case_tag(row[0])
+            if tag == "plain":  # no case colour: cycle through the band colours instead
+                tag = f"band{plain % len(pal['bands'])}"
+                plain += 1
+            tree.insert("", "end", values=row, tags=(tag,))
 
     def _bind_examples(self, tree, box, table):
         """Show the example sentences of whichever row is selected."""

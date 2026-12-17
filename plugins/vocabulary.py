@@ -1,5 +1,4 @@
 """Vocabulary plugin: typed flashcards with Leitner-style spaced repetition."""
-import json
 import random
 from datetime import datetime, timedelta
 
@@ -65,14 +64,12 @@ class VocabularyQuiz(Quiz):
         question["note"] = " | ".join(part for part in (extra, question["note"]) if part)
         return question
 
-    def _states(self):
-        """Replay history.json (all vocab decks) into {prompt: (Leitner box, last seen)}."""
-        try:
-            data = json.loads((core.BASE / self.cfg.history_file).read_text("utf-8"))
-        except (OSError, ValueError):
-            return {}
+    def _states(self, history=None):
+        """Replay the history (all vocab decks) into {prompt: (Leitner box, last seen)}."""
+        if history is None:
+            history = core.History(core.BASE / self.cfg.history_file)
         state = {}
-        for run in data:
+        for run in history.data:
             if run.get("quiz") not in VocabularyQuiz.deck_ids or run.get("lang") != self.cfg.lang:
                 continue
             seen = datetime.fromisoformat(run["ts"])
@@ -81,11 +78,11 @@ class VocabularyQuiz(Quiz):
                 state[item["q"]] = (min(5, box + 1) if item["ok"] else 1, seen)
         return state
 
-    def pick(self, only=None):
+    def pick(self, only=None, history=None):
         """Pick due reviews first (weakest box first), then new words, then the rest."""
         if only is not None:
-            return super().pick(only)
-        state = self._states()
+            return super().pick(only, history)
+        state = self._states(history)
         now = datetime.now()
 
         def rank(idx):
@@ -104,10 +101,10 @@ class VocabularyQuiz(Quiz):
             random.shuffle(chosen)
         return chosen
 
-    def kpis(self, items):
+    def kpis(self, items, history=None):
         """Add a 'words well known' row (Leitner box 4-5) to the usual tag KPIs."""
         result = super().kpis(items)
-        state = self._states()
+        state = self._states(history)
         known = sum(1 for q in self.questions if state.get(q["prompt"], (1, None))[0] >= 4)
         result["Words well known (box 4-5)"] = [known, len(self.questions)]
         return result

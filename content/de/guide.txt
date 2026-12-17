@@ -107,8 +107,71 @@ Every preposition takes a fixed case. Learn them in groups.
 > Er fährt [in die] Stadt. :: He drives into the city. (Wohin? Akkusativ)
 
 ## Contractions
-Some prepositions merge with the article: an dem = **am**, in dem = **im**, zu dem = **zum**, zu der = **zur**, von dem = **vom**, bei dem = **beim**, in das = **ins**, an das = **ans**.
+Some prepositions merge with the article: an dem = **am**, in dem = **im**, zu dem = **zum**, zu der = **zur**, von dem = **vom**, bei dem = **beim**, in das = **ins**, an das = **ans**. See the topic "Contractions" for the full list and when to use them.
 > Ich gehe [zum] Arzt und [zur] Apotheke. :: I go to the doctor and to the pharmacy.
+
+# Contractions (am, im, zum, ins ...)
+In everyday German a preposition often merges with the article **dem** or **das** (and **zu der** becomes **zur**). These short forms are normal in speech and writing, and many are compulsory in set phrases.
+
+## With dem (Dativ, masculine and neuter) and zur
+| Short form | Full form | Meaning | Example |
+| am | an dem | at, on | am Montag, am Bahnhof |
+| im | in dem | in | im Januar, im Kino |
+| beim | bei dem | at someone's, while doing | beim Arzt, beim Essen |
+| vom | von dem | from, of, by | vom Arzt, vom Montag bis Freitag |
+| zum | zu dem | to, for | zum Arzt, zum Frühstück |
+| zur | zu der (feminine) | to, for | zur Schule, zur Arbeit |
+
+## With das (Akkusativ, neuter)
+| Short form | Full form | Meaning | Example |
+| ins | in das | into | ins Kino, ins Bett |
+| ans | an das | to, onto | ans Meer, ans Telefon |
+| aufs | auf das | onto, to | aufs Land, aufs Dach |
+| fürs | für das | for | fürs Wochenende |
+| durchs | durch das | through | durchs Fenster |
+| ums | um das | around, about | ums Haus, ums Geld |
+| übers | über das | over, across, about | übers Wochenende |
+
+## Where? or where to? (im or ins)
+With two-way prepositions the contraction shows the case: **im / am** are Dativ (position, Wo?), **ins / ans / aufs** are Akkusativ (movement, Wohin?).
+| Wo? (Dativ) | Wohin? (Akkusativ) |
+| Ich bin im Kino. | Ich gehe ins Kino. |
+| Wir sind am Meer. | Wir fahren ans Meer. |
+| Er ist im Zimmer. | Er geht ins Zimmer. |
+> Das Buch liegt [im] Regal. :: The book is on the shelf. (position)
+> Ich stelle das Buch [ins] Regal. :: I put the book on the shelf. (movement)
+
+## bei, zu or von? (a person or a place)
+When you talk about a person or a service, use three prepositions in the same pattern: **beim** (at), **zum** (to), **vom** (from).
+> Ich bin [beim] Arzt. :: I am at the doctor's.
+> Ich gehe [zum] Arzt. :: I am going to the doctor.
+> Ich komme [vom] Arzt. :: I am coming from the doctor's.
+- For a building or an activity you can also use **in / ins / aus**: Ich bin **im** Krankenhaus, Ich gehe **ins** Krankenhaus, Ich komme **aus dem** Krankenhaus.
+
+## Always contracted (set phrases)
+- Days, dates and parts of the day: **am** Montag, **am** 5. Mai, **am** Morgen, **am** Wochenende.
+- Months and seasons: **im** Januar, **im** Sommer.
+- Fixed phrases: **zum** Beispiel (for example), **zum** Glück (luckily), **zum** ersten Mal (for the first time), **beim** Essen, **zur** Schule gehen, **ins** Bett gehen.
+- Superlative: Er läuft **am** schnellsten.
+! Tip: **zu Hause** (at home) and **nach Hause** (home, going) have no article and are not contractions.
+
+## When not to contract
+- **Feminine and plural nouns** have no contraction except zur: in der Stadt, in die Stadt, in den Ferien, zu den Eltern.
+- Use the **full form** when the article is stressed: Ich gehe zu dem Arzt (this one), nicht zu einem anderen.
+- Use the **full form** before a relative clause: Das ist der Arzt, zu dem ich gehe. / Ich gehe zu dem Arzt, den du empfohlen hast.
+
+## Common mistakes
+| Wrong | Right | Why |
+| zum Schule | zur Schule | Schule is feminine |
+| im Stadt | in der Stadt | Stadt is feminine, no contraction |
+| ins Küche | in die Küche | ins is only for neuter nouns (das) |
+| am Januar | im Januar | months use im |
+| im Montag | am Montag | days use am |
+| in Hause | zu Hause | fixed phrase without an article |
+
+## Spoken forms
+In speech and chat, German also merges aufm (auf dem), hinterm (hinter dem), vorm (vor dem), überm (über dem), unterm (unter dem), übern (über den) and untern (unter den). Write the full form in exams and formal texts.
+! Tip: if you are unsure, the full form (in dem, zu der, an das) is never wrong. The short form is only compulsory in set phrases.
 
 # Adjective endings
 An adjective **before a noun** gets an ending. The ending depends on the case, the gender and on what comes before the adjective. The basic idea: the case needs to be shown once. If the article already shows it, the adjective takes a weak ending (-e or -en). If there is no clear article, the adjective shows it.

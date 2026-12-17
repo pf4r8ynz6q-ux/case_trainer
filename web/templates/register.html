@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Create account{% endblock %}
+{% block body %}
+<section class="panel narrow">
+  <h1>Create an account</h1>
+  <form method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>Username <input name="username" autocomplete="username" required autofocus
+           pattern="[A-Za-z0-9_.\-]{3,30}"></label>
+    <p class="muted small">3-30 letters, digits, dots, dashes or underscores.</p>
+    <label>Password <input name="password" type="password" autocomplete="new-password" required minlength="10"></label>
+    <p class="muted small">At least 10 characters. A few words in a row is easier to remember than a short mix of symbols.</p>
+    <label>Repeat password <input name="confirm" type="password" autocomplete="new-password" required></label>
+    {% if needs_code %}
+    <label>Invite code <input name="invite" autocomplete="off" required></label>
+    {% endif %}
+    <button class="primary">Create account</button>
+  </form>
+  <p class="muted">Already registered? <a href="{{ url_for('auth.login') }}">Log in</a>.</p>
+</section>
+{% endblock %}

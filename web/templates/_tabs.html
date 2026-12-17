@@ -1,0 +1,6 @@
+<nav class="tabs" aria-label="Reference sections">
+  {% for title in ref.tab_titles %}
+  <a class="tab" href="{{ url_for('ref.show_tab', tab=loop.index0) }}" {% if loop.index0 == current and not guide_page %}aria-current="page"{% endif %}>{{ title }}</a>
+  {% endfor %}
+  {% if ref.topics %}<a class="tab" href="{{ url_for('ref.guide') }}" {% if guide_page %}aria-current="page"{% endif %}>Grammar guide</a>{% endif %}
+</nav>

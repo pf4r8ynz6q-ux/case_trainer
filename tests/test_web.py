@@ -1,0 +1,342 @@
+"""The website end to end through Flask's test client."""
+import json
+import re
+
+import pytest
+
+import engine
+from web import store
+from web.db import connect
+
+PASSWORD = "correct horse battery"
+
+
+def token(client, path="/login"):
+    """Fetch a page and return the CSRF token of its form."""
+    html = client.get(path).get_data(as_text=True)
+    return re.search(r'name="_csrf" value="([^"]+)"', html).group(1)
+
+
+def post(client, path, data=None, page=None, **kwargs):
+    """POST a form with a valid CSRF token taken from ``page`` (default: the login page)."""
+    data = dict(data or {})
+    data["_csrf"] = token(client, page or "/login")
+    return client.post(path, data=data, **kwargs)
+
+
+def register(client, name="alice", password=PASSWORD):
+    """Create an account through the form (and so log in)."""
+    return post(client, "/register", {"username": name, "password": password,
+                                      "confirm": password}, page="/register")
+
+
+@pytest.fixture(name="client")
+def client_fixture(app):
+    """A browser with an empty cookie jar."""
+    return app.test_client()
+
+
+def db_of(app):
+    """A direct connection to the test database."""
+    return connect(app.config["DATABASE"])
+
+
+def current_answer(app, user_id):
+    """What a perfect learner types now (read from the saved round, never from the page)."""
+    cat = app.extensions["catalog"]
+    state = store.load_round(db_of(app), user_id)["engine"]
+    rnd = engine.Round.from_state(state, cat.load(state["quiz"]), cat.cfg)
+    question = rnd.question
+    source = question.get("_quiz", rnd.quiz)
+    answer = question["answer"]
+    if source.type_id in ("combine", "word_order"):
+        parts = [answer.split("~~")[0].strip()]
+    else:
+        parts = [part.split("/")[0] for part in answer.split(",")]
+    return rnd, parts
+
+
+def answer_form(parts, action="check", step=0):
+    """Form fields for the question page."""
+    return {"action": action, "step": step, **{f"a{i}": value for i, value in enumerate(parts)}}
+
+
+def step_of(app, user_id):
+    """The step counter of the saved round."""
+    return store.load_round(db_of(app), user_id)["step"]
+
+
+# ---------- accounts ----------
+def test_pages_need_login(client):
+    """Visitors are sent to the login page."""
+    for path in ("/quizzes", "/quiz", "/stats", "/account/"):
+        response = client.get(path)
+        assert response.status_code == 302 and "/login" in response.headers["Location"]
+
+
+def test_register_login_logout(client):
+    """The basic account life cycle."""
+    assert register(client).status_code == 302
+    assert client.get("/quizzes").status_code == 200
+    post(client, "/logout", page="/quizzes")
+    assert client.get("/quizzes").status_code == 302
+    bad = post(client, "/login", {"username": "alice", "password": "nope-nope-nope"})
+    assert b"Wrong username or password" in bad.data
+    ok = post(client, "/login", {"username": "ALICE", "password": PASSWORD})  # names ignore case
+    assert ok.status_code == 302 and client.get("/quizzes").status_code == 200
+
+
+def test_password_is_hashed_and_rules_apply(app, client):
+    """Only a salted hash is stored; short passwords and duplicates are refused."""
+    register(client)
+    row = db_of(app).execute("SELECT pw_hash FROM users").fetchone()
+    assert PASSWORD not in row["pw_hash"] and row["pw_hash"].split(":")[0] in ("scrypt", "pbkdf2")
+    other = app.test_client()
+    assert b"at least 10" in register(other, "bob", "short").data
+    assert b"taken" in register(other, "Alice").data
+    assert b"3-30" in register(other, "a b").data
+
+
+def test_invite_code_is_required_when_set(app):
+    """With CT_INVITE_CODE the site is closed to people without the code."""
+    app.config["INVITE_CODE"] = "sesame"
+    client = app.test_client()
+    refused = post(client, "/register", {"username": "bob", "password": PASSWORD,
+                                         "confirm": PASSWORD, "invite": "wrong"}, page="/register")
+    assert b"invite code" in refused.data
+    ok = post(client, "/register", {"username": "bob", "password": PASSWORD,
+                                    "confirm": PASSWORD, "invite": "sesame"}, page="/register")
+    assert ok.status_code == 302
+
+
+def test_registration_can_be_closed(app):
+    """REGISTRATION=closed shuts the form."""
+    app.config["REGISTRATION"] = "closed"
+    assert app.test_client().get("/register").status_code == 403
+
+
+def test_csrf_is_enforced(client):
+    """A POST without the token is rejected, including for logged-in users."""
+    assert client.post("/login", data={"username": "x", "password": "y"}).status_code == 400
+    register(client)
+    assert client.post("/logout").status_code == 400
+    assert client.get("/quizzes").status_code == 200  # still logged in
+
+
+def test_lockout_after_repeated_failures(client):
+    """Five wrong passwords lock the name, even for the right password, for a while."""
+    register(client)
+    post(client, "/logout", page="/quizzes")
+    for _ in range(5):
+        post(client, "/login", {"username": "alice", "password": "wrong-wrong-wrong"})
+    locked = post(client, "/login", {"username": "alice", "password": PASSWORD})
+    assert locked.status_code == 429 and b"Too many" in locked.data
+
+
+def test_login_redirect_stays_on_site(client):
+    """The 'next' address must be local."""
+    register(client)
+    post(client, "/logout", page="/quizzes")
+    for target in ("https://evil.example/", "//evil.example/"):
+        response = post(client, "/login?next=" + target,
+                        {"username": "alice", "password": PASSWORD})
+        assert response.headers["Location"].startswith("/quizzes")
+        post(client, "/logout", page="/quizzes")
+
+
+def test_security_headers_and_cookie(client):
+    """CSP, no sniffing, no framing; the session cookie is HttpOnly and SameSite."""
+    response = client.get("/login")
+    assert "default-src 'self'" in response.headers["Content-Security-Policy"]
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert response.headers["X-Frame-Options"] == "DENY"
+    cookie = response.headers["Set-Cookie"]
+    assert "HttpOnly" in cookie and "SameSite=Lax" in cookie
+    assert "style=" not in response.get_data(as_text=True)  # CSP forbids inline styles
+
+
+def test_password_change_logs_other_devices_out(app):
+    """Changing the password ends every other session."""
+    phone, laptop = app.test_client(), app.test_client()
+    register(phone)
+    post(laptop, "/login", {"username": "alice", "password": PASSWORD})
+    new = "an entirely new passphrase"
+    done = post(phone, "/account/password", {"current": PASSWORD, "new": new, "confirm": new},
+                page="/account/")
+    assert done.status_code == 302
+    assert phone.get("/quizzes").status_code == 200
+    assert laptop.get("/quizzes").status_code == 302
+
+
+# ---------- quizzes ----------
+def start(client, quiz_id, **fields):
+    """Press 'Start' on a quiz."""
+    return post(client, f"/start/{quiz_id}", fields, page="/quizzes")
+
+
+def test_menu_lists_levels_and_all_quizzes(app, client):
+    """Daily practice first, then A1, A2, B1; every quiz appears once."""
+    register(client)
+    html = client.get("/quizzes").get_data(as_text=True)
+    order = [html.index(name) for name in ("Daily practice", "A1 - Beginner", "B1 - Intermediate")]
+    assert order == sorted(order)
+    for quiz in app.extensions["catalog"].quizzes:
+        assert f"/start/{quiz.id}" in html
+
+
+def test_full_round_over_http(app, client):
+    """Play a round with misses: retype, second chance, results, stats, stored history."""
+    register(client)
+    uid = db_of(app).execute("SELECT id FROM users").fetchone()["id"]
+    assert start(client, "200_cases_mixed").status_code == 302
+    assert client.get("/quiz").status_code == 200
+    rounds = 0
+    while True:
+        rnd, parts = current_answer(app, uid)
+        page = client.get("/quiz").get_data(as_text=True)
+        answer = rnd.question["answer"]
+        if len(answer) >= 6:
+            assert answer not in page, "the page leaks the answer before it is answered"
+        step = step_of(app, uid)
+        miss = not rnd.second_chance and rounds % 3 == 0
+        response = post(client, "/quiz", answer_form(["zzz"] * len(parts) if miss else parts,
+                                                      step=step), page="/quiz")
+        page = client.get("/quiz").get_data(as_text=True)
+        if miss:
+            assert answer.split("/")[0].split(",")[0] in page  # answer shown after a miss
+            step = step_of(app, uid)
+            wrong = answer_form(["zzz"] * len(parts), step=step)
+            retry = post(client, "/quiz", wrong, page="/quiz")
+            assert b"Not quite" in client.get("/quiz").data and retry.status_code == 302
+            step = step_of(app, uid)
+            post(client, "/quiz", answer_form(parts, step=step), page="/quiz")
+        step = step_of(app, uid)
+        response = post(client, "/quiz", {"action": "next", "step": step}, page="/quiz")
+        rounds += 1
+        if "/results/" in response.headers["Location"]:
+            break
+        assert rounds < 60
+    result = client.get(response.headers["Location"])
+    text = result.get_data(as_text=True)
+    assert result.status_code == 200 and "Score:" in text and "KPIs" in text
+    runs = db_of(app).execute("SELECT * FROM runs").fetchall()
+    assert len(runs) == 1 and runs[0]["total"] == 12 and 0 < runs[0]["score"] < 12
+    assert store.load_round(db_of(app), uid) is None
+    assert client.get("/stats").status_code == 200
+    assert "Weak spots" in client.get("/quizzes").get_data(as_text=True)
+
+
+def test_stale_and_double_submits_are_ignored(app, client):
+    """Re-sending an old form (back button, double click) must not skip or double-score."""
+    register(client)
+    uid = db_of(app).execute("SELECT id FROM users").fetchone()["id"]
+    start(client, "200_cases_mixed")
+    _rnd, parts = current_answer(app, uid)
+    form = answer_form(parts, step=step_of(app, uid))
+    post(client, "/quiz", form, page="/quiz")
+    post(client, "/quiz", form, page="/quiz")  # the same form again
+    state = store.load_round(db_of(app), uid)["engine"]
+    assert len(state["items"]) == 1
+
+
+def test_i_dont_know_counts_as_wrong(app, client):
+    """'I don't know' scores zero and asks for the answer to be typed in."""
+    register(client)
+    uid = db_of(app).execute("SELECT id FROM users").fetchone()["id"]
+    start(client, "200_cases_mixed")
+    post(client, "/quiz", {"action": "skip", "step": step_of(app, uid)}, page="/quiz")
+    state = store.load_round(db_of(app), uid)["engine"]
+    assert state["items"][0]["ok"] is False and state["phase"] == engine.RETYPE
+
+
+def test_exit_discards_the_round(app, client):
+    """Leaving a round saves nothing."""
+    register(client)
+    uid = db_of(app).execute("SELECT id FROM users").fetchone()["id"]
+    start(client, "200_cases_mixed")
+    post(client, "/quiz", {"action": "exit", "step": 0}, page="/quiz")
+    assert store.load_round(db_of(app), uid) is None
+    assert db_of(app).execute("SELECT COUNT(*) FROM runs").fetchone()[0] == 0
+
+
+def test_daily_mix_and_vocab_rounds_work(app, client):
+    """Mixed rounds survive being saved between requests and credit their source quizzes."""
+    register(client)
+    uid = db_of(app).execute("SELECT id FROM users").fetchone()["id"]
+    for quiz_id in ("950_mix_daily", "500_a1_vocab_starter"):
+        if quiz_id not in app.extensions["catalog"].by_id:
+            quiz_id = next(q.id for q in app.extensions["catalog"].quizzes if q.type_id == "vocab")
+        assert start(client, quiz_id).status_code == 302
+        for _ in range(60):
+            rnd, parts = current_answer(app, uid)
+            step = step_of(app, uid)
+            post(client, "/quiz", answer_form(parts, step=step), page="/quiz")
+            response = post(client, "/quiz", {"action": "next", "step": step + 1}, page="/quiz")
+            if "/results/" in response.headers["Location"]:
+                break
+        else:
+            pytest.fail("round never ended")
+    count = db_of(app).execute("SELECT COUNT(*) FROM runs").fetchone()[0]
+    derived = db_of(app).execute("SELECT COUNT(*) FROM runs WHERE derived = 1").fetchone()[0]
+    assert derived == 1 and count > 2  # the mix copy plus the per-quiz runs plus the vocab run
+
+
+def test_users_are_isolated(app):
+    """Nobody can open or influence another user's results."""
+    alice, bob = app.test_client(), app.test_client()
+    register(alice)
+    register(bob, "bob")
+    uid = db_of(app).execute("SELECT id FROM users WHERE username = 'alice'").fetchone()["id"]
+    start(alice, "200_cases_mixed")
+    for _ in range(40):
+        _rnd, parts = current_answer(app, uid)
+        step = step_of(app, uid)
+        post(alice, "/quiz", answer_form(parts, step=step), page="/quiz")
+        response = post(alice, "/quiz", {"action": "next", "step": step + 1}, page="/quiz")
+        if "/results/" in response.headers["Location"]:
+            break
+    run_url = response.headers["Location"]
+    assert alice.get(run_url).status_code == 200
+    assert bob.get(run_url).status_code == 404
+    assert b"Nothing to show yet" in bob.get("/stats").data
+    assert bob.get("/quiz").status_code == 302  # bob has no round of his own
+
+
+def test_unknown_quiz_is_404(client):
+    """Quiz ids are looked up in the catalog, never used as file names."""
+    register(client)
+    assert start(client, "..%2F..%2Fcfg").status_code == 404
+    assert start(client, "does_not_exist").status_code == 404
+
+
+# ---------- account data ----------
+def test_export_and_delete(app, client):
+    """Export contains the history; deleting removes the user and every row."""
+    register(client)
+    uid = db_of(app).execute("SELECT id FROM users").fetchone()["id"]
+    start(client, "200_cases_mixed")
+    for _ in range(40):
+        _rnd, parts = current_answer(app, uid)
+        step = step_of(app, uid)
+        post(client, "/quiz", answer_form(parts, step=step), page="/quiz")
+        response = post(client, "/quiz", {"action": "next", "step": step + 1}, page="/quiz")
+        if "/results/" in response.headers["Location"]:
+            break
+    data = json.loads(client.get("/account/export").data)
+    assert data["username"] == "alice" and len(data["runs"]) == 1
+    wrong = post(client, "/account/delete", {"current": "not my password"}, page="/account/")
+    users = db_of(app).execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    assert wrong.status_code == 302 and users == 1
+    post(client, "/account/delete", {"current": PASSWORD}, page="/account/")
+    conn = db_of(app)
+    assert conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM runs").fetchone()[0] == 0
+    assert client.get("/quizzes").status_code == 302
+
+
+def test_theme_toggle(app, client):
+    """Dark mode is remembered per user."""
+    register(client)
+    post(client, "/account/theme", page="/quizzes")
+    assert 'data-theme="dark"' in client.get("/quizzes").get_data(as_text=True)
+    assert db_of(app).execute("SELECT theme FROM users").fetchone()["theme"] == "dark"

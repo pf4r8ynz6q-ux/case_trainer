@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en" data-theme="{{ g.user['theme'] if g.user else 'light' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Case Trainer{% endblock %} - Case Trainer</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{{ url_for('palette_css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='js-class.js') }}"></script>
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="{{ url_for('home') }}">Case Trainer</a>
+  {% if g.user %}
+  <nav>
+    <a href="{{ url_for('quiz.menu') }}">Quizzes</a>
+    <a href="{{ url_for('quiz.stats') }}">Statistics</a>
+    <a href="{{ url_for('ref.index') }}">Reference</a>
+    <a href="{{ url_for('ref.guide') }}">Guide</a>
+    <a href="{{ url_for('account.page') }}">{{ g.user['username'] }}</a>
+    <form method="post" action="{{ url_for('account.theme') }}" class="inline">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <button class="link" title="Switch light / dark">Dark mode</button>
+    </form>
+    <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <button class="link">Log out</button>
+    </form>
+  </nav>
+  {% endif %}
+</header>
+<main class="{% block main_class %}{% endblock %}">
+  {% for category, text in get_flashed_messages(with_categories=true) %}
+  <p class="flash {{ category }}" role="status">{{ text }}</p>
+  {% endfor %}
+  {% block body %}{% endblock %}
+</main>
+</body>
+</html>

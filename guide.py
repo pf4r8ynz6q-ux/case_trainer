@@ -1,82 +1,10 @@
 """The "Grammar guide" tab: a readable English reference (topics, tips, examples, tables)."""
-import re
 import tkinter as tk
 from tkinter import ttk
 import tkinter.font as tkf
 
-GUIDE_TITLE = "Grammar guide"
-CASE_START = ("Nominativ", "Akkusativ", "Dativ", "Genitiv", "Wechsel")
-
-
-def split_marked(text):
-    """Split ``Ich sehe [den] Mann`` into [(text, is_marked), ...] for highlighting."""
-    parts = []
-    for idx, piece in enumerate(re.split(r"\[([^\]]*)\]", text)):
-        if piece:
-            parts.append((piece, idx % 2 == 1))
-    return parts
-
-
-def split_bold(text):
-    """Split ``a **b** c`` into [(a, False), (b, True), (c, False)]."""
-    parts = []
-    for idx, piece in enumerate(text.split("**")):
-        if piece:
-            parts.append((piece, idx % 2 == 1))
-    return parts
-
-
-def _flush(block, kind, blocks):
-    """Move the collected lines of a paragraph or table into ``blocks``."""
-    if block:
-        blocks.append((kind, list(block) if kind == "table" else " ".join(block)))
-        block.clear()
-
-
-def _line_block(line, blocks):
-    """Add a one-line block (heading, bullet, example, tip); False if the line is not one."""
-    for prefix, kind in (("## ", "h2"), ("- ", "bullet"), ("! ", "note")):
-        if line.startswith(prefix):
-            blocks.append((kind, line[len(prefix):].strip()))
-            return True
-    if line.startswith("> "):
-        german, _sep, english = line[2:].partition(" :: ")
-        blocks.append(("ex", (german.strip(), english.strip())))
-        return True
-    return False
-
-
-def parse_guide(text):
-    """Turn guide.txt into [{"title": ..., "blocks": [(kind, data), ...]}, ...]."""
-    topics, paragraph, table = [], [], []
-    for raw in text.splitlines():
-        line = raw.strip()
-        if line.startswith(";"):
-            continue
-        if line.startswith("# "):
-            _flush(paragraph, "p", topics[-1]["blocks"] if topics else [])
-            _flush(table, "table", topics[-1]["blocks"] if topics else [])
-            topics.append({"title": line[2:].strip(), "blocks": []})
-            continue
-        if not topics:
-            continue
-        blocks = topics[-1]["blocks"]
-        if line.startswith("|"):
-            _flush(paragraph, "p", blocks)
-            table.append([cell.strip() for cell in line.strip("|").split("|")])
-            continue
-        _flush(table, "table", blocks)
-        if not line:
-            _flush(paragraph, "p", blocks)
-        elif _line_block(line, blocks):
-            _flush(paragraph, "p", blocks)
-        else:
-            paragraph.append(line)
-    if topics:
-        _flush(paragraph, "p", topics[-1]["blocks"])
-        _flush(table, "table", topics[-1]["blocks"])
-    return topics
-
+from palettes import CASE_NAMES
+from refdata import split_bold, split_marked
 
 class GuidePage:  # pylint: disable=too-few-public-methods
     """A topic list on the left and the formatted text of the chosen topic on the right."""
@@ -136,6 +64,7 @@ class GuidePage:  # pylint: disable=too-few-public-methods
         view.tag_configure("note", background=pal["card"], lmargin1=12, lmargin2=12,
                            rmargin=12, spacing1=8, spacing3=8, borderwidth=0)
         view.tag_configure("head", font=bold, background=pal["card"])
+        view.tag_configure("zebra", background=pal["zebra"])
         for name, colour in pal["cases"].items():
             view.tag_configure("case_" + name, background=colour)
         self.fonts = (base, bold)  # keep references so Tk does not drop the fonts
@@ -219,7 +148,9 @@ class GuidePage:  # pylint: disable=too-few-public-methods
             tags = [name]
             if idx == 0:
                 tags.append("head")
-            elif row[0].startswith(CASE_START):
-                tags.append("case_" + next(c for c in CASE_START if row[0].startswith(c)))
+            elif row[0].startswith(CASE_NAMES):
+                tags.append("case_" + next(c for c in CASE_NAMES if row[0].startswith(c)))
+            elif idx % 2 == 0:
+                tags.append("zebra")
             self.view.insert("end", "\t".join(row) + "\n", tuple(tags))
         self.view.insert("end", "\n")

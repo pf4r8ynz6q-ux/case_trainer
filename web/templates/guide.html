@@ -1,0 +1,37 @@
+{% extends "bare.html" if fragment else "base.html" %}
+{% block title %}{{ topic.title }}{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block body %}
+{% set guide_page = true %}
+<section class="refpage">
+  <h1>{{ ref.title }}</h1>
+  {% include "_tabs.html" %}
+  <div class="guide">
+    <nav class="topics" aria-label="Guide topics">
+      {% for entry in ref.topics %}
+      <a href="{{ url_for('ref.topic', idx=loop.index0) }}" {% if loop.index0 == current %}aria-current="page"{% endif %}>{{ entry.title }}</a>
+      {% endfor %}
+    </nav>
+    <article>
+      <h2 class="topic-title">{{ topic.title }}</h2>
+      {% for kind, content in blocks %}
+        {% if kind == 'h2' %}<h3>{{ content }}</h3>
+        {% elif kind == 'p' %}<p>{{ content|bold }}</p>
+        {% elif kind == 'bullets' %}<ul>{% for item in content %}<li>{{ item|bold }}</li>{% endfor %}</ul>
+        {% elif kind == 'exs' %}<ul class="examples-list">{% for german, english in content %}
+          <li>{{ german|marked }}{% if english %} <span class="muted">&mdash; {{ english }}</span>{% endif %}</li>
+        {% endfor %}</ul>
+        {% elif kind == 'note' %}<p class="tip">{{ content|bold }}</p>
+        {% elif kind == 'table' %}
+        <div class="scroll"><table class="guide-table">
+          <thead><tr>{% for cell in content.head %}<th>{{ cell }}</th>{% endfor %}</tr></thead>
+          <tbody>{% for row in content.body %}
+            <tr class="{{ 'case-' ~ row.case if row.case != 'plain' }}">{% for cell in row.cells %}<td>{{ cell }}</td>{% endfor %}</tr>
+          {% endfor %}</tbody>
+        </table></div>
+        {% endif %}
+      {% endfor %}
+    </article>
+  </div>
+</section>
+{% endblock %}

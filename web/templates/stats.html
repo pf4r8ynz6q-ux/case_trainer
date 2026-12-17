@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Statistics{% endblock %}
+{% block body %}
+<section class="panel">
+  <h1>Statistics</h1>
+  {% if not recent %}
+  <p>Nothing to show yet. Finish a round and your results appear here.</p>
+  {% else %}
+  <h2>Your weakest and strongest areas</h2>
+  <table>
+    <thead><tr><th>Area</th><th class="num">Answers</th><th class="num">Right</th><th></th><th class="num">Recent</th></tr></thead>
+    <tbody>
+    {% for row in areas %}
+    <tr><td>{{ row.tag }}</td><td class="num">{{ row.total }}</td><td class="num">{{ '%.0f'|format(row.pct) }}%</td>
+        <td><meter min="0" max="100" low="60" high="80" optimum="100" value="{{ row.pct|round|int }}"></meter></td>
+        <td class="num">{{ '%.0f'|format(row.recent_pct) }}%</td></tr>
+    {% else %}
+    <tr><td colspan="5" class="muted">Areas appear after a few answers each.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Most repeated mistakes</h2>
+  <table>
+    <thead><tr><th class="num">Times</th><th>You typed</th><th>Correct</th><th>Example</th></tr></thead>
+    <tbody>
+    {% for row in mistakes %}
+    <tr><td class="num">{{ row.count }}</td><td>{{ row.given }}</td><td>{{ row.answer }}</td><td>{{ row.example }}</td></tr>
+    {% else %}
+    <tr><td colspan="4" class="muted">No mistakes recorded.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Last 30 days</h2>
+  <table>
+    <thead><tr><th>Day</th><th class="num">Answers</th><th class="num">Right</th><th></th></tr></thead>
+    <tbody>
+    {% for day, pct, total in days %}
+    <tr><td>{{ day.isoformat() }}</td><td class="num">{{ total }}</td><td class="num">{{ '%.0f'|format(pct) }}%</td>
+        <td><meter min="0" max="100" low="60" high="80" optimum="100" value="{{ pct|round|int }}"></meter></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Latest rounds</h2>
+  <table>
+    <thead><tr><th>When</th><th>Quiz</th><th class="num">Score</th></tr></thead>
+    <tbody>
+    {% for run in recent %}
+    <tr><td>{{ run.ts }}</td><td><a href="{{ url_for('quiz.results', run_id=run.id) }}">{{ run.title }}</a></td>
+        <td class="num">{{ run.score }}/{{ run.total }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+{% endblock %}
