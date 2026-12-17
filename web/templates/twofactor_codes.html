@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Recovery codes{% endblock %}
+{% block body %}
+<section class="panel narrow">
+  <h1>Two-factor login is on</h1>
+  <p><strong>Save these recovery codes now.</strong> They are shown only once. Each one works a single time if you lose your phone.</p>
+  <pre>{% for code in codes %}{{ code }}
+{% endfor %}</pre>
+  <p><a class="button" href="{{ url_for('account.page') }}">I saved them</a></p>
+</section>
+{% endblock %}

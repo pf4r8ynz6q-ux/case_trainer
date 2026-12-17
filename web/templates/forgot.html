@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Forgot password{% endblock %}
+{% block body %}
+<section class="panel narrow">
+  <h1>Forgot your password?</h1>
+  <p>Enter the e-mail address of your account. If it is confirmed, we send a link to choose a new password.</p>
+  <form method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>E-mail address <input name="email" type="email" autocomplete="email" required autofocus maxlength="254"></label>
+    <button class="primary">Send the link</button>
+  </form>
+  <p class="muted"><a href="{{ url_for('auth.login') }}">Back to log in</a></p>
+</section>
+{% endblock %}

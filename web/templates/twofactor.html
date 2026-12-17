@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Two-factor login{% endblock %}
+{% block body %}
+<section class="panel narrow">
+  <h1>Two-factor login</h1>
+  {% if g.user['totp_enabled'] %}
+  <p>Two-factor login is <strong>on</strong>. Logging in needs a code from your authenticator app.</p>
+  <form method="post" action="{{ url_for('twofactor.disable') }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>Password <input name="current" type="password" autocomplete="current-password" required></label>
+    <label>Current code (or a recovery code) <input name="code" autocomplete="one-time-code" required maxlength="20"></label>
+    <button class="danger">Switch off</button>
+  </form>
+  {% elif pending %}
+  <p>1. In an authenticator app (any TOTP app), add an account with this key:</p>
+  <p><code>{{ spaced }}</code></p>
+  <p class="small muted">On a phone you can also <a href="{{ link }}">open it directly in the app</a>. Type the key by hand if that does not work; it is the same thing.</p>
+  <p>2. Type the 6-digit code the app shows now:</p>
+  <form method="post" action="{{ url_for('twofactor.enable') }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" required autofocus maxlength="10"></label>
+    <button class="primary">Switch on</button>
+  </form>
+  {% else %}
+  <p>Two-factor login is <strong>off</strong>. Switching it on adds a code from an authenticator app to your login, so a stolen password alone is not enough.</p>
+  <form method="post" action="{{ url_for('twofactor.start') }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <button class="primary">Set it up</button>
+  </form>
+  {% endif %}
+  <p class="muted"><a href="{{ url_for('account.page') }}">Back to your account</a></p>
+</section>
+{% endblock %}

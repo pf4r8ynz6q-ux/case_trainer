@@ -1,0 +1,154 @@
+"""Cloudflare D1 through its HTTP API, shaped like the part of ``sqlite3`` the data layer uses.
+
+D1 is SQLite, so ``web/repo.py`` runs its SQL unchanged: ``D1Connection.execute`` sends the
+statement to the ``/query`` endpoint and hands back a cursor with ``fetchone`` / ``fetchall``.
+Each statement is one HTTP request and is saved on its own (``commit`` does nothing), which is
+what ``repo.py`` is written for.
+
+Settings come from the environment (see ``settings_from_environment``). The API token is only
+ever sent in the Authorization header; it is not put in errors or logs.
+"""
+import json
+import os
+import time
+import urllib.error
+import urllib.request
+
+API = "https://api.cloudflare.com/client/v4"
+TIMEOUT = 20  # seconds per request
+TRIES = 3  # reads are tried this often when D1 or the network hiccups
+READ_WORDS = ("select", "pragma", "with")
+
+
+class D1Error(RuntimeError):
+    """A request to D1 failed (the message never contains the API token)."""
+
+
+class Row(dict):
+    """A result row: ``row["name"]`` like ``sqlite3.Row``, and ``row[0]`` for the first column."""
+
+    def __getitem__(self, key):
+        """Look a column up by name or by position."""
+        if isinstance(key, int):
+            return list(self.values())[key]
+        return super().__getitem__(key)
+
+
+class Cursor:
+    """The rows one statement returned."""
+
+    def __init__(self, rows):
+        """Wrap a list of ``Row`` objects."""
+        self.rows = rows
+
+    def fetchone(self):
+        """The first row, or None."""
+        return self.rows[0] if self.rows else None
+
+    def fetchall(self):
+        """All rows."""
+        return list(self.rows)
+
+    def __iter__(self):
+        """Iterate over the rows."""
+        return iter(self.rows)
+
+
+def settings_from_environment(env=None):
+    """The D1 settings from CT_D1_ACCOUNT_ID / _DATABASE_ID / _API_TOKEN, or None if unused."""
+    env = os.environ if env is None else env
+    names = {"account": "CT_D1_ACCOUNT_ID", "database": "CT_D1_DATABASE_ID",
+             "token": "CT_D1_API_TOKEN"}
+    values = {key: env.get(name, "").strip() for key, name in names.items()}
+    if not any(values.values()):
+        return None
+    missing = [names[key] for key, value in values.items() if not value]
+    if missing:
+        raise RuntimeError("D1 needs all of CT_D1_ACCOUNT_ID, CT_D1_DATABASE_ID and "
+                           "CT_D1_API_TOKEN; missing: " + ", ".join(missing))
+    values["api"] = env.get("CT_D1_API", API).rstrip("/")
+    return values
+
+
+def _message(payload, status):
+    """What went wrong, from Cloudflare's error list when there is one."""
+    errors = payload.get("errors") if isinstance(payload, dict) else None
+    text = "; ".join(str(item.get("message", item)) for item in errors or [])
+    return f"D1 request failed (HTTP {status}): {text or 'no details'}"
+
+
+class D1Client:
+    """Sends SQL to one D1 database."""
+
+    def __init__(self, account, database, token, api=API):
+        """``token`` is a Cloudflare API token that may edit this D1 database."""
+        self.url = f"{api}/accounts/{account}/d1/database/{database}/query"
+        self.token = token
+        if not self.url.startswith(("https://", "http://127.0.0.1", "http://localhost")):
+            raise ValueError("The D1 API address must be https")
+
+    def query(self, sql, params=()):
+        """Run one statement and return its rows as a list of ``Row``."""
+        body = json.dumps({"sql": sql, "params": list(params)}).encode()
+        read_only = sql.lstrip().lower().startswith(READ_WORDS)
+        payload = self._send(body, read_only)
+        results = payload.get("result") or [{}]
+        return [Row(row) for row in results[0].get("results") or []]
+
+    def query_one(self, sql, params=()):
+        """Run one statement and return its first row, or None."""
+        rows = self.query(sql, params)
+        return rows[0] if rows else None
+
+    def _send(self, body, read_only):
+        """POST a request; try again on rate limits, and on server or network trouble if safe."""
+        request = urllib.request.Request(
+            self.url, data=body, method="POST",
+            headers={"Authorization": f"Bearer {self.token}",
+                     "Content-Type": "application/json"})
+        for attempt in range(1, TRIES + 1):
+            try:
+                with urllib.request.urlopen(request, timeout=TIMEOUT) as reply:
+                    return self._checked(json.load(reply), reply.status)
+            except urllib.error.HTTPError as error:
+                retry = error.code == 429 or (read_only and error.code >= 500)
+                if not retry or attempt == TRIES:
+                    raise D1Error(_message(self._json(error), error.code)) from None
+            except (urllib.error.URLError, TimeoutError, ConnectionError):
+                if not read_only or attempt == TRIES:  # a write may or may not have happened
+                    raise D1Error("D1 could not be reached") from None
+            time.sleep(0.4 * attempt)
+        raise D1Error("D1 request failed")  # not reached; keeps the function total
+
+    @staticmethod
+    def _json(error):
+        """The JSON body of an error reply, or {}."""
+        try:
+            return json.load(error)
+        except ValueError:
+            return {}
+
+    @staticmethod
+    def _checked(payload, status):
+        """The payload, after making sure D1 says the request worked."""
+        if not isinstance(payload, dict) or not payload.get("success"):
+            raise D1Error(_message(payload, status))
+        return payload
+
+
+class D1Connection:
+    """The few ``sqlite3.Connection`` methods ``repo.py`` calls, on top of ``D1Client``."""
+
+    def __init__(self, client):
+        """Use one client (it holds no connection, so sharing it between requests is fine)."""
+        self.client = client
+
+    def execute(self, sql, params=()):
+        """Run a statement; the cursor holds the rows it returned (also for RETURNING)."""
+        return Cursor(self.client.query(sql, params))
+
+    def commit(self):
+        """Nothing to do: D1 saves every statement as it runs."""
+
+    def close(self):
+        """Nothing to close."""

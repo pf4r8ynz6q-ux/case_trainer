@@ -5,8 +5,7 @@ import re
 import pytest
 
 import engine
-from web import store
-from web.db import connect
+from web.db import connect, open_repo
 
 PASSWORD = "correct horse battery"
 
@@ -41,10 +40,15 @@ def db_of(app):
     return connect(app.config["DATABASE"])
 
 
+def repo_of(app):
+    """The data objects on a direct connection to the test database."""
+    return open_repo(db_of(app))
+
+
 def current_answer(app, user_id):
     """What a perfect learner types now (read from the saved round, never from the page)."""
     cat = app.extensions["catalog"]
-    state = store.load_round(db_of(app), user_id)["engine"]
+    state = repo_of(app).learning.load_round(user_id)["engine"]
     rnd = engine.Round.from_state(state, cat.load(state["quiz"]), cat.cfg)
     question = rnd.question
     source = question.get("_quiz", rnd.quiz)
@@ -63,7 +67,7 @@ def answer_form(parts, action="check", step=0):
 
 def step_of(app, user_id):
     """The step counter of the saved round."""
-    return store.load_round(db_of(app), user_id)["step"]
+    return repo_of(app).learning.load_round(user_id)["step"]
 
 
 # ---------- accounts ----------
@@ -221,7 +225,7 @@ def test_full_round_over_http(app, client):
     assert result.status_code == 200 and "Score:" in text and "KPIs" in text
     runs = db_of(app).execute("SELECT * FROM runs").fetchall()
     assert len(runs) == 1 and runs[0]["total"] == 12 and 0 < runs[0]["score"] < 12
-    assert store.load_round(db_of(app), uid) is None
+    assert repo_of(app).learning.load_round(uid) is None
     assert client.get("/stats").status_code == 200
     assert "Weak spots" in client.get("/quizzes").get_data(as_text=True)
 
@@ -235,7 +239,7 @@ def test_stale_and_double_submits_are_ignored(app, client):
     form = answer_form(parts, step=step_of(app, uid))
     post(client, "/quiz", form, page="/quiz")
     post(client, "/quiz", form, page="/quiz")  # the same form again
-    state = store.load_round(db_of(app), uid)["engine"]
+    state = repo_of(app).learning.load_round(uid)["engine"]
     assert len(state["items"]) == 1
 
 
@@ -245,7 +249,7 @@ def test_i_dont_know_counts_as_wrong(app, client):
     uid = db_of(app).execute("SELECT id FROM users").fetchone()["id"]
     start(client, "200_cases_mixed")
     post(client, "/quiz", {"action": "skip", "step": step_of(app, uid)}, page="/quiz")
-    state = store.load_round(db_of(app), uid)["engine"]
+    state = repo_of(app).learning.load_round(uid)["engine"]
     assert state["items"][0]["ok"] is False and state["phase"] == engine.RETYPE
 
 
@@ -255,7 +259,7 @@ def test_exit_discards_the_round(app, client):
     uid = db_of(app).execute("SELECT id FROM users").fetchone()["id"]
     start(client, "200_cases_mixed")
     post(client, "/quiz", {"action": "exit", "step": 0}, page="/quiz")
-    assert store.load_round(db_of(app), uid) is None
+    assert repo_of(app).learning.load_round(uid) is None
     assert db_of(app).execute("SELECT COUNT(*) FROM runs").fetchone()[0] == 0
 
 

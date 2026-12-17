@@ -10,7 +10,8 @@ from flask import Flask, g, redirect, render_template, url_for
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 import core
-from web import account, auth, db, quiz, reference, security
+from web import (account, auth, d1, db, mailer, mailing, quiz, recover, reference, security,
+                 twofactor)
 from web.catalog import Catalog
 
 
@@ -49,6 +50,10 @@ def default_settings():
         "PERMANENT_SESSION_LIFETIME": timedelta(days=14),
         "MAX_CONTENT_LENGTH": 64 * 1024,
         "CFG_PATH": None,
+        "D1": d1.settings_from_environment(),  # Cloudflare D1 instead of the SQLite file
+        "SITE_NAME": os.environ.get("CT_SITE_NAME", "Case Trainer"),
+        "BASE_URL": os.environ.get("CT_BASE_URL", ""),  # public address used in e-mailed links
+        "MAILER": None,  # a ``web.mailer.Mailer``; None = chosen from the CT_MAIL* variables
     }
 
 
@@ -57,19 +62,27 @@ def create_app(overrides=None):
     app = Flask(__name__, instance_path=str(core.BASE / "instance"))
     app.config.update(default_settings())
     app.config.update(overrides or {})
-    if not app.config.get("DATABASE"):
+    if not app.config.get("DATABASE") and not app.config["D1"]:
         app.config["DATABASE"] = database_path()
     if not app.config.get("SECRET_KEY"):
+        if app.config["D1"] and not os.environ.get("CT_SECRET_KEY"):
+            raise RuntimeError("Set CT_SECRET_KEY: with D1 the server's disk is not kept")
         app.config["SECRET_KEY"] = _secret_key()
     if os.environ.get("CT_PROXY") == "1":  # behind Fly.io / nginx: trust one proxy hop
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
-    db.init_db(app.config["DATABASE"])
+    db.init_backend(app.config)
     app.extensions["catalog"] = Catalog(core.Config(app.config["CFG_PATH"]))
     app.extensions["reference"] = reference.ReferenceData(app.extensions["catalog"].cfg)
+    app.extensions["mailer"] = app.config["MAILER"] or mailer.from_environment()
+    smtp_on = app.extensions["mailer"].mode == "smtp"
+    if smtp_on and not app.config["BASE_URL"].startswith("https://"):
+        raise RuntimeError("Set CT_BASE_URL to the site's https:// address: e-mailed links use it")
+    app.jinja_env.globals["mail_on"] = mailing.mail_on
     app.teardown_appcontext(db.close_db)
     security.init_security(app)
     app.before_request(auth.load_user)
-    for blueprint in (auth.bp, quiz.bp, account.bp, reference.bp):
+    for blueprint in (auth.bp, quiz.bp, account.bp, reference.bp, recover.bp,
+                      twofactor.bp):
         app.register_blueprint(blueprint)
 
     app.add_url_rule("/palette.css", "palette_css", reference.palette_css)

@@ -1,0 +1,424 @@
+"""E-mail features: confirmation, password reset, login alerts, two-factor login, migration."""
+import re
+import sqlite3
+import time
+
+import pytest
+
+from web import create_app, totp
+from web.db import connect, init_db, open_repo
+from web.mailer import Mailer, from_environment, valid_address
+
+PASSWORD = "correct horse battery"
+NEW_PASSWORD = "another long passphrase"
+EMAIL = "alice@example.org"
+
+
+def token(client, path="/login"):
+    """CSRF token of the form on a page."""
+    html = client.get(path).get_data(as_text=True)
+    return re.search(r'name="_csrf" value="([^"]+)"', html).group(1)
+
+
+def post(client, path, data=None, page="/login", **kwargs):
+    """POST a form with a valid CSRF token."""
+    data = dict(data or {}, _csrf=token(client, page))
+    return client.post(path, data=data, **kwargs)
+
+
+def register(client, name="alice", email=EMAIL, password=PASSWORD):
+    """Create an account through the form."""
+    return post(client, "/register", {"username": name, "password": password,
+                                      "confirm": password, "email": email}, page="/register")
+
+
+def login(client, name="alice", password=PASSWORD, agent=None):
+    """Log in through the form (``agent`` sets the browser name; default: the test client's)."""
+    return post(client, "/login", {"username": name, "password": password},
+                headers={"User-Agent": agent} if agent else None)
+
+
+def logout(client):
+    """Log out."""
+    return post(client, "/logout", page="/account/")
+
+
+def link_in(app, index=-1):
+    """The path of the link in an e-mail sent by the site (the box is the memory mailer)."""
+    body = app.extensions["mailer"].outbox[index]["body"]
+    return re.search(r"https://trainer\.example\.org(/\S+)", body).group(1)
+
+
+def confirm(app, client):
+    """Open the confirmation link of the last e-mail."""
+    return client.get(link_in(app))
+
+
+def repo_of(app):
+    """Data objects on a direct connection."""
+    return open_repo(connect(app.config["DATABASE"]))
+
+
+@pytest.fixture(name="client")
+def client_fixture(app):
+    """A browser with an empty cookie jar."""
+    return app.test_client()
+
+
+@pytest.fixture(name="outbox")
+def outbox_fixture(app):
+    """The list of e-mails the site has sent."""
+    return app.extensions["mailer"].outbox
+
+
+# ---------- small pieces ----------
+def test_totp_matches_the_rfc_6238_vector():
+    """RFC 6238 appendix B: secret '12345678901234567890' at t=59 gives 287082."""
+    secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+    assert totp.code_at(secret, 59 // 30) == "287082"
+    assert totp.check(secret, "287 082", 0, now=59) == 1
+    assert totp.check(secret, "287082", 1, now=59) is None  # already used
+    assert totp.check(secret, "000000", 0, now=59) is None
+    assert totp.check(secret, "28708", 0, now=59) is None
+
+
+def test_address_check_rejects_injection_and_junk():
+    """Only plain single addresses pass."""
+    assert valid_address("a.b+c@example.co.uk")
+    for bad in ("", "no-at-sign", "a@b", "a b@example.org", "a@example.org\nBcc: x@y.org",
+                "a@example.org,b@example.org", '"a"@example.org', "x" * 300 + "@example.org"):
+        assert not valid_address(bad)
+
+
+def test_mailer_environment_rules():
+    """SMTP needs a host and a sender; without settings the mailer is off."""
+    assert from_environment({}).mode == "off"
+    assert from_environment({"CT_MAIL": "console"}).mode == "console"
+    with pytest.raises(RuntimeError):
+        from_environment({"CT_SMTP_HOST": "smtp.example.org"})
+    mailer = from_environment({"CT_SMTP_HOST": "smtp.example.org", "CT_MAIL_FROM": "a@example.org",
+                               "CT_SMTP_USER": "u", "CT_SMTP_PASSWORD": "p"})
+    assert mailer.mode == "smtp" and mailer.smtp["port"] == "465"
+
+
+def test_message_headers_cannot_be_injected():
+    """A line break in an address or subject never becomes a header."""
+    mailer = Mailer("memory", sender="noreply@example.org")
+    mailer.send("a@example.org\nBcc: evil@example.org", "x", "y")
+    assert not mailer.outbox
+    with pytest.raises(ValueError):
+        mailer.build("a@example.org", "Hi\nBcc: evil@example.org", "y")
+
+
+def test_smtp_site_needs_an_https_base_url(tmp_path):
+    """Links in e-mails must not depend on the Host header."""
+    smtp = Mailer("smtp", {"host": "smtp.example.org"}, "a@example.org")
+    with pytest.raises(RuntimeError):
+        create_app({"DATABASE": str(tmp_path / "x.db"), "SECRET_KEY": "k", "MAILER": smtp,
+                    "BASE_URL": "http://example.org"})
+
+
+def test_old_databases_are_upgraded(tmp_path):
+    """A database from before e-mail support gains the new columns and keeps its users."""
+    path = str(tmp_path / "old.db")
+    old = sqlite3.connect(path)
+    old.executescript("""CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT NOT NULL
+        UNIQUE COLLATE NOCASE, pw_hash TEXT NOT NULL, created TEXT NOT NULL,
+        theme TEXT NOT NULL DEFAULT 'light', totp_secret TEXT);
+        INSERT INTO users (username, pw_hash, created) VALUES ('old', 'x', '2026-01-01');""")
+    old.commit()
+    old.close()
+    init_db(path)
+    init_db(path)  # running it again changes nothing
+    user = open_repo(connect(path)).users.by_name("old")
+    assert user["email"] is None and user["login_alerts"] == 1 and user["recovery"] == "[]"
+
+
+# ---------- confirmation ----------
+def test_registration_sends_a_link_that_confirms_once(app, client, outbox):
+    """The link confirms the address; using it again fails."""
+    register(client)
+    assert len(outbox) == 1 and outbox[0]["to"] == EMAIL
+    path = link_in(app)
+    assert "trainer.example.org" in outbox[0]["body"]
+    assert client.get(path).status_code == 200
+    assert repo_of(app).users.by_name("alice")["email_verified"] == 1
+    assert client.get(path).status_code == 400
+
+
+def test_registration_without_or_with_bad_email(app, client, outbox):
+    """The address is optional, but a wrong or used one is refused."""
+    assert register(client, "bob", email="").status_code == 302
+    assert not outbox
+    logout(client)
+    assert b"does not look right" in register(client, "carl", email="nonsense").data
+    assert register(client, "dora", email="Dora@Example.org").status_code == 302
+    logout(client)
+    assert b"already used" in register(client, "dora2", email="dora@example.org").data
+
+
+def test_tokens_are_stored_only_as_hashes(app, client):
+    """The database never holds a usable link."""
+    register(client)
+    secret = link_in(app).rsplit("/", 1)[1]
+    rows = connect(app.config["DATABASE"]).execute("SELECT token_hash FROM tokens").fetchall()
+    assert rows and all(secret not in row["token_hash"] for row in rows)
+
+
+def test_changing_the_address_needs_the_password_and_reconfirms(app, client, outbox):
+    """A new address is unconfirmed until its link is opened; the old one is told."""
+    register(client)
+    confirm(app, client)
+    bad = post(client, "/account/email", {"email": "new@example.org", "current": "wrong"},
+               page="/account/")
+    assert bad.status_code == 302 and repo_of(app).users.by_name("alice")["email"] == EMAIL
+    post(client, "/account/email", {"email": "new@example.org", "current": PASSWORD},
+         page="/account/")
+    user = repo_of(app).users.by_name("alice")
+    assert user["email"] == "new@example.org" and user["email_verified"] == 0
+    assert outbox[-2]["to"] == EMAIL and outbox[-1]["to"] == "new@example.org"
+    assert client.get(link_in(app)).status_code == 200
+    assert repo_of(app).users.by_name("alice")["email_verified"] == 1
+
+
+def test_a_link_for_an_old_address_stops_working(app, client):
+    """Changing the address cancels the earlier confirmation link."""
+    register(client)
+    old_link = link_in(app)
+    post(client, "/account/email", {"email": "new@example.org", "current": PASSWORD},
+         page="/account/")
+    assert client.get(old_link).status_code == 400
+
+
+# ---------- password reset ----------
+def test_reset_flow(app, client, outbox):
+    """Forgot, link, new password; the link works once and logs other devices out."""
+    register(client)
+    confirm(app, client)
+    other = app.test_client()
+    login(other)
+    assert other.get("/quizzes").status_code == 200
+    anonymous = app.test_client()
+    reply = post(anonymous, "/forgot", {"email": EMAIL.upper()}, page="/forgot")
+    assert reply.status_code == 302
+    path = link_in(app)
+    assert path.startswith("/reset/")
+    assert anonymous.get(path).status_code == 200
+    mismatch = post(anonymous, path, {"new": NEW_PASSWORD, "confirm": "x"}, page=path)
+    assert b"differ" in mismatch.data
+    short = post(anonymous, path, {"new": "short", "confirm": "short"}, page=path)
+    assert b"at least 10" in short.data
+    assert post(anonymous, path, {"new": NEW_PASSWORD, "confirm": NEW_PASSWORD},
+                page=path).status_code == 302
+    assert anonymous.get(path).status_code == 400
+    assert post(anonymous, path, {"new": NEW_PASSWORD, "confirm": NEW_PASSWORD},
+                page="/login").status_code == 400
+    assert other.get("/quizzes").status_code == 302  # session version changed
+    assert login(app.test_client(), password=PASSWORD).status_code == 200  # old one refused
+    assert login(app.test_client(), password=NEW_PASSWORD).status_code == 302
+    assert "password was changed" in outbox[-1]["subject"]
+
+
+def test_reset_answers_the_same_for_every_address(app, client, outbox):
+    """No difference between an unknown, an unconfirmed and a confirmed address."""
+    register(client, "bob", email="bob@example.org")  # not confirmed
+    logout(client)
+    replies = []
+    for address in ("nobody@example.org", "bob@example.org"):
+        replies.append(post(client, "/forgot", {"email": address}, page="/forgot"))
+    assert {(r.status_code, r.headers["Location"]) for r in replies} == {(302, "/login")}
+    assert len(outbox) == 1  # only the confirmation mail from registering
+    assert b"reset link" in client.get("/login").data
+
+
+def test_reset_requests_are_limited(app, client, outbox):
+    """More than three requests for one address in 15 minutes send nothing more."""
+    register(client)
+    confirm(app, client)
+    sent = len(outbox)
+    for _ in range(6):
+        post(client, "/forgot", {"email": EMAIL}, page="/forgot")
+    assert len(outbox) - sent == 3
+
+
+def test_reset_link_dies_when_the_address_changes(app, client):
+    """A link sent to an address that is no longer on the account does nothing."""
+    register(client)
+    confirm(app, client)
+    post(client, "/forgot", {"email": EMAIL}, page="/forgot")
+    path = link_in(app)
+    post(client, "/account/email", {"email": "new@example.org", "current": PASSWORD},
+         page="/account/")
+    assert client.get(path).status_code == 400
+
+
+def test_mail_features_are_hidden_when_mail_is_off(tmp_path):
+    """Without a mailer the site behaves as before: no forgot page, no reset."""
+    quiet = create_app({"TESTING": True, "DATABASE": str(tmp_path / "q.db"), "SECRET_KEY": "k",
+                        "SESSION_COOKIE_SECURE": False, "MAILER": Mailer("off")})
+    client = quiet.test_client()
+    assert client.get("/forgot").status_code == 404
+    assert client.get("/reset/abc").status_code == 400
+    assert b"Forgot" not in client.get("/login").data
+
+
+def test_links_use_the_configured_address_not_the_host_header(app):
+    """A forged Host header cannot point e-mailed links at another site."""
+    from web import mailing  # pylint: disable=import-outside-toplevel
+    with app.test_request_context("/", headers={"Host": "evil.example"}):
+        assert mailing.base_url() == "https://trainer.example.org"
+
+
+# ---------- login alerts ----------
+def test_alert_only_for_a_new_browser(app, client, outbox):
+    """The first browser, and browsers seen before, send nothing; a new one does."""
+    register(client)
+    confirm(app, client)
+    count = len(outbox)
+    logout(client)
+    login(client)
+    assert len(outbox) == count  # the browser that registered
+    logout(client)
+    login(client, agent="Firefox/200")
+    assert len(outbox) == count + 1 and "new login" in outbox[-1]["subject"]
+    logout(client)
+    login(client, agent="Firefox/200")
+    assert len(outbox) == count + 1  # known now
+
+
+def test_alert_needs_confirmed_address_and_can_be_switched_off(app, client, outbox):
+    """No alert for an unconfirmed address, or when the user turned alerts off."""
+    register(client)
+    logout(client)
+    login(client, agent="A/1")
+    login(client, agent="B/1")
+    assert len(outbox) == 1  # only the confirmation mail
+    confirm(app, client)
+    post(client, "/account/alerts", page="/account/")
+    logout(client)
+    login(client, agent="C/1")
+    assert len(outbox) == 1
+
+
+# ---------- two-factor login ----------
+def enable_2fa(client):
+    """Set up two-factor login; returns (secret, recovery codes)."""
+    post(client, "/account/2fa/start", page="/account/2fa")
+    page = client.get("/account/2fa").get_data(as_text=True)
+    secret = re.search(r"<code>([A-Z2-7 ]+)</code>", page).group(1).replace(" ", "")
+    code = totp.code_at(secret, int(time.time() // 30))
+    reply = post(client, "/account/2fa/enable", {"code": code}, page="/account/2fa")
+    codes = re.findall(r"\b[0-9a-f]{5}-[0-9a-f]{5}\b", reply.get_data(as_text=True))
+    return secret, codes
+
+
+def next_code(secret):
+    """A valid code for the next time step (later than the one used while setting up)."""
+    return totp.code_at(secret, int(time.time() // 30) + 1)
+
+
+def test_two_factor_setup_and_login(app, client):
+    """With 2FA on the password alone does not log in; a code does, but only once."""
+    register(client)
+    secret, codes = enable_2fa(client)
+    assert len(codes) == 8
+    logout(client)
+    reply = login(client)
+    assert reply.headers["Location"].endswith("/login/2fa")
+    assert client.get("/quizzes").status_code == 302  # not logged in yet
+    wrong = post(client, "/login/2fa", {"code": "000000"}, page="/login/2fa")
+    assert wrong.status_code == 200 and b"not right" in wrong.data
+    code = next_code(secret)
+    assert post(client, "/login/2fa", {"code": code}, page="/login/2fa").status_code == 302
+    assert client.get("/quizzes").status_code == 200
+    logout(client)
+    login(client)
+    replay = post(client, "/login/2fa", {"code": code}, page="/login/2fa")
+    assert replay.status_code == 200 and client.get("/quizzes").status_code == 302
+
+
+def test_recovery_code_works_once(app, client):
+    """A recovery code replaces the app code a single time."""
+    register(client)
+    _secret, codes = enable_2fa(client)
+    logout(client)
+    login(client)
+    first = post(client, "/login/2fa", {"code": codes[0].upper()}, page="/login/2fa")
+    assert first.status_code == 302 and client.get("/quizzes").status_code == 200
+    logout(client)
+    login(client)
+    again = post(client, "/login/2fa", {"code": codes[0]}, page="/login/2fa")
+    assert again.status_code == 200 and client.get("/quizzes").status_code == 302
+    recovery = repo_of(app).users.by_name("alice")["recovery"]
+    assert recovery.count('"') == 2 * 7  # seven hashes left, none readable
+    assert codes[1].replace("-", "") not in recovery
+
+
+def test_wrong_codes_lock_the_second_step(app, client):
+    """Five wrong codes block further tries for a while, even the right code."""
+    register(client)
+    secret, _codes = enable_2fa(client)
+    logout(client)
+    login(client)
+    for _ in range(5):
+        post(client, "/login/2fa", {"code": "000000"}, page="/login/2fa")
+    locked = post(client, "/login/2fa", {"code": next_code(secret)}, page="/login/2fa")
+    assert locked.status_code == 429
+
+
+def test_second_step_times_out(app, client):
+    """Waiting too long after the password starts the login over."""
+    register(client)
+    enable_2fa(client)
+    logout(client)
+    login(client)
+    with client.session_transaction() as sess:
+        sess["pending"] = dict(sess["pending"], ts=sess["pending"]["ts"] - 600)
+    assert client.get("/login/2fa").status_code == 302
+
+
+def test_second_step_is_unreachable_without_the_password(client):
+    """Opening the code page directly just goes back to the login."""
+    assert client.get("/login/2fa").headers["Location"].endswith("/login")
+
+
+def test_switching_two_factor_off_needs_password_and_code(app, client):
+    """Both the password and a current code are required."""
+    register(client)
+    secret, _codes = enable_2fa(client)
+    post(client, "/account/2fa/disable", {"current": "wrong", "code": next_code(secret)},
+         page="/account/2fa")
+    assert repo_of(app).users.by_name("alice")["totp_enabled"] == 1
+    post(client, "/account/2fa/disable", {"current": PASSWORD, "code": next_code(secret)},
+         page="/account/2fa")
+    assert repo_of(app).users.by_name("alice")["totp_enabled"] == 0
+
+
+def test_unconfirmed_setup_does_not_lock_anyone_out(app, client):
+    """Starting the setup without confirming a code leaves the login as it was."""
+    register(client)
+    post(client, "/account/2fa/start", page="/account/2fa")
+    assert post(client, "/account/2fa/enable", {"code": "123456"}, page="/account/2fa") \
+        .status_code == 302
+    logout(client)
+    assert login(client).headers["Location"].endswith("/quizzes")
+
+
+# ---------- admin tool ----------
+def test_admin_set_email_and_disable_2fa(app, client, monkeypatch, capsys):
+    """The admin commands add a confirmed address and clear lost two-factor setups."""
+    from web import admin  # pylint: disable=import-outside-toplevel
+    register(client, email="")
+    enable_2fa(client)
+    monkeypatch.setenv("CT_DB", app.config["DATABASE"])
+    admin.main(["set-email", "alice", "admin-set@example.org"])
+    user = repo_of(app).users.by_name("alice")
+    assert user["email"] == "admin-set@example.org" and user["email_verified"] == 1
+    admin.main(["disable-2fa", "alice"])
+    assert repo_of(app).users.by_name("alice")["totp_enabled"] == 0
+    admin.main(["list-users"])
+    assert "admin-set@example.org (confirmed)" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        admin.main(["set-email", "alice", "bad address"])
+    with pytest.raises(SystemExit):
+        admin.main(["set-email", "ghost", "x@example.org"])

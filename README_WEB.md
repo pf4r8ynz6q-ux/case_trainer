@@ -15,7 +15,9 @@ python wsgi.py                                # http://127.0.0.1:5000
 People can also register themselves on the site. To keep it to people you invite, set an invite
 code (below) or close registration and create users with `python -m web.admin create-user NAME`.
 
-Other admin commands: `reset-password NAME`, `delete-user NAME`, `list-users`.
+Other admin commands: `reset-password NAME`, `delete-user NAME`, `list-users`,
+`set-email NAME ADDRESS` (the address counts as confirmed), `disable-2fa NAME` (for a user who
+lost both phone and recovery codes). `create-user NAME ADDRESS` also takes an address.
 
 ## Settings (environment variables)
 
@@ -27,6 +29,13 @@ Other admin commands: `reset-password NAME`, `delete-user NAME`, `list-users`.
 | `CT_REGISTRATION` | `closed` switches the register page off. |
 | `CT_PROXY` | `1` when running behind Fly.io / nginx so the real visitor address is used. |
 | `CT_DEV` | `1` allows login cookies over plain http (only for local testing). |
+| `CT_BASE_URL` | The site's public address, for example `https://trainer.example.org`. Links in e-mails are built from it (never from the request), and it must be `https://` when SMTP is on. |
+| `CT_MAIL` | `smtp`, `console` (prints mails to the log, for development) or `off`. Default: `smtp` if `CT_SMTP_HOST` is set, else `off`. |
+| `CT_SMTP_HOST`, `CT_SMTP_PORT`, `CT_SMTP_USER`, `CT_SMTP_PASSWORD` | The mail server. Port 465 (default) uses TLS from the start, any other port uses STARTTLS. |
+| `CT_MAIL_FROM` | The sender, a plain address such as `noreply@example.org`. |
+| `CT_D1_ACCOUNT_ID`, `CT_D1_DATABASE_ID`, `CT_D1_API_TOKEN` | Use a Cloudflare D1 database instead of the SQLite file (all three are needed; see "Cloudflare D1"). `CT_SECRET_KEY` must then be set too. |
+| `CT_D1_API` | Optional: another address for the D1 API (default `https://api.cloudflare.com/client/v4`). |
+| `CT_SITE_NAME` | Name used in e-mails. Default `Case Trainer`. |
 
 Quiz options (questions per round, hints, notes, umlaut leniency, retype, second chance) come
 from the same `cfg.ini` as the desktop app.
@@ -54,20 +63,105 @@ read the same `cases.ini` and `guide.txt` as the desktop window, and the colours
 - Everyone sees only their own history; quiz ids are looked up in a list, never used as paths.
 - Users can export all their data and delete their account.
 
+## E-mail, password reset and two-factor login
+
+With `CT_MAIL` / `CT_SMTP_*` set, the site
+
+- asks for an optional e-mail address at registration and sends a confirmation link
+  (valid 24 hours); the address can be changed on the account page (password needed, the old
+  address is told, the new one is confirmed again);
+- offers **Forgot your password?** on the login page: a link valid 30 minutes that works once.
+  It only goes to confirmed addresses, the page answers the same for known and unknown
+  addresses, at most three requests per address per 15 minutes, and finishing a reset logs
+  every other device out and sends a notice;
+- sends a **new-login alert** when someone logs in from a browser it has not seen (on by default,
+  switch off on the account page). Only a keyed hash of browser and network is stored;
+- supports **two-factor login** with any authenticator app (TOTP, RFC 6238, standard library
+  only), eight one-time recovery codes shown once, replay protection, and a lockout after five
+  wrong codes. Without a QR library the page shows the key to type, plus an `otpauth://` link
+  for phones.
+
+Without mail settings none of the e-mail features appear and the site works as before
+(`reset-password` on the server). Tokens are random, stored only as SHA-256 hashes, single use
+and tied to the address they were sent to. The authenticator secret is stored in the database in
+clear text (it has to be, to check codes), so protect the database file like the password
+hashes. Registering with an address that is taken says so, which tells a stranger that the
+address has an account here; that is the usual trade-off for a small site.
+
+## The data layer
+
+All database access goes through `web/repo.py`: `repo.users`, `repo.guard` (throttling, e-mail
+tokens, remembered browsers) and `repo.learning` (history and the round in progress). No view
+contains SQL, and every method saves its own change. `web/db.py` holds the SQLite schema, adds
+the new columns to older databases when the site starts, and `get_repo()` hands the objects to
+the views. Another database means writing three classes with the same methods and returning
+them from `get_repo()`.
+
+## Cloudflare
+
+DNS, HTTPS and the e-mail go through Cloudflare in every variant. Not tested here.
+
+- **Cloudflare Tunnel (simplest).** Run the Docker image or `gunicorn wsgi:app` on a computer
+  that stays on, install `cloudflared`, and point a tunnel at `http://localhost:8080`. Set
+  `CT_PROXY=1` and `CT_BASE_URL=https://your-name.example.org`. No ports are opened on your
+  network. Check that logins from different networks show different addresses (the lockout and
+  the new-login alert depend on it); if every visitor shows the tunnel's address, the proxy
+  headers are not reaching the app.
+- **Cloudflare Containers.** Runs the same Docker image behind a Worker. The container's disk is
+  not kept when it stops, so use the D1 backend below (never the SQLite file) and set
+  `CT_SECRET_KEY`; the site refuses to start on D1 without it.
+- **E-mail from Cloudflare.** Cloudflare Email Sending (a beta at the time of writing) offers an
+  SMTP endpoint: `CT_SMTP_HOST=smtp.mx.cloudflare.net`, `CT_SMTP_PORT=465`,
+  `CT_SMTP_USER=api_token`, `CT_SMTP_PASSWORD=<an API token allowed to send e-mail>`, and a
+  `CT_MAIL_FROM` on a domain you have set up for sending there. Check Cloudflare's current
+  documentation; any other SMTP service works the same way. Keep these values in the
+  environment (Tunnel host, `fly secrets`, or Cloudflare's secret store), never in a file in
+  the repository.
+
+## Cloudflare D1 (database outside the container)
+
+`web/d1.py` talks to D1 through Cloudflare's HTTP API. D1 is SQLite, so the SQL in
+`web/repo.py` is the same for both backends; the site uses D1 as soon as the three `CT_D1_*`
+variables are set, and the tables are created on first start.
+
+1. Create the database: `npx wrangler d1 create case-trainer` (note its id), and find your
+   account id on the Cloudflare dashboard.
+2. Create an API token (dashboard, My Profile, API Tokens, custom token) with the permission
+   *Account / D1 / Edit* for your account only.
+3. Give the container these as secrets/environment (not in the repository):
+   `CT_D1_ACCOUNT_ID`, `CT_D1_DATABASE_ID`, `CT_D1_API_TOKEN`, `CT_SECRET_KEY`,
+   `CT_BASE_URL`, `CT_PROXY=1`, and the `CT_SMTP_*` / `CT_MAIL_FROM` values.
+4. Admin commands work the same way: set the same variables and run `python -m web.admin ...`.
+
+Things to know:
+
+- Every database statement is one HTTPS request to Cloudflare, so a page takes a few of them
+  (often 3 to 6) and is slower than with a local file. Statements are saved one by one; nothing
+  in the site needs a multi-statement transaction.
+- As far as I know the Cloudflare API limits one token to about 1,200 requests per 5 minutes.
+  That is fine for a few users and would be the first limit to hit if the site grows. The
+  next step then is a small Worker with a D1 binding that answers the same requests.
+- Reads are retried on network or server errors, writes only on "too many requests", so a
+  write is never sent twice by accident.
+- The tests run the whole site through this code against a local stand-in for D1's API
+  (`tests/fake_d1.py`): `CT_TEST_BACKEND=d1 python -m pytest tests`. That checks the code, not
+  Cloudflare's service, so try the real thing with a test database first.
+- D1 keeps its own backups ("Time Travel"); check what your plan includes and for how long.
+
 ## Not built yet (suggested order)
 
-1. Password reset by email (needs a mail service). Until then, `reset-password` on the server.
-2. Two-factor login with an authenticator app (TOTP). The `users.totp_secret` column is ready.
-3. argon2id instead of scrypt (`pip install argon2-cffi`); passkeys later.
-4. Per-user settings (everyone currently uses the server's `cfg.ini`).
-5. Importing a desktop `history.json` into an account.
-6. Backups of the database file (on Fly.io: volume snapshots plus a copy off the machine).
+1. A Worker with a D1 binding as a faster, unlimited alternative to the HTTP API (see above).
+2. argon2id instead of scrypt (`pip install argon2-cffi`); passkeys later.
+3. Per-user settings (everyone currently uses the server's `cfg.ini`).
+4. Importing a desktop `history.json` into an account.
+5. Regenerating recovery codes without switching two-factor off and on again.
 
 ## Tests
 
 ```
 pip install pytest
-python -m pytest tests
+python -m pytest tests                       # SQLite
+CT_TEST_BACKEND=d1 python -m pytest tests    # the same tests through the D1 code
 ```
 
 ## Putting it online (Fly.io outline, not tested here)

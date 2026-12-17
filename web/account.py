@@ -1,13 +1,14 @@
-"""Account page: password, theme, data export and deletion."""
+"""Account page: password, e-mail, theme, login alerts, data export and deletion."""
 import json
 from datetime import datetime
 
 from flask import Blueprint, flash, g, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
 
-from web import store
-from web.auth import hash_password, log_in, login_required, password_problem
-from web.db import get_db
+from web import mailing, store
+from web.auth import (email_problem, hash_password, log_in, login_required, password_problem,
+                      record_attempt, throttled)
+from web.db import get_repo
 
 bp = Blueprint("account", __name__, url_prefix="/account")
 
@@ -24,9 +25,16 @@ def page():
 def theme():
     """Switch between the light and the dark look."""
     new = "dark" if g.user["theme"] != "dark" else "light"
-    get_db().execute("UPDATE users SET theme = ? WHERE id = ?", (new, g.user["id"]))
-    get_db().commit()
+    get_repo().users.set_theme(g.user["id"], new)
     return redirect(request.referrer or url_for("account.page"))
+
+
+@bp.post("/alerts")
+@login_required
+def alerts():
+    """Switch the e-mail about logins from new browsers on or off."""
+    get_repo().users.set_alerts(g.user["id"], not g.user["login_alerts"])
+    return redirect(url_for("account.page"))
 
 
 @bp.post("/password")
@@ -34,19 +42,58 @@ def theme():
 def password():
     """Change the password (needs the current one); other devices are logged out."""
     form = request.form
+    problem = password_problem(g.user["username"], form.get("new", ""))
     if not check_password_hash(g.user["pw_hash"], form.get("current", "")):
         flash("The current password is not right.", "error")
     elif form.get("new", "") != form.get("confirm", ""):
         flash("The two new passwords differ.", "error")
-    elif password_problem(g.user["username"], form.get("new", "")):
-        flash(password_problem(g.user["username"], form["new"]), "error")
+    elif problem:
+        flash(problem, "error")
     else:
-        get_db().execute("UPDATE users SET pw_hash = ? WHERE id = ?",
-                         (hash_password(form["new"]), g.user["id"]))
-        get_db().commit()
-        user = get_db().execute("SELECT * FROM users WHERE id = ?", (g.user["id"],)).fetchone()
+        users = get_repo().users
+        users.set_password(g.user["id"], hash_password(form["new"]))
+        user = users.by_id(g.user["id"])
         log_in(user)
+        mailing.notify(user, "your password was changed", ["The password of your account was "
+                                                           "just changed."])
         flash("Password changed.", "info")
+    return redirect(url_for("account.page"))
+
+
+@bp.post("/email")
+@login_required
+def email():
+    """Set, change or remove the e-mail address (needs the password; must be confirmed again)."""
+    new = request.form.get("email", "").strip()
+    problem = email_problem(new, g.user["id"])
+    if not check_password_hash(g.user["pw_hash"], request.form.get("current", "")):
+        flash("The password is not right.", "error")
+    elif problem:
+        flash(problem, "error")
+    elif new.lower() != (g.user["email"] or "").lower():
+        users = get_repo().users
+        users.set_email(g.user["id"], new, verified=False)
+        mailing.notify(g.user, "your e-mail address was changed", [
+            "The e-mail address of your account was changed. This message goes to the old "
+            "address; the new one has to be confirmed before it can be used."])
+        mailing.send_verification(users.by_id(g.user["id"]))
+        flash("Saved. Open the link we e-mailed to confirm the new address." if new
+              and mailing.mail_on() else "Saved.", "info")
+    return redirect(url_for("account.page"))
+
+
+@bp.post("/email/resend")
+@login_required
+def resend():
+    """Send the confirmation link again (at most three times per 15 minutes)."""
+    guard, key = get_repo().guard, f"verify:{g.user['id']}"
+    if g.user["email"] and not g.user["email_verified"]:
+        if throttled(guard, key, request.remote_addr or "?", (3, 30)):
+            flash("Please wait a few minutes before asking again.", "error")
+        else:
+            record_attempt(guard, key, request.remote_addr or "?")
+            mailing.send_verification(g.user)
+            flash("We sent the link again.", "info")
     return redirect(url_for("account.page"))
 
 
@@ -54,9 +101,9 @@ def password():
 @login_required
 def export():
     """Download everything the site stores about the user as JSON."""
-    history = store.UserHistory(get_db(), g.user["id"])
+    history = store.UserHistory(get_repo().learning, g.user["id"])
     payload = {
-        "username": g.user["username"], "created": g.user["created"],
+        "username": g.user["username"], "email": g.user["email"], "created": g.user["created"],
         "exported": datetime.now().isoformat(timespec="seconds"), "runs": history.data,
     }
     body = json.dumps(payload, ensure_ascii=False, indent=1)
@@ -69,7 +116,7 @@ def export():
 def clear_history():
     """Delete the learning history but keep the account."""
     if request.form.get("confirm", "").strip().lower() == "clear":
-        store.UserHistory(get_db(), g.user["id"]).clear()
+        store.UserHistory(get_repo().learning, g.user["id"]).clear()
         flash("History deleted.", "info")
     else:
         flash('Type "clear" to confirm.', "error")
@@ -83,8 +130,7 @@ def delete():
     if not check_password_hash(g.user["pw_hash"], request.form.get("current", "")):
         flash("The password is not right, nothing was deleted.", "error")
         return redirect(url_for("account.page"))
-    get_db().execute("DELETE FROM users WHERE id = ?", (g.user["id"],))
-    get_db().commit()
+    get_repo().users.delete(g.user["id"])
     session.clear()
     flash("Your account and all its data were deleted.", "info")
     return redirect(url_for("auth.login"))

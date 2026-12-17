@@ -1,0 +1,245 @@
+"""Everything the website reads and writes, behind named methods (the data-layer interface).
+
+The views never contain SQL. They call ``repo.users``, ``repo.guard`` and ``repo.learning``.
+This file is the SQLite implementation; another database (for example Cloudflare D1 through its
+HTTP API) only has to provide the same three objects with the same methods. Every method
+commits its own change, so a backend does not need multi-statement transactions.
+"""
+import json
+from collections import namedtuple
+from types import SimpleNamespace
+
+Token = namedtuple("Token", "user_id kind token_hash data expires")
+MAX_DEVICES = 20  # remembered browsers per user (for new-login alerts)
+
+
+class UserStore:
+    """Accounts."""
+
+    def __init__(self, conn):
+        """Use an open SQLite connection."""
+        self.conn = conn
+
+    def _row(self, sql, value):
+        """One row for a single-parameter query."""
+        return self.conn.execute(sql, (value,)).fetchone()
+
+    def _update(self, sql, params):
+        """Run a change and save it."""
+        self.conn.execute(sql, params)
+        self.conn.commit()
+
+    def by_id(self, user_id):
+        """The user with this id, or None."""
+        return self._row("SELECT * FROM users WHERE id = ?", user_id)
+
+    def by_name(self, username):
+        """The user with this name (case-insensitive), or None."""
+        return self._row("SELECT * FROM users WHERE username = ?", username)
+
+    def by_email(self, email):
+        """The user with this e-mail address (case-insensitive), or None."""
+        return self._row("SELECT * FROM users WHERE lower(email) = lower(?)", email)
+
+    def create(self, username, pw_hash, created, email=None):
+        """Insert a user and return the row."""
+        self._update("INSERT INTO users (username, pw_hash, created, email) VALUES (?, ?, ?, ?)",
+                     (username, pw_hash, created, email or None))
+        return self.by_name(username)
+
+    def list_all(self):
+        """All users, oldest first (for the admin tool)."""
+        return self.conn.execute("SELECT * FROM users ORDER BY id").fetchall()
+
+    def set_theme(self, user_id, theme):
+        """Remember the light or dark look."""
+        self._update("UPDATE users SET theme = ? WHERE id = ?", (theme, user_id))
+
+    def set_password(self, user_id, pw_hash):
+        """Store a new password hash."""
+        self._update("UPDATE users SET pw_hash = ? WHERE id = ?", (pw_hash, user_id))
+
+    def set_password_by_name(self, username, pw_hash):
+        """Admin tool: store a new password hash for a name."""
+        self._update("UPDATE users SET pw_hash = ? WHERE username = ?", (pw_hash, username))
+
+    def set_email(self, user_id, email, verified=False):
+        """Store an address (or None to remove it) and whether it is already verified."""
+        self._update("UPDATE users SET email = ?, email_verified = ? WHERE id = ?",
+                     (email or None, int(bool(verified and email)), user_id))
+
+    def verify_email(self, user_id, email):
+        """Mark the address verified, but only if it is still the one on file."""
+        self._update("UPDATE users SET email_verified = 1 "
+                     "WHERE id = ? AND lower(email) = lower(?)", (user_id, email))
+
+    def set_alerts(self, user_id, on):
+        """Switch new-login alert e-mails on or off."""
+        self._update("UPDATE users SET login_alerts = ? WHERE id = ?", (int(bool(on)), user_id))
+
+    def set_totp(self, user_id, secret, enabled):
+        """Store an authenticator secret (None clears it) and whether it is switched on."""
+        self._update("UPDATE users SET totp_secret = ?, totp_enabled = ?, totp_last = 0, "
+                     "recovery = '[]' WHERE id = ?", (secret, int(bool(enabled)), user_id))
+
+    def accept_totp(self, user_id, counter):
+        """Remember the last used time step so a code cannot be used twice."""
+        self._update("UPDATE users SET totp_last = ? WHERE id = ?", (counter, user_id))
+
+    def set_recovery(self, user_id, hashes):
+        """Store the hashes of the unused recovery codes."""
+        self._update("UPDATE users SET recovery = ? WHERE id = ?", (json.dumps(hashes), user_id))
+
+    def delete(self, user_id):
+        """Delete the user and, through the foreign keys, everything stored with them."""
+        self._update("DELETE FROM users WHERE id = ?", (user_id,))
+
+    def delete_by_name(self, username):
+        """Admin tool: delete a user by name."""
+        self._update("DELETE FROM users WHERE username = ?", (username,))
+
+
+class Guard:
+    """Throttling, single-use e-mail tokens and remembered browsers."""
+
+    def __init__(self, conn):
+        """Use an open SQLite connection."""
+        self.conn = conn
+
+    def count_attempts(self, key, ip_address, since):
+        """How many attempts this key and this address made since a time: (by key, by ip)."""
+        by_key = self.conn.execute("SELECT COUNT(*) FROM login_attempts WHERE username = ? "
+                                   "AND ts > ?", (key, since)).fetchone()[0]
+        by_ip = self.conn.execute("SELECT COUNT(*) FROM login_attempts WHERE ip = ? AND ts > ?",
+                                  (ip_address, since)).fetchone()[0]
+        return by_key, by_ip
+
+    def add_attempt(self, key, ip_address, now, keep_after):
+        """Record an attempt and forget records older than ``keep_after``."""
+        self.conn.execute("DELETE FROM login_attempts WHERE ts < ?", (keep_after,))
+        self.conn.execute("INSERT INTO login_attempts (username, ip, ts) VALUES (?, ?, ?)",
+                          (key, ip_address, now))
+        self.conn.commit()
+
+    def add_token(self, token):
+        """Store a token (only its hash is ever kept); older ones of the same kind go."""
+        self.conn.execute("DELETE FROM tokens WHERE user_id = ? AND kind = ?",
+                          (token.user_id, token.kind))
+        self.conn.execute("INSERT INTO tokens (user_id, kind, token_hash, data, expires) "
+                          "VALUES (?, ?, ?, ?, ?)", tuple(token))
+        self.conn.commit()
+
+    @staticmethod
+    def _token(row):
+        """A ``Token`` from a database row, or None."""
+        if row is None:
+            return None
+        return Token(row["user_id"], row["kind"], row["token_hash"], row["data"], row["expires"])
+
+    def peek_token(self, kind, token_hash, now):
+        """Look at a token without using it up."""
+        return self._token(self.conn.execute(
+            "SELECT * FROM tokens WHERE kind = ? AND token_hash = ? AND expires > ?",
+            (kind, token_hash, now)).fetchone())
+
+    def take_token(self, kind, token_hash, now):
+        """Use a token up: returns it once, then never again.
+
+        One statement deletes and returns the row, so two requests cannot both get it.
+        """
+        row = self.conn.execute(
+            "DELETE FROM tokens WHERE kind = ? AND token_hash = ? AND expires > ? "
+            "RETURNING user_id, kind, token_hash, data, expires",
+            (kind, token_hash, now)).fetchone()
+        self.conn.commit()
+        return self._token(row)
+
+    def drop_tokens(self, user_id, kind):
+        """Cancel every token of one kind for a user."""
+        self.conn.execute("DELETE FROM tokens WHERE user_id = ? AND kind = ?", (user_id, kind))
+        self.conn.commit()
+
+    def note_device(self, user_id, fingerprint, now):
+        """Remember a browser: 'first' (no browser known before), 'new' or 'known'."""
+        known = self.conn.execute("SELECT COUNT(*) FROM devices WHERE user_id = ?",
+                                  (user_id,)).fetchone()[0]
+        added = self.conn.execute(
+            "INSERT INTO devices (user_id, fp, seen) VALUES (?, ?, ?) "
+            "ON CONFLICT (user_id, fp) DO NOTHING RETURNING fp",
+            (user_id, fingerprint, now)).fetchone()
+        if added is None:
+            self.conn.execute("UPDATE devices SET seen = ? WHERE user_id = ? AND fp = ?",
+                              (now, user_id, fingerprint))
+        self.conn.execute(
+            "DELETE FROM devices WHERE user_id = ? AND fp NOT IN "
+            "(SELECT fp FROM devices WHERE user_id = ? ORDER BY seen DESC LIMIT ?)",
+            (user_id, user_id, MAX_DEVICES))
+        self.conn.commit()
+        if added is None:
+            return "known"
+        return "first" if known == 0 else "new"
+
+
+class Learning:
+    """Quiz history and the round in progress."""
+
+    def __init__(self, conn):
+        """Use an open SQLite connection."""
+        self.conn = conn
+
+    def runs_of(self, user_id):
+        """All finished rounds of a user as dicts, oldest first."""
+        runs = []
+        for row in self.conn.execute("SELECT * FROM runs WHERE user_id = ? ORDER BY id",
+                                     (user_id,)):
+            run = {"id": row["id"], "quiz": row["quiz"], "lang": row["lang"], "ts": row["ts"],
+                   "score": row["score"], "total": row["total"],
+                   "items": json.loads(row["items"])}
+            if row["derived"]:
+                run["derived"] = True
+            runs.append(run)
+        return runs
+
+    def add_run(self, user_id, run, derived):
+        """Store a finished round and return its id."""
+        row = self.conn.execute(
+            "INSERT INTO runs (user_id, quiz, lang, ts, score, total, derived, items) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+            (user_id, run["quiz"], run["lang"], run["ts"], run["score"], run["total"],
+             int(derived), json.dumps(run["items"], ensure_ascii=False))).fetchone()
+        self.conn.commit()
+        return row["id"]
+
+    def clear_runs(self, user_id):
+        """Delete a user's whole history."""
+        self.conn.execute("DELETE FROM runs WHERE user_id = ?", (user_id,))
+        self.conn.commit()
+
+    def run_of(self, user_id, run_id):
+        """One round of this user (never somebody else's), or None."""
+        return self.conn.execute("SELECT * FROM runs WHERE id = ? AND user_id = ?",
+                                 (run_id, user_id)).fetchone()
+
+    def save_round(self, user_id, state, updated):
+        """Keep the round in progress (one per user; a new one replaces it)."""
+        self.conn.execute(
+            "INSERT INTO rounds (user_id, state, updated) VALUES (?, ?, ?) "
+            "ON CONFLICT(user_id) DO UPDATE SET state = excluded.state, "
+            "updated = excluded.updated", (user_id, json.dumps(state, ensure_ascii=False), updated))
+        self.conn.commit()
+
+    def load_round(self, user_id):
+        """The saved round state, or None."""
+        row = self.conn.execute("SELECT state FROM rounds WHERE user_id = ?",
+                                (user_id,)).fetchone()
+        return json.loads(row["state"]) if row else None
+
+    def drop_round(self, user_id):
+        """Forget the round in progress."""
+        self.conn.execute("DELETE FROM rounds WHERE user_id = ?", (user_id,))
+        self.conn.commit()
+
+
+def open_repo(conn):
+    """The three data objects for one open SQLite connection."""
+    return SimpleNamespace(users=UserStore(conn), guard=Guard(conn), learning=Learning(conn))

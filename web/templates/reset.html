@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}New password{% endblock %}
+{% block body %}
+<section class="panel narrow">
+  <h1>Choose a new password</h1>
+  <form method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>New password <input name="new" type="password" autocomplete="new-password" required minlength="10" autofocus></label>
+    <label>Repeat new password <input name="confirm" type="password" autocomplete="new-password" required></label>
+    <button class="primary">Change password</button>
+  </form>
+  <p class="muted small">At least 10 characters. Other devices are logged out when you do this.</p>
+</section>
+{% endblock %}

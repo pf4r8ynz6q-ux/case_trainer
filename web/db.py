@@ -1,7 +1,10 @@
-"""SQLite access: one connection per request, schema created on start-up."""
+"""SQLite access: one connection per request, schema created and upgraded on start-up."""
 import sqlite3
 
 from flask import current_app, g
+
+from web.d1 import D1Client, D1Connection
+from web.repo import open_repo  # noqa: F401  (re-exported for the admin tool)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -10,7 +13,13 @@ CREATE TABLE IF NOT EXISTS users (
     pw_hash TEXT NOT NULL,
     created TEXT NOT NULL,
     theme TEXT NOT NULL DEFAULT 'light',
-    totp_secret TEXT
+    totp_secret TEXT,
+    email TEXT,
+    email_verified INTEGER NOT NULL DEFAULT 0,
+    login_alerts INTEGER NOT NULL DEFAULT 1,
+    totp_enabled INTEGER NOT NULL DEFAULT 0,
+    totp_last INTEGER NOT NULL DEFAULT 0,
+    recovery TEXT NOT NULL DEFAULT '[]'
 );
 CREATE TABLE IF NOT EXISTS runs (
     id INTEGER PRIMARY KEY,
@@ -36,7 +45,32 @@ CREATE TABLE IF NOT EXISTS login_attempts (
     ts REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS attempts_by_time ON login_attempts (ts);
+CREATE TABLE IF NOT EXISTS tokens (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    data TEXT NOT NULL DEFAULT '',
+    expires REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS devices (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    fp TEXT NOT NULL,
+    seen REAL NOT NULL,
+    PRIMARY KEY (user_id, fp)
+);
 """
+
+# Columns added after the first release: (name, definition) for databases made by older versions
+NEW_USER_COLUMNS = (
+    ("email", "TEXT"),
+    ("email_verified", "INTEGER NOT NULL DEFAULT 0"),
+    ("login_alerts", "INTEGER NOT NULL DEFAULT 1"),
+    ("totp_enabled", "INTEGER NOT NULL DEFAULT 0"),
+    ("totp_last", "INTEGER NOT NULL DEFAULT 0"),
+    ("recovery", "TEXT NOT NULL DEFAULT '[]'"),
+)
+INDEXES = "CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users (lower(email));"
 
 
 def connect(path):
@@ -47,15 +81,32 @@ def connect(path):
     return conn
 
 
+def open_backend(config):
+    """A connection to Cloudflare D1 when ``config["D1"]`` is set, else to the SQLite file."""
+    settings = config.get("D1")
+    if settings:
+        return D1Connection(D1Client(settings["account"], settings["database"],
+                                     settings["token"], settings["api"]))
+    return connect(config["DATABASE"])
+
+
 def get_db():
     """The connection of the current request (opened on first use)."""
     if "db" not in g:
-        g.db = connect(current_app.config["DATABASE"])
+        g.db = open_backend(current_app.config)
     return g.db
+
+
+def get_repo():
+    """The data objects (``users``, ``guard``, ``learning``) of the current request."""
+    if "repo" not in g:
+        g.repo = open_repo(get_db())
+    return g.repo
 
 
 def close_db(_exc=None):
     """Close the request's connection."""
+    g.pop("repo", None)
     conn = g.pop("db", None)
     if conn is not None:
         conn.close()
@@ -66,5 +117,21 @@ def init_db(path):
     conn = connect(path)
     conn.execute("PRAGMA journal_mode = WAL")
     conn.executescript(SCHEMA)
+    have = {row["name"] for row in conn.execute("PRAGMA table_info(users)")}
+    for name, definition in NEW_USER_COLUMNS:
+        if name not in have:
+            conn.execute(f"ALTER TABLE users ADD COLUMN {name} {definition}")
+    conn.executescript(INDEXES)
     conn.commit()
     conn.close()
+
+
+def init_backend(config):
+    """``init_db`` for either backend (D1 gets its statements one request at a time)."""
+    if not config.get("D1"):
+        init_db(config["DATABASE"])
+        return
+    conn = open_backend(config)
+    for statement in (SCHEMA + INDEXES).split(";"):
+        if statement.strip():
+            conn.execute(statement.strip())

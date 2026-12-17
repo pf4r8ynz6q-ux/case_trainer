@@ -58,4 +58,31 @@ docs/_build/
 target/
 
 # Prj specific
+# Everything the apps write while running is JSON (history.json, state.json, dwds_cache.json,
+# exported data), so all JSON is ignored ...
 *.json
+# ... except the content migration list the app needs
+!content/**/renames.json
+dwds_report.csv
+content/*/_replaced/
+
+# Website (see README_WEB.md): database, login-cookie key and passwords must never be committed
+instance/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+secret_key
+.env
+.env.*
+
+# Leftovers and local files
+quizzes/
+*.zip
+venv/
+.venv/
+.pytest_cache/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

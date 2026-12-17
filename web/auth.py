@@ -10,7 +10,9 @@ from flask import (Blueprint, current_app, flash, g, redirect, render_template, 
                    session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from web.db import get_db
+from web import mailing
+from web.db import get_repo
+from web.mailer import valid_address
 
 bp = Blueprint("auth", __name__)
 
@@ -44,33 +46,22 @@ def password_problem(username, password):
     return None
 
 
-def create_user(db, username, password):
-    """Insert a user and return the row; the caller has validated both values."""
-    db.execute(
-        "INSERT INTO users (username, pw_hash, created) VALUES (?, ?, ?)",
-        (username, hash_password(password), datetime.now(timezone.utc).isoformat()),
-    )
-    db.commit()
-    return db.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
+def create_user(users, username, password, email=None):
+    """Insert a user and return the row; the caller has validated the values."""
+    return users.create(username, hash_password(password),
+                        datetime.now(timezone.utc).isoformat(), email)
 
 
-def too_many_failures(db, username, ip_address):
-    """True when this name or this address failed to log in too often lately."""
-    since = time.time() - WINDOW_SECONDS
-    by_name = db.execute("SELECT COUNT(*) FROM login_attempts WHERE username = ? AND ts > ?",
-                         (username.lower(), since)).fetchone()[0]
-    by_ip = db.execute("SELECT COUNT(*) FROM login_attempts WHERE ip = ? AND ts > ?",
-                       (ip_address, since)).fetchone()[0]
-    return by_name >= MAX_FAILS_PER_USER or by_ip >= MAX_FAILS_PER_IP
+def throttled(guard, key, ip_address, limits=(MAX_FAILS_PER_USER, MAX_FAILS_PER_IP)):
+    """True when this key (a name, or 'reset:..', '2fa:..') or address tried too often lately."""
+    by_key, by_ip = guard.count_attempts(key, ip_address, time.time() - WINDOW_SECONDS)
+    return by_key >= limits[0] or by_ip >= limits[1]
 
 
-def record_failure(db, username, ip_address):
-    """Remember a failed login (and drop records older than the window)."""
+def record_attempt(guard, key, ip_address):
+    """Remember an attempt (and drop records older than the window)."""
     now = time.time()
-    db.execute("DELETE FROM login_attempts WHERE ts < ?", (now - WINDOW_SECONDS,))
-    db.execute("INSERT INTO login_attempts (username, ip, ts) VALUES (?, ?, ?)",
-               (username.lower(), ip_address, now))
-    db.commit()
+    guard.add_attempt(key, ip_address, now, now - WINDOW_SECONDS)
 
 
 def safe_next(target):
@@ -96,7 +87,7 @@ def load_user():
     uid = session.get("uid")
     if uid is None:
         return
-    row = get_db().execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+    row = get_repo().users.by_id(uid)
     if row is None or session.get("sv") != session_version(row["pw_hash"]):
         session.clear()
         return
@@ -124,8 +115,10 @@ def register():
     if request.method == "POST":
         error = _registration_error(request.form)
         if error is None:
-            user = create_user(get_db(), request.form["username"].strip(),
-                               request.form["password"])
+            user = create_user(get_repo().users, request.form["username"].strip(),
+                               request.form["password"], request.form.get("email", "").strip())
+            mailing.send_verification(user)
+            mailing.login_alert(user)  # records this browser; the first one sends nothing
             log_in(user)
             return redirect(url_for("quiz.menu"))
         flash(error, "error")
@@ -145,27 +138,51 @@ def _registration_error(form):
     problem = password_problem(username, password)
     if problem:
         return problem
-    taken = get_db().execute("SELECT 1 FROM users WHERE username = ?", (username,)).fetchone()
-    return "That username is taken." if taken else None
+    if get_repo().users.by_name(username):
+        return "That username is taken."
+    return email_problem(form.get("email", "").strip())
+
+
+def email_problem(email, own_id=None):
+    """Why an e-mail address cannot be used, or None (an empty address is fine)."""
+    if not email:
+        return None
+    if not valid_address(email):
+        return "That e-mail address does not look right."
+    other = get_repo().users.by_email(email)
+    if other and other["id"] != own_id:
+        return "That e-mail address is already used by another account."
+    return None
+
+
+def finish_login(user, target):
+    """Log the user in for good (after the password and, if set, the authenticator code)."""
+    log_in(user)
+    mailing.login_alert(user)
+    return redirect(safe_next(target))
 
 
 @bp.route("/login", methods=["GET", "POST"])
 def login():
     """Log in; repeated failures lock the name and the address for a while."""
     if request.method == "POST":
-        db = get_db()
+        guard = get_repo().guard
         username = request.form.get("username", "").strip()
-        password = request.form.get("password", "")
         ip_address = request.remote_addr or "?"
-        if too_many_failures(db, username, ip_address):
+        if throttled(guard, username.lower(), ip_address):
             flash("Too many failed attempts. Please wait 15 minutes and try again.", "error")
             return render_template("login.html"), 429
-        user = db.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
-        valid = check_password_hash(user["pw_hash"] if user else DUMMY_HASH, password)
+        user = get_repo().users.by_name(username)
+        valid = check_password_hash(user["pw_hash"] if user else DUMMY_HASH,
+                                    request.form.get("password", ""))
         if user and valid:
-            log_in(user)
-            return redirect(safe_next(request.args.get("next")))
-        record_failure(db, username, ip_address)
+            if user["totp_enabled"]:
+                session.clear()
+                session["pending"] = {"uid": user["id"], "ts": time.time(),
+                                      "next": safe_next(request.args.get("next"))}
+                return redirect(url_for("twofactor.login_step"))
+            return finish_login(user, request.args.get("next"))
+        record_attempt(guard, username.lower(), ip_address)
         flash("Wrong username or password.", "error")
     return render_template("login.html")
 

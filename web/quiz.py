@@ -1,5 +1,6 @@
 """Quiz pages: menu, a round question by question, results and statistics."""
 import json
+from datetime import datetime
 
 from flask import (Blueprint, abort, current_app, flash, g, redirect, render_template, request,
                    url_for)
@@ -8,7 +9,7 @@ import engine
 from engine import Round
 from web import store
 from web.auth import login_required
-from web.db import get_db
+from web.db import get_repo
 
 bp = Blueprint("quiz", __name__)
 MAX_ANSWER_LENGTH = 200
@@ -21,7 +22,7 @@ def catalog():
 
 def user_history():
     """The logged-in user's history, loaded from the database."""
-    return store.UserHistory(get_db(), g.user["id"])
+    return store.UserHistory(get_repo().learning, g.user["id"])
 
 
 # ---------- menu ----------
@@ -113,20 +114,21 @@ def start(quiz_id):
 
 def _save(rnd, ui, step):
     """Persist the round together with what the page shows and a step counter."""
-    store.save_round(get_db(), g.user["id"],
-                     {"engine": rnd.to_state(), "ui": ui, "step": step})
+    get_repo().learning.save_round(
+        g.user["id"], {"engine": rnd.to_state(), "ui": ui, "step": step},
+        datetime.now().isoformat())
 
 
 def _resume():
     """Load the user's round in progress: (round, ui, step), or None."""
-    saved = store.load_round(get_db(), g.user["id"])
+    saved = get_repo().learning.load_round(g.user["id"])
     if saved is None:
         return None
     cat = catalog()
     quiz = cat.load(saved["engine"]["quiz"])
     rnd = Round.from_state(saved["engine"], quiz, cat.cfg) if quiz else None
     if rnd is None:
-        store.drop_round(get_db(), g.user["id"])
+        get_repo().learning.drop_round(g.user["id"])
         return None
     return rnd, saved["ui"], saved["step"]
 
@@ -180,7 +182,7 @@ def answer():
     rnd, ui, step = resumed
     action = request.form.get("action", "")
     if action == "exit":
-        store.drop_round(get_db(), g.user["id"])
+        get_repo().learning.drop_round(g.user["id"])
         flash("Round abandoned. Nothing was saved.", "info")
         return redirect(url_for("quiz.menu"))
     if request.form.get("step", type=int) != step:
@@ -200,7 +202,7 @@ def _finish(rnd):
     """Store the scored answers, drop the round and show the results."""
     history = user_history()
     rnd.record(history)
-    store.drop_round(get_db(), g.user["id"])
+    get_repo().learning.drop_round(g.user["id"])
     return redirect(url_for("quiz.results", run_id=history.inserted[0]))
 
 
@@ -209,8 +211,7 @@ def _finish(rnd):
 @login_required
 def results(run_id):
     """Score, every answer and the KPIs of one finished round."""
-    row = get_db().execute("SELECT * FROM runs WHERE id = ? AND user_id = ?",
-                           (run_id, g.user["id"])).fetchone()
+    row = get_repo().learning.run_of(g.user["id"], run_id)
     if row is None:
         abort(404)
     items = json.loads(row["items"])

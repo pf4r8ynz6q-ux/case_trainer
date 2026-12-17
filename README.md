@@ -330,8 +330,8 @@ This compiles `app.py` using PyInstaller into `dist\CaseTrainer.exe` alongside t
 
 Author:             Jason Senecal
 Last Update:        11.12.26
-Version:            1.3
-Latest Change:      Added web functionality for public hosting
+Version:            1.2
+Latest Change:      Added Leitner SRS due reviews, learning loop (retype & second chance), grammar guide & modeless reference, English hints, and top menu navigation
 
 ## Website
 
