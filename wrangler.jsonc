@@ -35,9 +35,6 @@
       "enabled": false,
       "head_sampling_rate": 1,
       "persist": true
-    },
-    "issue_detection": {
-      "enabled": false
     }
   },
   "previews": {
@@ -63,9 +60,6 @@
         "enabled": false,
         "head_sampling_rate": 1,
         "persist": true
-      },
-      "issue_detection": {
-        "enabled": false
       }
     }
   }
