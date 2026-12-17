@@ -2,11 +2,11 @@
 import subprocess
 import sys
 
-import pytest
+import pytest  # pylint: disable=import-error
 
-import core
-import engine
-from engine import Round
+from casetrainer import core
+from casetrainer import engine
+from casetrainer.engine import Round
 
 
 @pytest.fixture(name="env")
@@ -52,8 +52,8 @@ def play(rnd, plan):
 
 
 def test_engine_has_no_gui_imports():
-    """engine.py and core.py must work on a server without Tkinter."""
-    code = (f"import sys; sys.path.insert(0, {str(core.BASE)!r}); import engine, core; "
+    """casetrainer.engine and casetrainer.core must work on a server without Tkinter."""
+    code = (f"import sys; sys.path.insert(0, {str(core.BASE)!r}); from casetrainer import engine, core; "
             "core.load_plugins(); assert 'tkinter' not in sys.modules, 'tkinter was imported'")
     done = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True,
                           check=False)
@@ -136,3 +136,12 @@ def test_due_count_and_weak_indices(env, tmp_path):
                      "total": 2, "items": [{"q": p, "ok": False, "tags": {}} for p in prompts]}]
     assert engine.weak_indices(quiz, history, cfg.lang) == [0, 1]
     assert engine.due_count(list(quizzes.values()), history, cfg.lang) == 2
+
+
+def test_project_folder_and_old_style_plugin_imports():
+    """BASE is the project folder, and plugins that say 'from core import ...' still load."""
+    assert (core.BASE / "cfg.ini").exists() and (core.BASE / "plugins").is_dir()
+    core.load_plugins()
+    namespace = {}
+    exec("from core import Quiz, register", namespace)  # pylint: disable=exec-used
+    assert namespace["Quiz"] is core.Quiz and namespace["register"] is core.register

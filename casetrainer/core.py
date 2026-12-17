@@ -9,11 +9,11 @@ import random
 import re
 import sys
 
-# Next to the .exe when packaged, next to this file otherwise
+# Next to the .exe when packaged, the project folder (the parent of this package) otherwise
 BASE = (
     Path(sys.executable).parent
     if getattr(sys, "frozen", False)
-    else Path(__file__).resolve().parent
+    else Path(__file__).resolve().parent.parent
 )
 REGISTRY = {}
 BOX_DAYS = {1: 0, 2: 1, 3: 3, 4: 7, 5: 14}  # days until a question is due again, per box
@@ -477,6 +477,8 @@ def load_plugins():
     plugin_dir = BASE / "plugins"
     if not plugin_dir.is_dir():
         return
+    # Plugins written before the move into packages say "from core import Quiz, register"
+    sys.modules.setdefault("core", sys.modules[__name__])
 
     for plugin_file in sorted(plugin_dir.glob("*.py")):
         spec = importlib.util.spec_from_file_location(

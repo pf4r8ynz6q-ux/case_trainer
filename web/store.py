@@ -1,5 +1,5 @@
 """What the website keeps per user: quiz history (the desktop ``History`` on the database)."""
-import core
+from casetrainer import core
 
 
 class UserHistory(core.History):

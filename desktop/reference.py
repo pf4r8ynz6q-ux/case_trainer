@@ -2,9 +2,9 @@
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-import core
-from guide import GuidePage
-from refdata import (GUIDE_TITLE, case_tag, load_reference, parse_guide, row_matches,
+from casetrainer import core
+from desktop.guide import GuidePage
+from casetrainer.refdata import (GUIDE_TITLE, case_tag, load_reference, parse_guide, row_matches,
                      split_marked)
 
 EXAMPLE_LINES = 8

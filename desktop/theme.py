@@ -1,7 +1,7 @@
 """Colour palettes and the light / dark switch."""
 from tkinter import ttk
 
-from palettes import DARK, LIGHT
+from casetrainer.palettes import DARK, LIGHT
 
 
 def apply_theme(app, name):

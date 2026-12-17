@@ -2,8 +2,8 @@
 import random
 from datetime import datetime, timedelta
 
-import core
-from core import Quiz, register
+from casetrainer import core
+from casetrainer.core import Quiz, register
 
 # Days to wait before a word comes up again, by Leitner box (1 = new or just missed)
 BOX_INTERVAL_DAYS = {1: 0, 2: 1, 3: 3, 4: 7, 5: 14}

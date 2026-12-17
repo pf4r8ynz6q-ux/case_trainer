@@ -2,14 +2,14 @@
 
 The same quizzes as the desktop app, in a browser, with accounts. The desktop app is unchanged
 for you: both use the same content (`content/`), the same quiz types (`plugins/`) and the same
-engine (`engine.py`, which has no window code in it).
+engine (`casetrainer/engine.py`, which has no window code in it).
 
 ## Run it on your computer
 
 ```
-pip install -r requirements-web.txt
+pip install -r web/requirements.txt
 python -m web.admin create-user yourname      # asks for a password
-python wsgi.py                                # http://127.0.0.1:5000
+python -m web.wsgi                            # http://127.0.0.1:5000
 ```
 
 People can also register themselves on the site. To keep it to people you invite, set an invite
@@ -47,7 +47,7 @@ colour-coded tables; click a row for example sentences) and the **Grammar guide*
 answer a question, *See in reference* opens the matching table row or guide topic in a panel
 next to the question (without JavaScript it opens as a normal page in the same tab). The pages
 read the same `cases.ini` and `guide.txt` as the desktop window, and the colours come from
-`palettes.py`, so both apps always match.
+`casetrainer/palettes.py`, so both apps always match.
 
 ## What is in place for security
 
@@ -101,7 +101,7 @@ them from `get_repo()`.
 
 DNS, HTTPS and the e-mail go through Cloudflare in every variant. Not tested here.
 
-- **Cloudflare Tunnel (simplest).** Run the Docker image or `gunicorn wsgi:app` on a computer
+- **Cloudflare Tunnel (simplest).** Run the Docker image or `gunicorn web.wsgi:app` on a computer
   that stays on, install `cloudflared`, and point a tunnel at `http://localhost:8080`. Set
   `CT_PROXY=1` and `CT_BASE_URL=https://your-name.example.org`. No ports are opened on your
   network. Check that logins from different networks show different addresses (the lockout and
@@ -117,6 +117,13 @@ DNS, HTTPS and the e-mail go through Cloudflare in every variant. Not tested her
   documentation; any other SMTP service works the same way. Keep these values in the
   environment (Tunnel host, `fly secrets`, or Cloudflare's secret store), never in a file in
   the repository.
+
+## Start page
+
+`/` shows a start page with one picture (`web/static/landing.gif`, centred, 200pt from the top)
+that links to the quizzes; visitors who are not logged in land on the login page from there.
+Template: `web/templates/landing.html`, style: `web/static/landing.css`. To change the picture,
+replace the gif (or edit the `img` line in the template).
 
 ## Cloudflare D1 (database outside the container)
 

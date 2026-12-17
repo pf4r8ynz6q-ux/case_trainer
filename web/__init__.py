@@ -1,15 +1,15 @@
 """Case Trainer website: Flask app factory.
 
-Run for development with ``python wsgi.py``; see README_WEB.md for deployment.
+Run for development with ``python -m web.wsgi``; see docs/WEB.md for deployment.
 """
 import os
 import secrets
 from datetime import timedelta
 
-from flask import Flask, g, redirect, render_template, url_for
+from flask import Flask, render_template
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-import core
+from casetrainer import core
 from web import (account, auth, d1, db, mailer, mailing, quiz, recover, reference, security,
                  twofactor)
 from web.catalog import Catalog
@@ -39,7 +39,7 @@ def _secret_key():
 
 
 def default_settings():
-    """Settings that do not need the disk (environment variables are described in README_WEB)."""
+    """Settings that do not need the disk (environment variables are described in docs/WEB.md)."""
     return {
         "INVITE_CODE": os.environ.get("CT_INVITE_CODE", ""),
         "REGISTRATION": os.environ.get("CT_REGISTRATION", "open"),  # "open" or "closed"
@@ -89,8 +89,8 @@ def create_app(overrides=None):
 
     @app.get("/")
     def home():
-        """Send visitors to the quizzes or to the login page."""
-        return redirect(url_for("quiz.menu" if g.user else "auth.login"))
+        """The start page: one picture that links into the quizzes (login comes first if needed)."""
+        return render_template("landing.html")
 
     @app.errorhandler(400)
     @app.errorhandler(403)

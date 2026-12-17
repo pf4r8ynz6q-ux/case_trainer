@@ -1,6 +1,6 @@
 Drop a .py file here to add a new quiz type (no rebuild needed). Minimal example:
 
-    from core import Quiz, register
+    from casetrainer.core import Quiz, register
 
     @register
     class Prepositions(Quiz):
@@ -9,6 +9,7 @@ Drop a .py file here to add a new quiz type (no rebuild needed). Minimal example
         instructions = "Which case does this preposition take?"
         default_fields = "prompt,answer,note"
 
+Older plugins that say "from core import Quiz, register" keep working.
 Override parse / check / display / kpis for custom behaviour. See case_id.py and fill_blank.py (the two core types) in this folder.
 
 An exampple inside this folder adds a Prepositions quiz

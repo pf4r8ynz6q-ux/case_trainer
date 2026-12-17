@@ -1,5 +1,5 @@
 """The quizzes the site offers: discovered once, instantiated fresh for every round."""
-import core
+from casetrainer import core
 
 _plugins_loaded = False
 

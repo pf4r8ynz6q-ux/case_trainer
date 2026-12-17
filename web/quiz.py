@@ -5,8 +5,8 @@ from datetime import datetime
 from flask import (Blueprint, abort, current_app, flash, g, redirect, render_template, request,
                    url_for)
 
-import engine
-from engine import Round
+from casetrainer import engine
+from casetrainer.engine import Round
 from web import store
 from web.auth import login_required
 from web.db import get_repo

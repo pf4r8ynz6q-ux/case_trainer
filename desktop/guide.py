@@ -3,8 +3,8 @@ import tkinter as tk
 from tkinter import ttk
 import tkinter.font as tkf
 
-from palettes import CASE_NAMES
-from refdata import split_bold, split_marked
+from casetrainer.palettes import CASE_NAMES
+from casetrainer.refdata import split_bold, split_marked
 
 class GuidePage:  # pylint: disable=too-few-public-methods
     """A topic list on the left and the formatted text of the chosen topic on the right."""

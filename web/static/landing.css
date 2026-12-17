@@ -1,0 +1,7 @@
+/* Start page: one image that links into the site, centred, 200pt from the top. */
+html { background: #f7f8fa; }
+@media (prefers-color-scheme: dark) { html { background: #14161a; } }
+body { margin: 0; }
+a.enter { display: block; width: max-content; margin: 200pt auto 0; }
+a.enter img { display: block; max-width: 100%; height: auto; border: 0; }
+a.enter:focus-visible { outline: 3px solid #1f5a99; outline-offset: 4px; }

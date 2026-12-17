@@ -28,20 +28,31 @@ A lightweight, desktop-based language trainer built with Python and Tkinter, des
 
 ```text
 case_trainer/
-├── app.py             # Tkinter GUI: menu, question screen
-├── reference.py       # Case reference window (tabs, colour coding, examples)
-├── guide.py           # The "Grammar guide" tab (topic list, formatted text)
-├── results.py         # Round summary, stats, mistakes, trends, readiness
-├── settings.py        # Settings dialog (writes cfg.ini)
-├── theme.py           # Light / dark palettes
-├── charts.py          # Small line chart on a Tk canvas
-├── core.py            # Core engine, config, plugin loader, history, spaced repetition
+├── app.py             # Starts the desktop app (python app.py); the .exe is built from it
 ├── cfg.ini            # User configuration (language, round size, window settings)
-├── build_exe.bat      # Windows batch file to bundle using PyInstaller
+├── casetrainer/       # Shared logic, no window code (used by the desktop app and the website)
+│   ├── core.py        #   Config, quiz base class, plugin loader, history, spaced repetition
+│   ├── engine.py      #   One quiz round: questions, grading, retype, second chance
+│   ├── refdata.py     #   Reference tables and grammar-guide parser
+│   └── palettes.py    #   Light / dark colour palettes and case colours
+├── desktop/           # The Tkinter app
+│   ├── app.py         #   Main window: menu, question screen
+│   ├── reference.py   #   Case reference window (tabs, colour coding, examples)
+│   ├── guide.py       #   The "Grammar guide" tab (topic list, formatted text)
+│   ├── results.py     #   Round summary, stats, mistakes, trends, readiness
+│   ├── settings.py    #   Settings dialog (writes cfg.ini)
+│   ├── theme.py       #   Applies the palettes to the widgets
+│   └── charts.py      #   Small line chart on a Tk canvas
+├── web/               # The website: start page, quizzes, accounts, e-mail, D1 backend (docs/WEB.md)
 ├── content/           # Quiz content organized by language code
-│   └── de/            # German quiz files, cases.ini reference table, guide.txt grammar guide
+│   └── de/            #   German quiz files, cases.ini reference table, guide.txt grammar guide
 ├── plugins/           # Every quiz type (fill_blank, case_id, ...) plus your own drop-ins
 ├── tools/             # check_vocab_dwds.py (optional vocabulary check)
+├── tests/             # pytest suite (python -m pytest tests)
+├── packaging/         # build_exe.bat (Windows .exe with PyInstaller)
+├── scripts/           # run_desktop.bat, run_web.bat, run_tests.bat (Windows shortcuts)
+├── docs/              # WEB.md (website: setup, e-mail, two-factor, Cloudflare, D1)
+├── Dockerfile         # Image for the website
 ├── history.json       # User attempt history and scores (created at runtime)
 └── state.json         # Remembered window size, hidden levels, last quiz (created at runtime)
 ```
@@ -156,7 +167,7 @@ To support quizzes testing preposition cases (such as `content/de/215_prepositio
 1. Create `plugins/prepositions.py`:
    ```python
    """Custom quiz plugin testing grammatical cases governed by prepositions."""
-   from core import Quiz, register
+   from casetrainer.core import Quiz, register
 
    CASE_ALIASES = {
        "akk": "Akkusativ", "akkusativ": "Akkusativ", "a": "Akkusativ",
@@ -197,7 +208,7 @@ To support quizzes testing preposition cases (such as `content/de/215_prepositio
    type = prep_case
    ```
 
-When launching the application, `core.load_plugins()` imports `plugins/prepositions.py`, and the quiz will automatically appear in the tree under `"Preposition -> Case"`.
+When launching the application, `casetrainer.core.load_plugins()` imports `plugins/prepositions.py`, and the quiz will automatically appear in the tree under `"Preposition -> Case"`.
 
 ---
 
@@ -256,7 +267,7 @@ Words are grouped into small themed decks. Progress is shared by all vocabulary 
 
 A "complete" deck has no cards of its own. It lists other decks with `include = stem, stem` under `[quiz]` (file names without `.ini`; nesting works) and the plugin merges their cards without duplicates. Use the same trick to build your own mixed decks, for example only the verb decks. Keep an English prompt mapped to the same German answer in every deck.
 
-Word-order lines look like `chunk / chunk / chunk | structure | English | note`. Chunk marks (`/`) are removed to build the sentence, punctuation and capitals are not checked, and alternative correct orders can be added with `~~` (`a b c ~~ a c b`). Plugins loaded from `plugins/` can only import modules that `core.py` already imports (such as `re` and `random`), because the packaged exe bundles just those.
+Word-order lines look like `chunk / chunk / chunk | structure | English | note`. Chunk marks (`/`) are removed to build the sentence, punctuation and capitals are not checked, and alternative correct orders can be added with `~~` (`a b c ~~ a c b`). Plugins loaded from `plugins/` can only import modules that `casetrainer/core.py` already imports (such as `re` and `random`), because the packaged exe bundles just those.
 
 ---
 
@@ -275,7 +286,7 @@ Every answered question (in any quiz except vocabulary, which keeps its own sche
 
 ## Case Reference Window (`content/<lang>/cases.ini`)
 
-The menu entry "Case reference" opens a tabbed grammar reference (articles, dieser/kein, adjective endings, pronouns, possessives, relative pronouns, prepositions, contractions such as im / ins / zur, quick rules). Rows are colour-coded by case; rows without a case (possessives, reflexive pronouns, the spoken forms) cycle through a second set of colours so neighbouring rows are easy to tell apart. The colours live in `theme.py` (`bands`). In the quiz, "See in reference" on a contractions question jumps straight to the row of that contraction. **Click a row** to see example sentences with the relevant word highlighted and an English translation.
+The menu entry "Case reference" opens a tabbed grammar reference (articles, dieser/kein, adjective endings, pronouns, possessives, relative pronouns, prepositions, contractions such as im / ins / zur, quick rules). Rows are colour-coded by case; rows without a case (possessives, reflexive pronouns, the spoken forms) cycle through a second set of colours so neighbouring rows are easy to tell apart. The colours live in `casetrainer/palettes.py` (`bands`). In the quiz, "See in reference" on a contractions question jumps straight to the row of that contraction. **Click a row** to see example sentences with the relevant word highlighted and an English translation.
 
 Each `[tableN]` section is a tab (`title`, `columns`, optional `note` and `label_cols`, then rows `1 = cell | cell | ...`). Examples live in `[examples.tableN]`, where the key is the row number and the value is `German :: English | German :: English | ...`; `[word]` marks the form to highlight. A file with only `[rows]` (the old format) still works as a single table.
 
@@ -319,7 +330,7 @@ Results go to `tools/dwds_report.csv`; answers are cached in `tools/dwds_cache.j
 Run the build script on Windows:
 
 ```cmd
-build_exe.bat
+packaging\build_exe.bat
 ```
 
 This compiles `app.py` using PyInstaller into `dist\CaseTrainer.exe` alongside the required `content\`, `plugins\`, and `cfg.ini` files.
@@ -335,6 +346,5 @@ Latest Change:      Added Leitner SRS due reviews, learning loop (retype & secon
 
 ## Website
 
-The quizzes also run in a browser with user accounts: see `README_WEB.md`. The desktop app and
-the website share `core.py`, `engine.py` (the quiz rounds, no window code), `refdata.py` and
-`palettes.py` (reference tables, guide parser, colours), `plugins/` and `content/`; run `python -m pytest tests` after changing any of them.
+The quizzes also run in a browser with user accounts: see `docs/WEB.md`. The desktop app and
+the website share the `casetrainer/` package (config and history, quiz rounds, reference tables, colours), `plugins/` and `content/`; run `python -m pytest tests` after changing any of them.

@@ -2,7 +2,7 @@
 import random
 import re
 
-from core import Quiz, register
+from casetrainer.core import Quiz, register
 
 CHUNK_MARK = re.compile(r"\s*/\s*")
 PUNCTUATION = re.compile(r"[.,;:!?]")

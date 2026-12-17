@@ -3,7 +3,7 @@ import re
 import sqlite3
 import time
 
-import pytest
+import pytest  # pylint: disable=import-error
 
 from fake_d1 import ACCOUNT, DATABASE, TOKEN, FakeD1
 from web import create_app, d1, db
@@ -53,7 +53,8 @@ def test_errors_are_reported_without_the_token(fake):
     assert "Authentication error" in str(caught.value) and "wrong-token" not in str(caught.value)
 
 
-def test_rate_limits_are_retried_and_writes_are_not_repeated_on_server_errors(fake, no_sleep):
+@pytest.mark.usefixtures("no_sleep")
+def test_rate_limits_are_retried_and_writes_are_not_repeated_on_server_errors(fake):
     """429 is retried for any statement; a 5xx only for reads (a write may have happened)."""
     fake.client.query("CREATE TABLE t (a INTEGER)")
     fake.failures = [429, 429]
@@ -69,7 +70,8 @@ def test_rate_limits_are_retried_and_writes_are_not_repeated_on_server_errors(fa
     assert fake.client.query("SELECT COUNT(*) AS n FROM t")[0]["n"] == 1
 
 
-def test_unreachable_d1_raises(no_sleep):
+@pytest.mark.usefixtures("no_sleep")
+def test_unreachable_d1_raises():
     """A dead address gives D1Error, not a crash of another kind."""
     client = d1.D1Client("a", "b", "t", "http://127.0.0.1:9")
     with pytest.raises(d1.D1Error, match="could not be reached"):

@@ -1,5 +1,5 @@
 """Cloze plugin: a short paragraph with several blanks, one box per blank."""
-from core import Quiz, register
+from casetrainer.core import Quiz, register
 
 MAX_PER_ROUND = 3
 

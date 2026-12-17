@@ -1,7 +1,7 @@
 """Adjective-ending quiz plugin: type the ending (or the whole adjective)."""
 import re
 
-from core import Quiz, register
+from casetrainer.core import Quiz, register
 
 STEM_BEFORE_BLANK = re.compile(r"(\w+)___")
 

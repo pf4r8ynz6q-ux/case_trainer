@@ -1,7 +1,7 @@
 """Result screens: round summary, stats per quiz, readiness heat-map, trends, mistakes."""
 from tkinter import ttk
 
-from charts import LineChart
+from desktop.charts import LineChart
 
 
 class Results:

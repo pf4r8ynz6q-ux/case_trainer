@@ -1,9 +1,9 @@
 """Reference tables, grammar guide, and the links from quiz questions."""
 import re
 
-import pytest
+import pytest  # pylint: disable=import-error
 
-import refdata
+from casetrainer import refdata
 from web import reference
 from web.catalog import Catalog
 from test_web import register, post, start  # pylint: disable=wrong-import-order
@@ -91,7 +91,7 @@ def test_markup_is_escaped():
 
 
 def test_palette_css_matches_the_desktop_palettes(client):
-    """The site's colours come from palettes.py, in light and dark."""
+    """The site's colours come from casetrainer/palettes.py, in light and dark."""
     css = client.get("/palette.css")
     text = css.get_data(as_text=True)
     assert css.mimetype == "text/css"
@@ -99,7 +99,7 @@ def test_palette_css_matches_the_desktop_palettes(client):
     assert '[data-theme="dark"]' in text and "--case-Akkusativ: #6b3037;" in text
 
 
-def test_every_quiz_question_links_to_an_existing_page(app, client):
+def test_every_quiz_question_links_to_an_existing_page(app):
     """'See in reference' never points nowhere, and rows named by the desktop exist here."""
     cat = app.extensions["catalog"]
     ref = app.extensions["reference"]
@@ -120,7 +120,7 @@ def test_every_quiz_question_links_to_an_existing_page(app, client):
     assert linked > 500
 
 
-def test_question_page_offers_the_link_only_after_answering(app, client):
+def test_question_page_offers_the_link_only_after_answering(client):
     """No hint of the answer before checking; the link appears with the feedback."""
     start(client, "200_cases_mixed")
     assert b"See in reference" not in client.get("/quiz").data
@@ -129,15 +129,15 @@ def test_question_page_offers_the_link_only_after_answering(app, client):
     assert "See in reference" in html and 'href="/reference/' in html
 
 
-def test_missing_content_gives_empty_pages(tmp_path):
+def test_missing_content_gives_empty_pages():
     """A language folder without cases.ini or guide.txt must not break start-up."""
-    import core  # pylint: disable=import-outside-toplevel
+    from casetrainer import core  # pylint: disable=import-outside-toplevel
     cfg = core.Config()
     cfg.lang = "xx"
     (core.BASE / cfg.content_dir / "xx").mkdir(exist_ok=True)
     try:
         ref = reference.ReferenceData(cfg)
-        assert ref.tables == [] and ref.topics == [] and ref.tab_titles == []
+        assert not ref.tables and not ref.topics and not ref.tab_titles
     finally:
         (core.BASE / cfg.content_dir / "xx").rmdir()
     assert Catalog  # imported for the fixture module

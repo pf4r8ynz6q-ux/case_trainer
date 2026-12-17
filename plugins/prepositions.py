@@ -1,5 +1,5 @@
 """Preposition-to-Case quiz plugin."""
-from core import Quiz, register
+from casetrainer.core import Quiz, register
 
 CASE_ALIASES = {
     "akk": "Akkusativ", "akkusativ": "Akkusativ", "a": "Akkusativ",

@@ -1,7 +1,7 @@
 """Verb-form quiz plugin: conjugate a verb for a given person and tense."""
 import re
 
-from core import Quiz, register
+from casetrainer.core import Quiz, register
 
 LEADING_PRONOUN = re.compile(r"^(ich|du|er|sie|es|wir|ihr|man)\s+", re.IGNORECASE)
 

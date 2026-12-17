@@ -1,5 +1,5 @@
 """Fill-in-the-blank quiz plugin."""
-from core import Quiz, register
+from casetrainer.core import Quiz, register
 
 
 @register

@@ -2,8 +2,8 @@
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-import core
-from theme import apply_theme
+from casetrainer import core
+from desktop.theme import apply_theme
 
 CHECKS = (
     ("shuffle", "Shuffle questions", "Shuffle"),

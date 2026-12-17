@@ -1,5 +1,5 @@
 """Quiz plugin for identifying grammatical cases from sentence phrases."""
-from core import Quiz, register
+from casetrainer.core import Quiz, register
 
 CASE_MAPPINGS = (
     ("Nominativ", "nom n"),

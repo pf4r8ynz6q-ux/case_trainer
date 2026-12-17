@@ -1,7 +1,7 @@
 """Sentence-combining plugin: join two sentences with the given connector."""
 import re
 
-from core import Quiz, register
+from casetrainer.core import Quiz, register
 
 PUNCTUATION = re.compile(r"[.,;:!?]")
 

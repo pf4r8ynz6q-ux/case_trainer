@@ -1,8 +1,8 @@
 """Mixed-practice plugin: one round built from what is due and weak across all quizzes."""
 import random
 
-import core
-from core import Quiz, register
+from casetrainer import core
+from casetrainer.core import Quiz, register
 
 NEVER_MIXED = {"mix", "cloze"}  # a mix of mixes makes no sense; cloze texts are too long
 

@@ -3,9 +3,9 @@ from flask import (Blueprint, Response, abort, current_app, redirect, render_tem
                    request, url_for)
 from markupsafe import Markup, escape
 
-import core
-import palettes
-import refdata
+from casetrainer import core
+from casetrainer import palettes
+from casetrainer import refdata
 from web.auth import login_required
 
 bp = Blueprint("ref", __name__)
@@ -197,6 +197,6 @@ def inject_links():
 
 
 def palette_css():
-    """The colours of palettes.py as CSS variables, so site and desktop app never drift apart."""
+    """The colours of casetrainer/palettes.py as CSS variables (site and desktop stay alike)."""
     css = _css_block(":root", palettes.LIGHT) + _css_block('[data-theme="dark"]', palettes.DARK)
     return Response(css, mimetype="text/css")

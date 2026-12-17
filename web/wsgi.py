@@ -1,4 +1,4 @@
-"""Entry point for the website: ``python wsgi.py`` (development) or ``gunicorn wsgi:app``."""
+"""Entry point for the website: ``python -m web.wsgi`` (dev) or ``gunicorn web.wsgi:app``."""
 import os
 
 from web import create_app

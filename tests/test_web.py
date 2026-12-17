@@ -2,9 +2,9 @@
 import json
 import re
 
-import pytest
+import pytest  # pylint: disable=import-error
 
-import engine
+from casetrainer import engine
 from web.db import connect, open_repo
 
 PASSWORD = "correct horse battery"
@@ -344,3 +344,13 @@ def test_theme_toggle(app, client):
     post(client, "/account/theme", page="/quizzes")
     assert 'data-theme="dark"' in client.get("/quizzes").get_data(as_text=True)
     assert db_of(app).execute("SELECT theme FROM users").fetchone()["theme"] == "dark"
+
+
+def test_start_page_links_into_the_site(client):
+    """/ is a start page (no redirect); its picture leads to the quizzes, which ask for login."""
+    page = client.get("/")
+    html = page.get_data(as_text=True)
+    assert page.status_code == 200 and 'href="/quizzes"' in html
+    assert "/static/landing.gif" in html and "<script" not in html
+    assert client.get("/static/landing.gif").status_code == 200
+    assert client.get("/quizzes").headers["Location"].startswith("/login")

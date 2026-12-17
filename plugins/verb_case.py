@@ -1,5 +1,5 @@
 """Verb-government quiz: which case does the object of a verb take?"""
-from core import Quiz, register
+from casetrainer.core import Quiz, register
 
 CASE_ALIASES = {
     "akk": "Akkusativ", "akkusativ": "Akkusativ", "a": "Akkusativ",

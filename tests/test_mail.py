@@ -3,7 +3,7 @@ import re
 import sqlite3
 import time
 
-import pytest
+import pytest  # pylint: disable=import-error
 
 from web import create_app, totp
 from web.db import connect, init_db, open_repo
@@ -146,7 +146,7 @@ def test_registration_sends_a_link_that_confirms_once(app, client, outbox):
     assert client.get(path).status_code == 400
 
 
-def test_registration_without_or_with_bad_email(app, client, outbox):
+def test_registration_without_or_with_bad_email(client, outbox):
     """The address is optional, but a wrong or used one is refused."""
     assert register(client, "bob", email="").status_code == 302
     assert not outbox
@@ -219,7 +219,7 @@ def test_reset_flow(app, client, outbox):
     assert "password was changed" in outbox[-1]["subject"]
 
 
-def test_reset_answers_the_same_for_every_address(app, client, outbox):
+def test_reset_answers_the_same_for_every_address(client, outbox):
     """No difference between an unknown, an unconfirmed and a confirmed address."""
     register(client, "bob", email="bob@example.org")  # not confirmed
     logout(client)
@@ -317,7 +317,7 @@ def next_code(secret):
     return totp.code_at(secret, int(time.time() // 30) + 1)
 
 
-def test_two_factor_setup_and_login(app, client):
+def test_two_factor_setup_and_login(client):
     """With 2FA on the password alone does not log in; a code does, but only once."""
     register(client)
     secret, codes = enable_2fa(client)
@@ -354,7 +354,7 @@ def test_recovery_code_works_once(app, client):
     assert codes[1].replace("-", "") not in recovery
 
 
-def test_wrong_codes_lock_the_second_step(app, client):
+def test_wrong_codes_lock_the_second_step(client):
     """Five wrong codes block further tries for a while, even the right code."""
     register(client)
     secret, _codes = enable_2fa(client)
@@ -366,7 +366,7 @@ def test_wrong_codes_lock_the_second_step(app, client):
     assert locked.status_code == 429
 
 
-def test_second_step_times_out(app, client):
+def test_second_step_times_out(client):
     """Waiting too long after the password starts the login over."""
     register(client)
     enable_2fa(client)
@@ -394,7 +394,7 @@ def test_switching_two_factor_off_needs_password_and_code(app, client):
     assert repo_of(app).users.by_name("alice")["totp_enabled"] == 0
 
 
-def test_unconfirmed_setup_does_not_lock_anyone_out(app, client):
+def test_unconfirmed_setup_does_not_lock_anyone_out(client):
     """Starting the setup without confirming a code leaves the login as it was."""
     register(client)
     post(client, "/account/2fa/start", page="/account/2fa")

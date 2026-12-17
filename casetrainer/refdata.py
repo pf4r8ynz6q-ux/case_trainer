@@ -1,10 +1,10 @@
 """Reference tables and grammar guide as data: parsing and lookups, no GUI code.
 
-Used by the desktop windows (reference.py, guide.py) and by the website.
+Used by the desktop windows (desktop/reference.py, desktop/guide.py) and by the website.
 """
 import re
 
-from palettes import CASE_NAMES
+from casetrainer.palettes import CASE_NAMES
 
 GUIDE_TITLE = "Grammar guide"
 

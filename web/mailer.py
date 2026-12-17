@@ -70,7 +70,7 @@ class Mailer:
 
 
 def from_environment(env=None):
-    """Choose the mailer from CT_MAIL / CT_SMTP_* / CT_MAIL_FROM (see README_WEB.md)."""
+    """Choose the mailer from CT_MAIL / CT_SMTP_* / CT_MAIL_FROM (see docs/WEB.md)."""
     env = os.environ if env is None else env
     sender = env.get("CT_MAIL_FROM", "")
     mode = env.get("CT_MAIL") or ("smtp" if env.get("CT_SMTP_HOST") else "off")
