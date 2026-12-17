@@ -7,3 +7,10 @@ __pycache__
 *.pyc
 .git
 tests
+node_modules
+.wrangler
+worker
+wrangler.jsonc
+package.json
+package-lock.json
+docs

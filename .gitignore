@@ -86,3 +86,8 @@ venv/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Cloudflare Worker (see wrangler.jsonc): installed packages, local state, local secrets
+node_modules/
+.wrangler/
+.dev.vars

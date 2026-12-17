@@ -107,9 +107,10 @@ DNS, HTTPS and the e-mail go through Cloudflare in every variant. Not tested her
   network. Check that logins from different networks show different addresses (the lockout and
   the new-login alert depend on it); if every visitor shows the tunnel's address, the proxy
   headers are not reaching the app.
-- **Cloudflare Containers.** Runs the same Docker image behind a Worker. The container's disk is
-  not kept when it stops, so use the D1 backend below (never the SQLite file) and set
-  `CT_SECRET_KEY`; the site refuses to start on D1 without it.
+- **Cloudflare Worker + container.** Runs the same Docker image behind a Worker; see "Deploy as
+  a Worker with a container" below. The container's disk is not kept when it stops, so it uses
+  the D1 backend (never the SQLite file) and needs `CT_SECRET_KEY`; the site refuses to start
+  on D1 without it.
 - **E-mail from Cloudflare.** Cloudflare Email Sending (a beta at the time of writing) offers an
   SMTP endpoint: `CT_SMTP_HOST=smtp.mx.cloudflare.net`, `CT_SMTP_PORT=465`,
   `CT_SMTP_USER=api_token`, `CT_SMTP_PASSWORD=<an API token allowed to send e-mail>`, and a
@@ -117,6 +118,41 @@ DNS, HTTPS and the e-mail go through Cloudflare in every variant. Not tested her
   documentation; any other SMTP service works the same way. Keep these values in the
   environment (Tunnel host, `fly secrets`, or Cloudflare's secret store), never in a file in
   the repository.
+
+## Deploy as a Worker with a container
+
+Files: `wrangler.jsonc` (settings), `worker/index.js` (the Worker), `package.json`, and the
+`Dockerfile` (the Flask site). The Worker starts the container, copies its settings and secrets
+into the container's environment, replaces `X-Forwarded-For` with the visitor's real address
+(the login lockout and new-login alerts need it) and forwards every request to port 8080.
+Nothing here has run on Cloudflare yet: expect to fix small things on the first deploy.
+
+Needs: the paid Workers plan, Node.js, and Docker running on the machine you deploy from (or
+use Workers Builds with the GitHub repository).
+
+1. Create the D1 database and the API token (see "Cloudflare D1" below).
+2. In `wrangler.jsonc` replace `YOUR-ACCOUNT-ID`, `YOUR-D1-DATABASE-ID`, the `CT_MAIL_FROM`
+   address and, after the first deploy, the `CT_BASE_URL` address (the `*.workers.dev` address
+   that `wrangler deploy` prints, or your own domain).
+3. `npm install`, then store the secrets (each command asks for the value):
+   ```
+   npx wrangler secret put CT_SECRET_KEY        # a long random value
+   npx wrangler secret put CT_D1_API_TOKEN
+   npx wrangler secret put CT_SMTP_PASSWORD     # only if e-mail is on
+   npx wrangler secret put CT_INVITE_CODE       # optional
+   ```
+4. `npx wrangler deploy` builds the image, uploads it and starts the Worker. If the first visit
+   shows an error, `npx wrangler tail` shows the container's log.
+5. Change `CT_BASE_URL` to the final address if you had to guess it, and deploy again. Create
+   the first account from your computer with the same `CT_D1_*` variables set:
+   `python -m web.admin create-user NAME you@example.org`.
+
+Notes: one container serves everybody (`max_instances` is 1) and goes to sleep after 20 minutes
+without requests, so the first visit after a pause is slow. All data is in D1, so stopping or
+replacing the container loses nothing. The container's size is Cloudflare's default; if the
+site runs out of memory, set `instance_type` in `wrangler.jsonc` (names in Cloudflare's
+documentation). The Dockerfile starts gunicorn with one worker and four threads to keep memory
+low.
 
 ## Start page
 

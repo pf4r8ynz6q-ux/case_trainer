@@ -48,11 +48,13 @@ case_trainer/
 │   └── de/            #   German quiz files, cases.ini reference table, guide.txt grammar guide
 ├── plugins/           # Every quiz type (fill_blank, case_id, ...) plus your own drop-ins
 ├── tools/             # check_vocab_dwds.py (optional vocabulary check)
+├── worker/            # Cloudflare Worker that runs the website container (index.js)
 ├── tests/             # pytest suite (python -m pytest tests)
 ├── packaging/         # build_exe.bat (Windows .exe with PyInstaller)
 ├── scripts/           # run_desktop.bat, run_web.bat, run_tests.bat (Windows shortcuts)
 ├── docs/              # WEB.md (website: setup, e-mail, two-factor, Cloudflare, D1)
 ├── Dockerfile         # Image for the website
+├── wrangler.jsonc     # Cloudflare deployment settings (with package.json; see docs/WEB.md)
 ├── history.json       # User attempt history and scores (created at runtime)
 └── state.json         # Remembered window size, hidden levels, last quiz (created at runtime)
 ```
