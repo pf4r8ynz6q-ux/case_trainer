@@ -3,9 +3,9 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 from casetrainer import core
+from casetrainer.refdata import (GUIDE_TITLE, case_tag, load_reference, parse_guide,
+                                 row_matches, split_marked)
 from desktop.guide import GuidePage
-from casetrainer.refdata import (GUIDE_TITLE, case_tag, load_reference, parse_guide, row_matches,
-                     split_marked)
 
 EXAMPLE_LINES = 8
 TAB_PAD = 14  # horizontal padding inside every tab button

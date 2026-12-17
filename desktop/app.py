@@ -3,11 +3,10 @@ import tkinter as tk
 import tkinter.font as tkf
 from tkinter import messagebox, ttk
 
-from casetrainer import core
-from casetrainer import engine
+from casetrainer import core, engine
 from casetrainer.engine import DAILY, LEVEL_NAMES, OTHER, level_rank
-from desktop.reference import ReferenceWindow
 from casetrainer.refdata import reference_target
+from desktop.reference import ReferenceWindow
 from desktop.results import Results
 from desktop.settings import SettingsDialog
 from desktop.theme import LIGHT, apply_theme

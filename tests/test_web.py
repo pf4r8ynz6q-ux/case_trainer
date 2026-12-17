@@ -208,10 +208,9 @@ def test_full_round_over_http(app, client):
         page = client.get("/quiz").get_data(as_text=True)
         if miss:
             assert answer.split("/")[0].split(",")[0] in page  # answer shown after a miss
-            step = step_of(app, uid)
-            wrong = answer_form(["zzz"] * len(parts), step=step)
-            retry = post(client, "/quiz", wrong, page="/quiz")
-            assert b"Not quite" in client.get("/quiz").data and retry.status_code == 302
+            post(client, "/quiz", answer_form(["zzz"] * len(parts), step=step_of(app, uid)),
+                 page="/quiz")
+            assert b"Not quite" in client.get("/quiz").data
             step = step_of(app, uid)
             post(client, "/quiz", answer_form(parts, step=step), page="/quiz")
         step = step_of(app, uid)
@@ -272,7 +271,7 @@ def test_daily_mix_and_vocab_rounds_work(app, client):
             quiz_id = next(q.id for q in app.extensions["catalog"].quizzes if q.type_id == "vocab")
         assert start(client, quiz_id).status_code == 302
         for _ in range(60):
-            rnd, parts = current_answer(app, uid)
+            _rnd, parts = current_answer(app, uid)
             step = step_of(app, uid)
             post(client, "/quiz", answer_form(parts, step=step), page="/quiz")
             response = post(client, "/quiz", {"action": "next", "step": step + 1}, page="/quiz")

@@ -21,8 +21,9 @@ class ReferenceData:  # pylint: disable=too-few-public-methods
         self.title, self.tables, self.tips = (
             refdata.load_reference(core.read_ini(ini)) if ini.exists()
             else ("Reference", [], []))
-        guide = folder / "guide.txt"
-        self.topics = refdata.parse_guide(guide.read_text("utf-8")) if guide.exists() else []
+        guide_file = folder / "guide.txt"
+        self.topics = (refdata.parse_guide(guide_file.read_text("utf-8"))
+                       if guide_file.exists() else [])
         self.tab_titles = [table["title"] for table in self.tables]
         if self.tips:
             self.tab_titles.append("Quick rules")
@@ -118,8 +119,8 @@ def show_tab(tab):
 # ---------- guide ----------
 def topic_index(name):
     """Index of the first guide topic whose title starts with ``name`` (default 0)."""
-    for idx, topic in enumerate(data().topics):
-        if name and topic["title"].lower().startswith(name.lower()):
+    for idx, item in enumerate(data().topics):
+        if name and item["title"].lower().startswith(name.lower()):
             return idx
     return 0
 

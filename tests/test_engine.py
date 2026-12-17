@@ -53,8 +53,9 @@ def play(rnd, plan):
 
 def test_engine_has_no_gui_imports():
     """casetrainer.engine and casetrainer.core must work on a server without Tkinter."""
-    code = (f"import sys; sys.path.insert(0, {str(core.BASE)!r}); from casetrainer import engine, core; "
-            "core.load_plugins(); assert 'tkinter' not in sys.modules, 'tkinter was imported'")
+    code = (f"import sys; sys.path.insert(0, {str(core.BASE)!r}); "
+            "from casetrainer import engine, core; core.load_plugins(); "
+            "assert 'tkinter' not in sys.modules, 'tkinter was imported'")
     done = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True,
                           check=False)
     assert done.returncode == 0, done.stderr

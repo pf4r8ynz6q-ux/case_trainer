@@ -1,7 +1,13 @@
 """The quizzes the site offers: discovered once, instantiated fresh for every round."""
+from functools import lru_cache
+
 from casetrainer import core
 
-_plugins_loaded = False
+
+@lru_cache(maxsize=None)
+def _load_plugins_once():
+    """Register the quiz types of the plugins folder (the first call does it, later ones not)."""
+    core.load_plugins()
 
 
 class Catalog:
@@ -14,10 +20,7 @@ class Catalog:
 
     def __init__(self, cfg):
         """Load the plugins (once per process) and discover the content files."""
-        global _plugins_loaded  # pylint: disable=global-statement
-        if not _plugins_loaded:
-            core.load_plugins()
-            _plugins_loaded = True
+        _load_plugins_once()
         self.cfg = cfg
         self.quizzes, self.errors = core.discover(cfg)
         self.by_id = {quiz.id: quiz for quiz in self.quizzes}
