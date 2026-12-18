@@ -8,16 +8,18 @@ what ``repo.py`` is written for.
 Settings come from the environment (see ``settings_from_environment``). The API token is only
 ever sent in the Authorization header; it is not put in errors or logs.
 """
+import http.client
 import json
 import os
+import threading
 import time
-import urllib.error
-import urllib.request
+import urllib.parse
 
 API = "https://api.cloudflare.com/client/v4"
 TIMEOUT = 20  # seconds per request
 TRIES = 3  # reads are tried this often when D1 or the network hiccups
 READ_WORDS = ("select", "pragma", "with")
+IDLE_LIMIT = 4  # a connection unused for longer is dropped, not reused (the server may have closed it)
 
 
 class D1Error(RuntimeError):
@@ -82,10 +84,13 @@ class D1Client:
 
     def __init__(self, account, database, token, api=API):
         """``token`` is a Cloudflare API token that may edit this D1 database."""
-        self.url = f"{api}/accounts/{account}/d1/database/{database}/query"
-        self.token = token
-        if not self.url.startswith(("https://", "http://127.0.0.1", "http://localhost")):
+        url = f"{api}/accounts/{account}/d1/database/{database}/query"
+        if not url.startswith(("https://", "http://127.0.0.1", "http://localhost")):
             raise ValueError("The D1 API address must be https")
+        self.url = url
+        self.parts = urllib.parse.urlsplit(url)
+        self.token = token
+        self._local = threading.local()  # one open connection per thread
 
     def query(self, sql, params=()):
         """Run one statement and return its rows as a list of ``Row``."""
@@ -100,31 +105,68 @@ class D1Client:
         rows = self.query(sql, params)
         return rows[0] if rows else None
 
+    def _connection(self):
+        """This thread's open connection to the API, or a new one (kept for the next query)."""
+        held = getattr(self._local, "held", None)
+        if held and time.monotonic() - held[1] <= IDLE_LIMIT:
+            return held[0], True
+        self._drop()
+        connect = (http.client.HTTPSConnection if self.parts.scheme == "https"
+                   else http.client.HTTPConnection)
+        return connect(self.parts.netloc, timeout=TIMEOUT), False
+
+    def _drop(self):
+        """Close this thread's connection."""
+        held = getattr(self._local, "held", None)
+        self._local.held = None
+        if held:
+            held[0].close()
+
+    def _post(self, body, read_only):
+        """One POST; (status, bytes). A stale reused connection is retried once, reads only."""
+        headers = {"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"}
+        for fresh_try in (False, True):
+            conn, reused = self._connection()
+            try:
+                conn.request("POST", self.parts.path, body, headers)
+                reply = conn.getresponse()
+                data = reply.read()
+            except (OSError, http.client.HTTPException):
+                self._drop()
+                if not (reused and read_only) or fresh_try:
+                    raise
+                continue
+            if reply.will_close:
+                conn.close()
+                self._local.held = None
+            else:
+                self._local.held = (conn, time.monotonic())
+            return reply.status, data
+        raise OSError("not reached")  # keeps the function total
+
     def _send(self, body, read_only):
         """POST a request; try again on rate limits, and on server or network trouble if safe."""
-        request = urllib.request.Request(
-            self.url, data=body, method="POST",
-            headers={"Authorization": f"Bearer {self.token}",
-                     "Content-Type": "application/json"})
         for attempt in range(1, TRIES + 1):
             try:
-                with urllib.request.urlopen(request, timeout=TIMEOUT) as reply:
-                    return self._checked(json.load(reply), reply.status)
-            except urllib.error.HTTPError as error:
-                retry = error.code == 429 or (read_only and error.code >= 500)
-                if not retry or attempt == TRIES:
-                    raise D1Error(_message(self._json(error), error.code)) from None
-            except (urllib.error.URLError, TimeoutError, ConnectionError):
+                status, data = self._post(body, read_only)
+            except (OSError, http.client.HTTPException):  # includes timeouts
                 if not read_only or attempt == TRIES:  # a write may or may not have happened
                     raise D1Error("D1 could not be reached") from None
+            else:
+                payload = self._json(data)
+                if status < 400:
+                    return self._checked(payload, status)
+                retry = status == 429 or (read_only and status >= 500)
+                if not retry or attempt == TRIES:
+                    raise D1Error(_message(payload, status))
             time.sleep(0.4 * attempt)
         raise D1Error("D1 request failed")  # not reached; keeps the function total
 
     @staticmethod
-    def _json(error):
-        """The JSON body of an error reply, or {}."""
+    def _json(data):
+        """The JSON body of a reply, or {}."""
         try:
-            return json.load(error)
+            return json.loads(data)
         except ValueError:
             return {}
 
@@ -140,7 +182,7 @@ class D1Connection:
     """The few ``sqlite3.Connection`` methods ``repo.py`` calls, on top of ``D1Client``."""
 
     def __init__(self, client):
-        """Use one client (it holds no connection, so sharing it between requests is fine)."""
+        """Use one client (it keeps one connection per thread, so sharing it is fine)."""
         self.client = client
 
     def execute(self, sql, params=()):

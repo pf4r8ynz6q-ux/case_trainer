@@ -149,3 +149,31 @@ def test_admin_tool_works_on_d1(fake, monkeypatch, capsys):
     assert "bob" in capsys.readouterr().out
     assert sqlite3.connect(fake.path).execute(
         "SELECT email_verified FROM users").fetchone()[0] == 1
+
+
+def test_one_connection_serves_many_queries(fake):
+    """Queries from one thread share a connection (no new TLS handshake for each)."""
+    fake.client.query("CREATE TABLE t (a INTEGER)")
+    for number in range(5):
+        fake.client.query("INSERT INTO t VALUES (?)", (number,))
+    assert len(fake.requests) == 6 and fake.connections == 1
+
+
+def test_a_dead_connection_is_replaced_for_reads_but_a_write_is_not_repeated(fake):
+    """A stale kept connection costs a read one retry; a write reports the failure."""
+    fake.client.query("CREATE TABLE t (a INTEGER)")
+    fake.client._local.held[0].sock.close()  # pylint: disable=protected-access
+    assert fake.client.query("SELECT count(*) AS n FROM t")[0]["n"] == 0
+    fake.client._local.held[0].sock.close()  # pylint: disable=protected-access
+    with pytest.raises(d1.D1Error):
+        fake.client.query("INSERT INTO t VALUES (1)")
+    assert fake.client.query("SELECT count(*) AS n FROM t")[0]["n"] == 0
+
+
+def test_an_idle_connection_is_not_reused(fake, monkeypatch):
+    """After a pause the client starts a new connection instead of trusting the old one."""
+    fake.client.query("CREATE TABLE t (a INTEGER)")
+    real = time.monotonic
+    monkeypatch.setattr(time, "monotonic", lambda: real() + d1.IDLE_LIMIT + 1)
+    fake.client.query("SELECT 1")
+    assert fake.connections == 2

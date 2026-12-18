@@ -6,10 +6,21 @@ client code. It cannot show how Cloudflare's own service behaves.
 import json
 import sqlite3
 import threading
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ACCOUNT, DATABASE, TOKEN = "acc123", "db456", "secret-token"
 PATH = f"/accounts/{ACCOUNT}/d1/database/{DATABASE}/query"
+
+
+class _CountingServer(ThreadingHTTPServer):
+    """Counts the connections it accepts."""
+    owner = None
+    daemon_threads = True
+
+    def get_request(self):
+        """Accept a connection and count it."""
+        self.owner.connections += 1
+        return super().get_request()
 
 
 class FakeD1:
@@ -20,8 +31,10 @@ class FakeD1:
         self.db_path = db_path
         self.failures = []  # HTTP statuses to answer with first, one per request
         self.requests = []  # (path, authorization header, body) of every request
+        self.connections = 0  # TCP connections accepted
         handler = self._handler()
-        self.server = HTTPServer(("127.0.0.1", 0), handler)
+        self.server = _CountingServer(("127.0.0.1", 0), handler)
+        self.server.owner = self
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
 
@@ -42,6 +55,8 @@ class FakeD1:
 
         class Handler(BaseHTTPRequestHandler):
             """Answers POSTs like D1's /query endpoint."""
+            protocol_version = "HTTP/1.1"  # keep-alive, as Cloudflare does
+            wbufsize = 65536  # headers and body leave in one packet (no delayed-ACK stall)
 
             def log_message(self, *_args):
                 """Keep the test output quiet."""
