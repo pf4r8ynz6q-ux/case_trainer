@@ -5,7 +5,7 @@ import re
 import struct
 from pathlib import Path
 
-import pytest  # pylint: disable=import-error
+import pytest  # pyright: ignore[reportMissingImports]  # pylint: disable=import-error
 
 from casetrainer import engine
 from web import db as web_db
@@ -377,7 +377,7 @@ def test_check_answers_with_the_page_and_two_database_statements(app, client, mo
     _, parts = current_answer(app, uid)
     seen = []
 
-    class Spy:  # pylint: disable=too-few-public-methods  (notes each statement, passes it on)
+    class Spy:  # pylint: disable=too-few-public-methods
         """A connection that records the kind of each statement."""
         def __init__(self, conn):
             self.conn = conn
@@ -487,7 +487,7 @@ def test_login_and_registration_need_a_genuine_answer(app, client, guarded):
     assert asked[-1] == ("secret", "tok", "127.0.0.1")
 
 
-def test_login_is_refused_without_an_answer_and_counts_no_failure(app, client, guarded):
+def test_login_is_refused_without_an_answer_and_counts_no_failure(client, guarded):
     """A bot that skips the check gets a 400 and does not use up the user's lockout allowance."""
     verdict, _ = guarded
     register_with = {"username": "bob", "password": PASSWORD, "confirm": PASSWORD,
@@ -502,13 +502,13 @@ def test_login_is_refused_without_an_answer_and_counts_no_failure(app, client, g
     assert ok.status_code == 302 and "/quizzes" in ok.headers["Location"]
 
 
-def test_static_files_and_palette_do_not_touch_the_database(app, client, monkeypatch):
+def test_static_files_and_palette_do_not_touch_the_database(client, monkeypatch):
     """Every page loads them, so a logged-in visitor must not cost a user lookup each time."""
     register(client)
     asked = []
     real = web_db.open_backend
 
-    class Spy:  # pylint: disable=too-few-public-methods  (notes each statement, passes it on)
+    class Spy:  # pylint: disable=too-few-public-methods
         """A connection that records statements."""
         def __init__(self, conn):
             self.conn = conn

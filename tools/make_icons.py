@@ -6,7 +6,10 @@ The icons are plain squares: iOS and Android round or mask them themselves.
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+try:
+    from PIL import Image, ImageDraw, ImageFont  # type: ignore[import-not-found]
+except ImportError:
+    sys.exit("Pillow is required: install it with 'python -m pip install Pillow'")
 
 OUT = Path(__file__).resolve().parent.parent / "web" / "static" / "icons"
 SIZES = {"icon-192.png": 192, "icon-512.png": 512, "apple-touch-icon.png": 180}
