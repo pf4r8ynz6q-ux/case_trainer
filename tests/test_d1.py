@@ -177,3 +177,18 @@ def test_an_idle_connection_is_not_reused(fake, monkeypatch):
     monkeypatch.setattr(time, "monotonic", lambda: real() + d1.IDLE_LIMIT + 1)
     fake.client.query("SELECT 1")
     assert fake.connections == 2
+
+
+def test_init_adds_new_user_columns_to_an_older_d1_database(fake):
+    """A D1 database made before a column existed gets it on the next start."""
+    old = db.SCHEMA.replace(",\n    colorblind INTEGER NOT NULL DEFAULT 0", "")
+    assert "colorblind" not in old
+    conn = sqlite3.connect(fake.path)
+    conn.executescript(old)
+    conn.close()
+    config = {"D1": fake.settings}
+    db.init_backend(config)
+    db.init_backend(config)  # a second start changes nothing
+    columns = [row["name"] for row in db.open_backend(config).execute(
+        "PRAGMA table_info(users)").fetchall()]
+    assert columns.count("colorblind") == 1

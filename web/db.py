@@ -137,3 +137,7 @@ def init_backend(config):
     for statement in (SCHEMA + INDEXES).split(";"):
         if statement.strip():
             conn.execute(statement.strip())
+    have = {row["name"] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
+    for name, definition in NEW_USER_COLUMNS:  # a database made by an older version
+        if name not in have:
+            conn.execute(f"ALTER TABLE users ADD COLUMN {name} {definition}")
