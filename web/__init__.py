@@ -13,7 +13,7 @@ from flask import Flask, render_template
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from casetrainer import core
-from web import (account, auth, d1, db, mailer, mailing, quiz, recover, reference, security,
+from web import (account, auth, d1, db, mailer, mailing, quiz, recover, reference, pwa, security,
                  turnstile, twofactor)
 from web.catalog import Catalog
 
@@ -120,6 +120,7 @@ def create_app(overrides=None):
         app.register_blueprint(blueprint)
 
     app.add_url_rule("/palette.css", "palette_css", reference.palette_css)
+    app.add_url_rule("/manifest.webmanifest", "manifest", pwa.manifest)
     _version_addresses(app)
 
     @app.get("/")

@@ -2,8 +2,10 @@
 import hashlib
 import json
 import re
+import struct
+from pathlib import Path
 
-import pytest  # pyright: ignore[reportMissingImports]  # pylint: disable=import-error
+import pytest  # pylint: disable=import-error
 
 from casetrainer import engine
 from web import db as web_db
@@ -375,7 +377,7 @@ def test_check_answers_with_the_page_and_two_database_statements(app, client, mo
     _, parts = current_answer(app, uid)
     seen = []
 
-    class Spy:  # pylint: disable=too-few-public-methods
+    class Spy:  # pylint: disable=too-few-public-methods  (notes each statement, passes it on)
         """A connection that records the kind of each statement."""
         def __init__(self, conn):
             self.conn = conn
@@ -485,7 +487,7 @@ def test_login_and_registration_need_a_genuine_answer(app, client, guarded):
     assert asked[-1] == ("secret", "tok", "127.0.0.1")
 
 
-def test_login_is_refused_without_an_answer_and_counts_no_failure(client, guarded):
+def test_login_is_refused_without_an_answer_and_counts_no_failure(app, client, guarded):
     """A bot that skips the check gets a 400 and does not use up the user's lockout allowance."""
     verdict, _ = guarded
     register_with = {"username": "bob", "password": PASSWORD, "confirm": PASSWORD,
@@ -500,13 +502,13 @@ def test_login_is_refused_without_an_answer_and_counts_no_failure(client, guarde
     assert ok.status_code == 302 and "/quizzes" in ok.headers["Location"]
 
 
-def test_static_files_and_palette_do_not_touch_the_database(client, monkeypatch):
+def test_static_files_and_palette_do_not_touch_the_database(app, client, monkeypatch):
     """Every page loads them, so a logged-in visitor must not cost a user lookup each time."""
     register(client)
     asked = []
     real = web_db.open_backend
 
-    class Spy:  # pylint: disable=too-few-public-methods
+    class Spy:  # pylint: disable=too-few-public-methods  (notes each statement, passes it on)
         """A connection that records statements."""
         def __init__(self, conn):
             self.conn = conn
@@ -531,3 +533,31 @@ def test_an_error_is_never_cached_for_a_year(client):
     response = client.get("/static/nope.css?v=abcdef1234")
     assert response.status_code == 404
     assert "immutable" not in response.headers.get("Cache-Control", "")
+
+
+def test_the_site_is_installable(client):
+    """A manifest with icons that exist, and the tags iPhone and Android look for."""
+    manifest = client.get("/manifest.webmanifest")
+    assert manifest.status_code == 200
+    assert manifest.headers["Content-Type"].startswith("application/manifest+json")
+    data = manifest.get_json()
+    assert data["display"] == "standalone" and data["start_url"] == "/quizzes"
+    assert {icon["sizes"] for icon in data["icons"]} == {"192x192", "512x512"}
+    for icon in data["icons"]:
+        assert client.get(icon["src"]).status_code == 200, icon["src"]
+    html = client.get("/login").get_data(as_text=True)
+    for needle in ('rel="manifest"', 'rel="apple-touch-icon"', "apple-mobile-web-app-capable",
+                   "mobile-web-app-capable", "viewport-fit=cover"):
+        assert needle in html, needle
+    touch = re.search(r'rel="apple-touch-icon" href="([^"]+)"', html).group(1)
+    assert client.get(touch).status_code == 200
+
+
+def test_icons_are_square_png_of_the_stated_sizes():
+    """The generated icons match what the manifest promises (tools/make_icons.py)."""
+    folder = Path(__file__).resolve().parent.parent / "web" / "static" / "icons"
+    for name, size in (("icon-192.png", 192), ("icon-512.png", 512),
+                       ("apple-touch-icon.png", 180)):
+        header = (folder / name).read_bytes()[:24]
+        assert header[:8] == b"\x89PNG\r\n\x1a\n", name
+        assert struct.unpack(">II", header[16:24]) == (size, size), name

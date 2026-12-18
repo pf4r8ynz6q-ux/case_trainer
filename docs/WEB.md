@@ -202,6 +202,15 @@ year. `/palette.css?v=...` is cached in the same way by the Worker (custom domai
 Cache API does nothing on `*.workers.dev`). The container still has its own copy of the files as
 a fallback. Test with `node --test tests/worker_static.test.mjs`.
 
+## Installing the site as an app
+
+`/manifest.webmanifest` (web/pwa.py) plus the icons in `web/static/icons/` (drawn by
+`python tools/make_icons.py`) make the site installable. iPhone / iPad: Safari, Share, **Add to
+Home Screen**. Android and desktop Chrome: menu, **Install app**. It then opens in its own window
+without browser controls and starts at `/quizzes`. There is no service worker on purpose (no
+offline copies that could go stale after a deploy). iOS has no back button in this mode, so use
+the in-page menu and "Back to menu". To change the icon, edit `tools/make_icons.py` and run it.
+
 ## Logs, housekeeping and backups
 
 - **Logs:** `observability` in `wrangler.jsonc` turns on Workers Logs (dashboard: Workers & Pages,

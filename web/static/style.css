@@ -13,22 +13,22 @@
 }
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0b1a17; --glow: rgba(47, 163, 107, .18); --card: #12251f; --edge: #223a32;
-  --fg: #e9f1ec; --muted: #9db3a8; --accent: #5fd3a8; --accent-hover: #86e3c0;
-  --accent-soft: #14342b; --on-accent: #06231a; --field: #0d1d19; --button: #1b332b;
-  --button-hover: #234339; --ok-bg: #12301f; --ok-fg: #5fd38a; --bad-bg: #3a1a1d;
-  --bad-fg: #ff8a84; --warn: #f0b429; --track: #1f362e; --zebra: #15291f;
-  --top-bg: rgba(18, 37, 31, .88); --shadow: 0 0 0 1px rgba(255, 255, 255, .03);
+  --bg: #112721; --glow: rgba(47, 163, 107, .18); --card: #1a352d; --edge: #2d4d42;
+  --fg: #e9f1ec; --muted: #a9c0b4; --accent: #5fd3a8; --accent-hover: #86e3c0;
+  --accent-soft: #1d4a3c; --on-accent: #06231a; --field: #122a24; --button: #24443a;
+  --button-hover: #2e5548; --ok-bg: #1a4a30; --ok-fg: #5fd38a; --bad-bg: #4a2327;
+  --bad-fg: #ff8a84; --warn: #f0b429; --track: #2d4d42; --zebra: #1f3d34;
+  --top-bg: rgba(26, 53, 45, .88); --shadow: 0 0 0 1px rgba(255, 255, 255, .03);
 }
 @media (prefers-color-scheme: dark) {  /* visitors who are not logged in follow their device */
   :root:not([data-theme]) {
     color-scheme: dark;
-    --bg: #0b1a17; --glow: rgba(47, 163, 107, .18); --card: #12251f; --edge: #223a32;
-    --fg: #e9f1ec; --muted: #9db3a8; --accent: #5fd3a8; --accent-hover: #86e3c0;
-    --accent-soft: #14342b; --on-accent: #06231a; --field: #0d1d19; --button: #1b332b;
-    --button-hover: #234339; --ok-bg: #12301f; --ok-fg: #5fd38a; --bad-bg: #3a1a1d;
-    --bad-fg: #ff8a84; --warn: #f0b429; --track: #1f362e; --zebra: #15291f;
-    --top-bg: rgba(18, 37, 31, .88); --shadow: 0 0 0 1px rgba(255, 255, 255, .03);
+    --bg: #112721; --glow: rgba(47, 163, 107, .18); --card: #1a352d; --edge: #2d4d42;
+    --fg: #e9f1ec; --muted: #a9c0b4; --accent: #5fd3a8; --accent-hover: #86e3c0;
+    --accent-soft: #1d4a3c; --on-accent: #06231a; --field: #122a24; --button: #24443a;
+    --button-hover: #2e5548; --ok-bg: #1a4a30; --ok-fg: #5fd38a; --bad-bg: #4a2327;
+    --bad-fg: #ff8a84; --warn: #f0b429; --track: #2d4d42; --zebra: #1f3d34;
+    --top-bg: rgba(26, 53, 45, .88); --shadow: 0 0 0 1px rgba(255, 255, 255, .03);
   }
 }
 * { box-sizing: border-box; }
@@ -225,8 +225,10 @@ input.answer { font-size: 1.3rem; width: auto; min-width: 9rem; min-height: 3.1r
 button.char { min-width: 2.75rem; min-height: 2.75rem; padding: .2rem .7rem; font-size: 1.1rem; }
 .feedback { margin-top: 1.2rem; padding: .85rem 1.1rem; border-radius: 10px;
   border-left: 4px solid currentColor; }
-.feedback.ok { background: var(--ok-bg); color: var(--ok-fg); }
-.feedback.bad { background: var(--bad-bg); color: var(--bad-fg); }
+/* the headline text itself starts with a check mark or a cross (engine.py), and the thick left
+   edge repeats it, so the result never depends on colour alone */
+.feedback.ok { background: var(--ok-bg); color: var(--ok-fg); border-left: 5px solid currentColor; }
+.feedback.bad { background: var(--bad-bg); color: var(--bad-fg); border-left: 5px solid currentColor; }
 .feedback .headline { font-size: 1.25rem; font-weight: 700; margin: 0; }
 .feedback .detail { margin: .35rem 0 0; white-space: pre-line; color: var(--fg); }
 
@@ -453,8 +455,6 @@ table.guide-table tbody tr:nth-child(odd):not([class*="case-"]) { background: no
   --tile-bg: linear-gradient(135deg, #2f84c4, #145b91); }
 [data-cb="1"] details.shelf[data-level="b1"] {
   --tile-bg: linear-gradient(135deg, #c2500a, #8f3a00); }
-[data-cb="1"] .feedback.ok .headline::before { content: "\2713\00a0"; }
-[data-cb="1"] .feedback.bad .headline::before { content: "\2717\00a0"; }
 [data-cb="1"] .swatch { border-radius: 4px 99px 99px 4px; }
 [data-cb="1"] .swatch, [data-cb="1"] tr[class*="case-"] > :first-child {
   border-left: 6px solid var(--fg); }
@@ -477,4 +477,9 @@ h1[tabindex="-1"]:focus { outline: none; }  /* the account page parks focus here
   .stats .scroll th { font-size: .78rem; }
   .stats .scroll td:first-child { overflow-wrap: anywhere; hyphens: auto; }
   .stats .scroll td:has(meter), .stats .scroll th:empty { display: none; }
+}
+
+/* opened from the home screen: keep clear of the home indicator */
+@media (display-mode: standalone) {
+  body { padding-bottom: env(safe-area-inset-bottom); }
 }
