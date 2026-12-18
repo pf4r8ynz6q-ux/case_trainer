@@ -2,7 +2,7 @@
 {% block title %}Reference{% endblock %}
 {% block main_class %}wide{% endblock %}
 {% block body %}
-<section class="refpage">
+<section class="refpage{{ ' tabled' if table }}">
   <div class="ref-top">
     <h1>{{ ref.title }}</h1>
     <p class="legend" aria-label="Colour key">

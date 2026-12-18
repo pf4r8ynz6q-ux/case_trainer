@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ view.title }}{% endblock %}
 {% block main_class %}quiz-page{% endblock %}
+{% block body_class %}quiz-mode{% endblock %}
 {% block body %}
 <div class="split">
 <section class="quiz">
@@ -8,7 +9,7 @@
     <h1>{{ view.title }}</h1>
     <span class="muted">{{ view.progress }}</span>
   </div>
-  {% if view.description %}<p class="muted small">{{ view.description }}</p>{% endif %}
+  {% if view.description %}<p class="muted small quiz-desc">{{ view.description }}</p>{% endif %}
   <progress max="{{ view.total }}" value="{{ view.position }}"></progress>
 
   <form method="post" class="card" autocomplete="off">
@@ -58,9 +59,10 @@
               data-confirm="Leave this round? Your progress will not be saved.">Back to menu</button>
     </div>
   </form>
-  <p class="muted small">Press Enter to check, and again to continue.</p>
+  <p class="muted small kbd-hint">Press Enter to check, and again to continue.</p>
 </section>
-<aside id="ref-panel" class="ref-panel" hidden aria-label="Reference">
+<div id="ref-backdrop" class="backdrop" hidden></div>
+<aside id="ref-panel" class="ref-panel" hidden aria-label="Reference" tabindex="-1">
   <div class="panel-bar"><strong>Reference</strong><button type="button" class="quiet" id="ref-close">Close</button></div>
   <div class="ref-body"></div>
 </aside>
