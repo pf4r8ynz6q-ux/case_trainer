@@ -23,6 +23,7 @@
   "vars": {
     "CT_BASE_URL": "https://sinknuckle.org",
     "CT_D1_ACCOUNT_ID": "50408559017d83679539b9a52b0b80fd",
+    "CT_D1_API": "http://d1.worker",
     "CT_D1_DATABASE_ID": "c0382858-b132-4a2b-b16b-b23bf523271c",
     "CT_MAIL_FROM": "noreply@admin.sinknuckle.org",
     "CT_PROXY": "1",
@@ -48,6 +49,7 @@
     "vars": {
       "CT_BASE_URL": "https://sinknuckle.org",
       "CT_D1_ACCOUNT_ID": "50408559017d83679539b9a52b0b80fd",
+      "CT_D1_API": "http://d1.worker",
       "CT_D1_DATABASE_ID": "276e5da1-a0d3-4492-9977-007b6c9886de",
       "CT_MAIL_FROM": "noreply@admin.sinknuckle.org",
     "CT_PROXY": "1",

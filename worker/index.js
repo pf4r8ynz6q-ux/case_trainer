@@ -51,7 +51,10 @@ export default {
     // so it is sent again, after a pause, up to RETRIES times (the body is kept for that).
     const body = ["GET", "HEAD"].includes(request.method) ? null : await request.arrayBuffer();
     const send = () => getContainer(env.CASE_TRAINER).fetch(
-      new Request(request.url, { method: request.method, headers, body }));
+      // redirect "manual": the site's redirects (after login, after Start) must reach the
+      // browser, which then moves to the new address; following them here would leave the
+      // browser on the old address with the new page.
+      new Request(request.url, { method: request.method, headers, body, redirect: "manual" }));
     let failure;
     for (let attempt = 0; attempt <= RETRIES; attempt += 1) {
       try {

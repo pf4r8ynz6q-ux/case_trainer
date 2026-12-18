@@ -12,7 +12,7 @@
   {% if view.description %}<p class="muted small quiz-desc">{{ view.description }}</p>{% endif %}
   <progress max="{{ view.total }}" value="{{ view.position }}"></progress>
 
-  <form method="post" class="card" autocomplete="off">
+  <form method="post" action="{{ url_for('quiz.answer') }}" class="card" autocomplete="off">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <input type="hidden" name="step" value="{{ step }}">
     {% if view.instructions %}<p class="muted">{{ view.instructions }}</p>{% endif %}
