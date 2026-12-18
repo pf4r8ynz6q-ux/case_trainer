@@ -31,3 +31,8 @@ test("everything else goes to the container", async () => {
   assert.equal(await serveStatic(get("/static/style.css", "POST"), env), null);
   assert.equal(await serveStatic(get("/static/style.css"), {}), null); // no ASSETS binding
 });
+
+test("a failing asset lookup falls back to the container instead of failing the page", async () => {
+  const broken = { ASSETS: { fetch: async () => { throw new Error("boom"); } } };
+  assert.equal(await serveStatic(get("/static/style.css?v=1"), broken), null);
+});

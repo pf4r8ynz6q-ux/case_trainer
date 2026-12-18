@@ -81,6 +81,7 @@ def log_in(user):
     session.permanent = True
 
 
+NO_LOGIN_NEEDED = ("static", "palette_css")  # the same for everyone: no database lookup
 QUIZ_ENDPOINTS = ("quiz.play", "quiz.answer")  # pages that read the round in progress
 
 
@@ -88,7 +89,7 @@ def load_user():
     """before_request: put the logged-in user (or None) on ``g``."""
     g.user = None
     uid = session.get("uid")
-    if uid is None:
+    if uid is None or request.endpoint in NO_LOGIN_NEEDED:
         return
     repo = get_repo()
     quiz_page = request.endpoint in QUIZ_ENDPOINTS

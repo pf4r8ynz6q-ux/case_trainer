@@ -498,3 +498,36 @@ def test_login_is_refused_without_an_answer_and_counts_no_failure(client, guarde
     ok = post(client, "/login", {"username": "bob", "password": PASSWORD,
                                  "cf-turnstile-response": "tok"})
     assert ok.status_code == 302 and "/quizzes" in ok.headers["Location"]
+
+
+def test_static_files_and_palette_do_not_touch_the_database(client, monkeypatch):
+    """Every page loads them, so a logged-in visitor must not cost a user lookup each time."""
+    register(client)
+    asked = []
+    real = web_db.open_backend
+
+    class Spy:  # pylint: disable=too-few-public-methods
+        """A connection that records statements."""
+        def __init__(self, conn):
+            self.conn = conn
+
+        def execute(self, sql, *args):
+            """Record, then run."""
+            asked.append(sql)
+            return self.conn.execute(sql, *args)
+
+        def __getattr__(self, name):
+            return getattr(self.conn, name)
+
+    monkeypatch.setattr(web_db, "open_backend", lambda config: Spy(real(config)))
+    assert client.get("/static/style.css").status_code == 200
+    assert client.get("/palette.css").status_code == 200
+    assert not asked
+    assert client.get("/quizzes").status_code == 200 and asked  # pages still look the user up
+
+
+def test_an_error_is_never_cached_for_a_year(client):
+    """A missing versioned file answers 404 without the one-year header."""
+    response = client.get("/static/nope.css?v=abcdef1234")
+    assert response.status_code == 404
+    assert "immutable" not in response.headers.get("Cache-Control", "")

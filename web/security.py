@@ -36,7 +36,7 @@ def add_headers(response):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "same-origin"
     response.headers["X-Frame-Options"] = "DENY"
-    if request.endpoint in VERSIONED and request.args.get("v"):
+    if request.endpoint in VERSIONED and request.args.get("v") and response.status_code == 200:
         # the address holds a hash of the content, so a changed file has a new address
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     elif request.endpoint != "static":

@@ -17,7 +17,13 @@ export async function serveStatic(request, env) {
   if (!env.ASSETS || !url.pathname.startsWith(PREFIX) || !["GET", "HEAD"].includes(method)) {
     return null;
   }
-  const asset = await env.ASSETS.fetch(new URL(url.pathname.slice(PREFIX.length - 1), url.origin));
+  let asset;
+  try {
+    asset = await env.ASSETS.fetch(new URL(url.pathname.slice(PREFIX.length - 1), url.origin));
+  } catch (error) {
+    console.error("static file lookup failed:", String((error && error.message) || error));
+    return null; // the container still has the file
+  }
   if (asset.status !== 200) return null;
   const response = new Response(asset.body, asset);
   response.headers.set("Cache-Control", url.searchParams.has("v") ? YEAR : SHORT);
