@@ -11,6 +11,11 @@ const FORWARDED = [
   "CT_SMTP_PASSWORD",
 ];
 
+const RETRIES = 3; // extra attempts when the container is not accepting connections yet
+const RETRY_PAUSE_MS = 1500; // pause before attempt n is n * this
+// Messages from the container library when nothing is listening yet (not when the site failed).
+const NOT_CONNECTED = /failed to connect|not running|not listening|connection refused|starting|port/i;
+
 export class CaseTrainerContainer extends Container {
   defaultPort = 8080; // gunicorn in the Dockerfile listens here
   sleepAfter = "20m"; // stop the container after 20 minutes without requests
@@ -32,6 +37,27 @@ export default {
     headers.set("X-Forwarded-Proto", "https");
     headers.set("X-Forwarded-Host", new URL(request.url).host);
     // One container serves everyone: all state is in D1, so it can be stopped and restarted.
-    return getContainer(env.CASE_TRAINER).fetch(new Request(request, { headers }));
+    // Right after a restart (a new deploy, or waking from sleep) the first connection can fail
+    // before gunicorn listens. A failure to connect means the request never reached the site,
+    // so it is sent again, after a pause, up to RETRIES times (the body is kept for that).
+    const body = ["GET", "HEAD"].includes(request.method) ? null : await request.arrayBuffer();
+    const send = () => getContainer(env.CASE_TRAINER).fetch(
+      new Request(request.url, { method: request.method, headers, body }));
+    let failure;
+    for (let attempt = 0; attempt <= RETRIES; attempt += 1) {
+      try {
+        return await send();
+      } catch (error) {
+        failure = error;
+        if (!NOT_CONNECTED.test(String((error && error.message) || error))) break;
+        await new Promise((resolve) => setTimeout(resolve, RETRY_PAUSE_MS * (attempt + 1)));
+      }
+    }
+    // Typically the container did not start (a missing secret, a wrong setting). The reason
+    // goes to the Worker's logs (dashboard: Observability, or `npx wrangler tail`); visitors
+    // see a plain page instead of Cloudflare's error 1101.
+    console.error("container request failed:", failure && (failure.stack || failure.message || failure));
+    return new Response("The site is not available right now. Please try again in a minute.",
+      { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "Retry-After": "30" } });
   },
 };
