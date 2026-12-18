@@ -468,3 +468,13 @@ table.guide-table tbody tr:nth-child(odd):not([class*="case-"]) { background: no
 
 .cf-turnstile { margin: .9rem 0; min-height: 65px; max-width: 100%; }
 h1[tabindex="-1"]:focus { outline: none; }  /* the account page parks focus here, off the forms */
+
+/* Statistics on a phone: the tables fit the screen instead of scrolling sideways. The bars go
+   (the percentages stay), which leaves room for the area names. */
+@media (max-width: 720px) {
+  .stats .scroll th, .stats .scroll td { padding: .45rem .35rem; font-size: .9rem;
+    overflow-wrap: break-word; }
+  .stats .scroll th { font-size: .78rem; }
+  .stats .scroll td:first-child { overflow-wrap: anywhere; hyphens: auto; }
+  .stats .scroll td:has(meter), .stats .scroll th:empty { display: none; }
+}

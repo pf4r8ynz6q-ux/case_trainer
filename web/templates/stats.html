@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Statistics{% endblock %}
 {% block body %}
-<section class="panel">
+<section class="panel stats">
   <h1>Statistics</h1>
   {% if not recent %}
   <p>Nothing to show yet. Finish a round and your results appear here.</p>
   {% else %}
   <h2>Your weakest and strongest areas</h2>
-  <table>
+  <div class="scroll"><table>
     <thead><tr><th>Area</th><th class="num">Answers</th><th class="num">Right</th><th></th><th class="num">Recent</th></tr></thead>
     <tbody>
     {% for row in areas %}
@@ -18,10 +18,10 @@
     <tr><td colspan="5" class="muted">Areas appear after a few answers each.</td></tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 
   <h2>Most repeated mistakes</h2>
-  <table>
+  <div class="scroll"><table>
     <thead><tr><th class="num">Times</th><th>You typed</th><th>Correct</th><th>Example</th></tr></thead>
     <tbody>
     {% for row in mistakes %}
@@ -30,10 +30,10 @@
     <tr><td colspan="4" class="muted">No mistakes recorded.</td></tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 
   <h2>Last 30 days</h2>
-  <table>
+  <div class="scroll"><table>
     <thead><tr><th>Day</th><th class="num">Answers</th><th class="num">Right</th><th></th></tr></thead>
     <tbody>
     {% for day, pct, total in days %}
@@ -41,10 +41,10 @@
         <td><meter min="0" max="100" low="60" high="80" optimum="100" value="{{ pct|round|int }}"></meter></td></tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 
   <h2>Latest rounds</h2>
-  <table>
+  <div class="scroll"><table>
     <thead><tr><th>When</th><th>Quiz</th><th class="num">Score</th></tr></thead>
     <tbody>
     {% for run in recent %}
@@ -52,7 +52,7 @@
         <td class="num">{{ run.score }}/{{ run.total }}</td></tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   {% endif %}
 </section>
 {% endblock %}
