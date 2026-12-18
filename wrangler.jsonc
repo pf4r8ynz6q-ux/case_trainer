@@ -14,7 +14,8 @@
   // D1 reached through the Worker (fast) instead of the REST API: needs the binding "DB" below
   // and "CT_D1_API": "http://d1.worker" in vars. Use the same database_id as CT_D1_DATABASE_ID.
   "d1_databases": [
-    { "binding": "DB", "database_name": "case-trainer", "database_id": "50408559017d83679539b9a52b0b80fd" }
+    { "binding": "DB", "database_name": "case-trainer",
+      "database_id": "c0382858-b132-4a2b-b16b-b23bf523271c" }
   ],
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CaseTrainerContainer"] }],
   // Optional: your own domain instead of the *.workers.dev address
