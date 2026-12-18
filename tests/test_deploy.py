@@ -71,3 +71,14 @@ def test_assets_are_the_flask_static_folder_and_the_worker_uses_the_binding():
     assert (ROOT / assets["directory"]).resolve() == (ROOT / "web" / "static").resolve()
     assert f"env.{assets['binding']}" in (ROOT / "worker" / "static.js").read_text("utf-8")
     assert assets.get("run_worker_first") is True  # else /static/ never reaches the Worker's code
+
+
+def test_cleanup_cron_observability_and_backup_script():
+    """The daily cleanup is scheduled and wired up, logs are sampled, backups stay out of git."""
+    config, source = wrangler(), worker_source()
+    assert config["triggers"]["crons"] and "async scheduled(" in source and "cleanUp(" in source
+    assert config["observability"]["enabled"] and config["observability"]["head_sampling_rate"] < 1
+    assert any(entry["binding"] == "DB" for entry in config["d1_databases"])
+    assert "backups/" in (ROOT / ".gitignore").read_text("utf-8").split()
+    script = (ROOT / "scripts" / "backup_d1.bat").read_text("utf-8")
+    assert "d1 export" in script and "--remote" in script

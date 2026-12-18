@@ -3,6 +3,7 @@
 // settings and secrets to it as environment variables, and forwards the request to port 8080.
 import { Container, ContainerProxy, getContainer } from "@cloudflare/containers";
 import { runStatement } from "./d1-bridge.js";
+import { cleanUp } from "./cleanup.js";
 import { serveStatic } from "./static.js";
 
 export { ContainerProxy }; // needed for the container to reach http://d1.worker (see below)
@@ -62,6 +63,14 @@ async function cachedPalette(request, ctx) {
 }
 
 export default {
+  // Daily housekeeping (cron trigger in wrangler.jsonc): D1 only, the container stays asleep.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(cleanUp(env.DB, Date.now() / 1000).then(
+      (removed) => console.log("cleanup:", JSON.stringify(removed)),
+      (error) => console.error("cleanup failed:", String((error && error.message) || error)),
+    ));
+  },
+
   async fetch(request, env, ctx) {
     const asset = await serveStatic(request, env); // CSS, JavaScript, images: no container needed
     if (asset) return asset;

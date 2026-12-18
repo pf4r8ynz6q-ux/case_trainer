@@ -202,6 +202,32 @@ year. `/palette.css?v=...` is cached in the same way by the Worker (custom domai
 Cache API does nothing on `*.workers.dev`). The container still has its own copy of the files as
 a fallback. Test with `node --test tests/worker_static.test.mjs`.
 
+## Logs, housekeeping and backups
+
+- **Logs:** `observability` in `wrangler.jsonc` turns on Workers Logs (dashboard: Workers & Pages,
+  case-trainer, Observability). `head_sampling_rate` 0.25 keeps a quarter of the requests, so a
+  flood cannot also become a big logging bill; use 1 while hunting a bug. Logs are billed like
+  other usage once past the included amount.
+- **Housekeeping:** a cron trigger runs `worker/cleanup.js` daily at 07:17 UTC. It deletes
+  login attempts older than two days, expired tokens and rounds abandoned for 30 days, through
+  the D1 binding, so the container stays asleep. Users and history are never touched. The
+  result is logged as `cleanup: {...}`. Test: `node --test tests/worker_cleanup.test.mjs`.
+- **Backups:** D1 keeps its own point-in-time history ("Time Travel"; how far back depends on
+  the plan, see `npx wrangler d1 time-travel info case-trainer`). For a copy of your own, run
+  `scripts\backup_d1.bat` (needs `npx wrangler login` once). The file has password hashes and
+  e-mail addresses: keep it private; `backups/` is in `.gitignore`.
+
+## Cost and abuse
+
+- Cloudflare's DDoS protection is automatic. For ordinary web floods the paid parts are the
+  Worker requests and D1 reads/writes that get through, so the first defences are the ones that
+  stop requests early: Turnstile, a rate-limiting rule on `/login`, `/register` and `/forgot`,
+  and Bot Fight Mode.
+- `max_instances: 1` caps the container at one instance, so its cost has an upper limit.
+- Set a spending limit: dashboard, Billing, **Spend Management**: a limit for Workers (and for
+  Durable Objects) that blocks new requests when reached (visitors then see error 1103), plus an
+  email alert at a lower amount. It is a safety net, not an exact maximum. Budget alerts only email.
+
 ## Turnstile
 
 Turnstile is Cloudflare's free check that a visitor is a person, without puzzles for most

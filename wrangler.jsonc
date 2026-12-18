@@ -17,6 +17,13 @@
     { "binding": "DB", "database_name": "case-trainer",
       "database_id": "c0382858-b132-4a2b-b16b-b23bf523271c" }
   ],
+  // CSS, JavaScript and images are served by the Worker itself (worker/static.js), not the container
+  "assets": { "directory": "./web/static", "binding": "ASSETS", "run_worker_first": true },
+  // Logs and request traces in the dashboard (Observability). Sampled so that a flood of requests
+  // cannot also become a large logging bill; set head_sampling_rate to 1 while debugging.
+  "observability": { "enabled": true, "head_sampling_rate": 0.25 },
+  // Housekeeping every day at 07:17 UTC (worker/cleanup.js)
+  "triggers": { "crons": ["17 7 * * *"] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CaseTrainerContainer"] }],
   // Optional: your own domain instead of the *.workers.dev address
   // "routes": [{ "pattern": "trainer.example.org", "custom_domain": true }],
@@ -31,19 +38,6 @@
     "CT_SMTP_PORT": "465",
     "CT_SMTP_USER": "api_token"
   },
-  "observability": {
-    "logs": {
-      "enabled": true,
-      "head_sampling_rate": 1,
-      "invocation_logs": true,
-      "persist": true
-    },
-    "traces": {
-      "enabled": false,
-      "head_sampling_rate": 1,
-      "persist": true
-    }
-  },
   "previews": {
     // ...
     "vars": {
@@ -56,19 +50,6 @@
     "CT_SMTP_HOST": "smtp.mx.cloudflare.net",
     "CT_SMTP_PORT": "465",
     "CT_SMTP_USER": "api_token"
-    },
-    "observability": {
-      "logs": {
-        "enabled": true,
-        "head_sampling_rate": 1,
-        "invocation_logs": true,
-        "persist": true
-      },
-      "traces": {
-        "enabled": false,
-        "head_sampling_rate": 1,
-        "persist": true
-      }
     }
   }
 }
