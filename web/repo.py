@@ -33,6 +33,15 @@ class UserStore:
         """The user with this id, or None."""
         return self._row("SELECT * FROM users WHERE id = ?", user_id)
 
+    def by_id_with_round(self, user_id):
+        """The user plus the saved round (column ``round_state``, JSON or None) in one query.
+
+        A quiz page needs both; with D1 every query is a trip over the internet.
+        """
+        return self._row("SELECT users.*, rounds.state AS round_state FROM users "
+                         "LEFT JOIN rounds ON rounds.user_id = users.id WHERE users.id = ?",
+                         user_id)
+
     def by_name(self, username):
         """The user with this name (case-insensitive), or None."""
         return self._row("SELECT * FROM users WHERE username = ?", username)
@@ -190,6 +199,11 @@ class Learning:
     def __init__(self, conn):
         """Use an open SQLite connection."""
         self.conn = conn
+        self.known = None  # (user id, saved state text) fetched together with the user
+
+    def prefetched(self, user_id, state_text):
+        """Remember a round state that was read together with the user (see by_id_with_round)."""
+        self.known = (user_id, state_text)
 
     def runs_of(self, user_id):
         """All finished rounds of a user as dicts, oldest first."""
@@ -231,17 +245,23 @@ class Learning:
             "ON CONFLICT(user_id) DO UPDATE SET state = excluded.state, "
             "updated = excluded.updated", (user_id, json.dumps(state, ensure_ascii=False), updated))
         self.conn.commit()
+        self.known = None
 
     def load_round(self, user_id):
         """The saved round state, or None."""
-        row = self.conn.execute("SELECT state FROM rounds WHERE user_id = ?",
-                                (user_id,)).fetchone()
-        return json.loads(row["state"]) if row else None
+        if self.known is not None and self.known[0] == user_id:
+            text = self.known[1]
+        else:
+            row = self.conn.execute("SELECT state FROM rounds WHERE user_id = ?",
+                                    (user_id,)).fetchone()
+            text = row["state"] if row else None
+        return json.loads(text) if text else None
 
     def drop_round(self, user_id):
         """Forget the round in progress."""
         self.conn.execute("DELETE FROM rounds WHERE user_id = ?", (user_id,))
         self.conn.commit()
+        self.known = None
 
 
 def open_repo(conn):

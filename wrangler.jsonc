@@ -11,12 +11,18 @@
   "durable_objects": {
     "bindings": [{ "name": "CASE_TRAINER", "class_name": "CaseTrainerContainer" }]
   },
+  // D1 reached through the Worker (fast) instead of the REST API: needs the binding "DB" below
+  // and "CT_D1_API": "http://d1.worker" in vars. Use the same database_id as CT_D1_DATABASE_ID.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "case-trainer", "database_id": "50408559017d83679539b9a52b0b80fd" }
+  ],
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CaseTrainerContainer"] }],
   // Optional: your own domain instead of the *.workers.dev address
   // "routes": [{ "pattern": "trainer.example.org", "custom_domain": true }],
   "vars": {
     "CT_BASE_URL": "https://sinknuckle.org",
     "CT_D1_ACCOUNT_ID": "50408559017d83679539b9a52b0b80fd",
+    "CT_D1_API": "http://d1.worker",
     "CT_D1_DATABASE_ID": "c0382858-b132-4a2b-b16b-b23bf523271c",
     "CT_MAIL_FROM": "noreply@admin.sinknuckle.org",
     "CT_PROXY": "1",
@@ -42,6 +48,7 @@
     "vars": {
       "CT_BASE_URL": "https://sinknuckle.org",
       "CT_D1_ACCOUNT_ID": "50408559017d83679539b9a52b0b80fd",
+      "CT_D1_API": "http://d1.worker",
       "CT_D1_DATABASE_ID": "276e5da1-a0d3-4492-9977-007b6c9886de",
       "CT_MAIL_FROM": "noreply@admin.sinknuckle.org",
     "CT_PROXY": "1",

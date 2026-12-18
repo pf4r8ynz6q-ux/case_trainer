@@ -2,9 +2,10 @@
 import json
 import re
 
-import pytest  # type: ignore[import-not-found]  # pylint: disable=import-error
+import pytest  # type: ignore  # pylint: disable=import-error
 
 from casetrainer import engine
+from web import db as web_db
 from web.db import connect, open_repo
 
 PASSWORD = "correct horse battery"
@@ -216,7 +217,7 @@ def test_full_round_over_http(app, client):
         step = step_of(app, uid)
         response = post(client, "/quiz", {"action": "next", "step": step}, page="/quiz")
         rounds += 1
-        if "/results/" in response.headers["Location"]:
+        if "/results/" in response.headers.get("Location", ""):
             break
         assert rounds < 60
     result = client.get(response.headers["Location"])
@@ -275,7 +276,7 @@ def test_daily_mix_and_vocab_rounds_work(app, client):
             step = step_of(app, uid)
             post(client, "/quiz", answer_form(parts, step=step), page="/quiz")
             response = post(client, "/quiz", {"action": "next", "step": step + 1}, page="/quiz")
-            if "/results/" in response.headers["Location"]:
+            if "/results/" in response.headers.get("Location", ""):
                 break
         else:
             pytest.fail("round never ended")
@@ -296,7 +297,7 @@ def test_users_are_isolated(app):
         step = step_of(app, uid)
         post(alice, "/quiz", answer_form(parts, step=step), page="/quiz")
         response = post(alice, "/quiz", {"action": "next", "step": step + 1}, page="/quiz")
-        if "/results/" in response.headers["Location"]:
+        if "/results/" in response.headers.get("Location", ""):
             break
     run_url = response.headers["Location"]
     assert alice.get(run_url).status_code == 200
@@ -323,7 +324,7 @@ def test_export_and_delete(app, client):
         step = step_of(app, uid)
         post(client, "/quiz", answer_form(parts, step=step), page="/quiz")
         response = post(client, "/quiz", {"action": "next", "step": step + 1}, page="/quiz")
-        if "/results/" in response.headers["Location"]:
+        if "/results/" in response.headers.get("Location", ""):
             break
     data = json.loads(client.get("/account/export").data)
     assert data["username"] == "alice" and len(data["runs"]) == 1
@@ -362,6 +363,39 @@ def test_colorblind_toggle(app, client):
 def test_colorblind_needs_login(client):
     """Anonymous visitors cannot switch it."""
     assert client.post("/account/colorblind").status_code in (302, 400, 403)
+
+
+def test_check_answers_with_the_page_and_two_database_statements(app, client, monkeypatch):
+    """Check returns the feedback page itself and touches the database twice (read, then write)."""
+    register(client)
+    quiz_id = re.search(r'action="/start/([^"]+)"', client.get("/quizzes").get_data(as_text=True))
+    post(client, f"/start/{quiz_id.group(1)}", page="/quizzes")
+    uid = db_of(app).execute("SELECT id FROM users").fetchone()["id"]
+    _, parts = current_answer(app, uid)
+    seen = []
+
+    class Spy:  # pylint: disable=too-few-public-methods
+        """A connection that records the kind of each statement."""
+        def __init__(self, conn):
+            self.conn = conn
+
+        def execute(self, sql, *args):
+            """Record, then run."""
+            seen.append(sql.split()[0])
+            return self.conn.execute(sql, *args)
+
+        def __getattr__(self, name):
+            return getattr(self.conn, name)
+
+    real = web_db.open_backend
+    monkeypatch.setattr(web_db, "open_backend", lambda config: Spy(real(config)))
+    form = answer_form(parts, step=step_of(app, uid))
+    form["_csrf"] = token(client, "/quiz")
+    seen.clear()
+    response = client.post("/quiz", data=form)
+    assert response.status_code == 200 and b"headline" in response.data
+    assert seen == ["SELECT", "INSERT"]  # the user with the round, then the new state
+    assert step_of(app, uid) == form["step"] + 1
 
 
 def test_start_page_links_into_the_site(client):

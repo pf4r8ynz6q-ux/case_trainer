@@ -81,16 +81,23 @@ def log_in(user):
     session.permanent = True
 
 
+QUIZ_ENDPOINTS = ("quiz.play", "quiz.answer")  # pages that read the round in progress
+
+
 def load_user():
     """before_request: put the logged-in user (or None) on ``g``."""
     g.user = None
     uid = session.get("uid")
     if uid is None:
         return
-    row = get_repo().users.by_id(uid)
+    repo = get_repo()
+    quiz_page = request.endpoint in QUIZ_ENDPOINTS
+    row = repo.users.by_id_with_round(uid) if quiz_page else repo.users.by_id(uid)
     if row is None or session.get("sv") != session_version(row["pw_hash"]):
         session.clear()
         return
+    if quiz_page:
+        repo.learning.prefetched(uid, row["round_state"])
     g.user = row
 
 

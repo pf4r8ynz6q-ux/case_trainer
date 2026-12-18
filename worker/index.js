@@ -1,12 +1,15 @@
 // Cloudflare Worker in front of the Case Trainer container (the Flask site in ../Dockerfile).
 // The Worker receives every request, starts the container if it is asleep, passes the Worker's
 // settings and secrets to it as environment variables, and forwards the request to port 8080.
-import { Container, getContainer } from "@cloudflare/containers";
+import { Container, ContainerProxy, getContainer } from "@cloudflare/containers";
+import { runStatement } from "./d1-bridge.js";
+
+export { ContainerProxy }; // needed for the container to reach http://d1.worker (see below)
 
 // The settings the site reads (see docs/WEB.md). Values that are not set are left out.
 const FORWARDED = [
   "CT_SECRET_KEY", "CT_BASE_URL", "CT_PROXY", "CT_SITE_NAME", "CT_REGISTRATION",
-  "CT_INVITE_CODE", "CT_D1_ACCOUNT_ID", "CT_D1_DATABASE_ID", "CT_D1_API_TOKEN",
+  "CT_INVITE_CODE", "CT_D1_ACCOUNT_ID", "CT_D1_DATABASE_ID", "CT_D1_API_TOKEN", "CT_D1_API",
   "CT_MAIL", "CT_MAIL_FROM", "CT_SMTP_HOST", "CT_SMTP_PORT", "CT_SMTP_USER",
   "CT_SMTP_PASSWORD",
 ];
@@ -27,6 +30,12 @@ export class CaseTrainerContainer extends Container {
     );
   }
 }
+
+// With CT_D1_API=http://d1.worker (wrangler.jsonc "vars") the site sends its SQL here, and the
+// Worker runs it through the D1 binding "DB". Remove that variable to go back to the REST API.
+CaseTrainerContainer.outboundByHost = {
+  "d1.worker": (request, env) => runStatement(request, env.DB),
+};
 
 export default {
   async fetch(request, env) {

@@ -141,7 +141,11 @@ def play():
     if resumed is None:
         flash("There is no round in progress. Pick a quiz.", "info")
         return redirect(url_for("quiz.menu"))
-    rnd, ui, step = resumed
+    return _page(*resumed)
+
+
+def _page(rnd, ui, step):
+    """The question page for a round in this state."""
     question = rnd.question
     return render_template("question.html", view=rnd.view(), phase=rnd.phase, ui=ui, step=step,
                            next_label=rnd.next_label(), special=catalog().cfg.special,
@@ -195,7 +199,10 @@ def answer():
             return _finish(rnd)
         ui = {"given": [], "ok": None, "headline": "", "detail": ""}
     _save(rnd, ui, step + 1)
-    return redirect(url_for("quiz.play"))
+    # The page is sent straight away instead of redirecting to GET /quiz: that would cost
+    # another request through the Worker and another round trip to D1 for the same page.
+    # A reload asks to resend the form; its step number is then stale and is ignored above.
+    return _page(rnd, ui, step + 1)
 
 
 def _finish(rnd):

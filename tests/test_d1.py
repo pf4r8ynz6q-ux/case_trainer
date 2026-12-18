@@ -192,3 +192,11 @@ def test_init_adds_new_user_columns_to_an_older_d1_database(fake):
     columns = [row["name"] for row in db.open_backend(config).execute(
         "PRAGMA table_info(users)").fetchall()]
     assert columns.count("colorblind") == 1
+
+
+def test_the_workers_d1_binding_address_is_accepted():
+    """http://d1.worker (the Worker's binding) is allowed; other plain http is not."""
+    client = d1.D1Client("a", "b", "t", d1.INSIDE)
+    assert client.parts.netloc == "d1.worker" and client.parts.scheme == "http"
+    with pytest.raises(ValueError):
+        d1.D1Client("a", "b", "t", "http://example.org")

@@ -16,6 +16,7 @@ import time
 import urllib.parse
 
 API = "https://api.cloudflare.com/client/v4"
+INSIDE = "http://d1.worker"  # the Worker's D1 binding, as seen from the container (worker/)
 TIMEOUT = 20  # seconds per request
 TRIES = 3  # reads are tried this often when D1 or the network hiccups
 READ_WORDS = ("select", "pragma", "with")
@@ -85,7 +86,7 @@ class D1Client:
     def __init__(self, account, database, token, api=API):
         """``token`` is a Cloudflare API token that may edit this D1 database."""
         url = f"{api}/accounts/{account}/d1/database/{database}/query"
-        if not url.startswith(("https://", "http://127.0.0.1", "http://localhost")):
+        if not url.startswith(("https://", "http://127.0.0.1", "http://localhost", INSIDE)):
             raise ValueError("The D1 API address must be https")
         self.url = url
         self.parts = urllib.parse.urlsplit(url)

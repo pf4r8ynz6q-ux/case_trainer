@@ -183,7 +183,7 @@ Things to know:
   in the site needs a multi-statement transaction.
 - As far as I know the Cloudflare API limits one token to about 1,200 requests per 5 minutes.
   That is fine for a few users and would be the first limit to hit if the site grows. The
-  next step then is a small Worker with a D1 binding that answers the same requests.
+  next step is the Worker D1 binding described under "Faster: D1 through the Worker".
 - Reads are retried on network or server errors, writes only on "too many requests", so a
   write is never sent twice by accident.
 - The tests run the whole site through this code against a local stand-in for D1's API
@@ -191,11 +191,26 @@ Things to know:
   Cloudflare's service, so try the real thing with a test database first.
 - D1 keeps its own backups ("Time Travel"); check what your plan includes and for how long.
 
+### Faster: D1 through the Worker
+
+Instead of the REST API (a trip to api.cloudflare.com for every statement, often 100 ms or
+more), the container can use the Worker's own D1 binding, which is a call inside the data centre.
+`worker/d1-bridge.js` does this: the container sends the same JSON to `http://d1.worker`, an
+address that exists only inside the container, and the Worker runs it through the binding `DB`.
+To switch it on, in `wrangler.jsonc`:
+
+1. add `"d1_databases": [{ "binding": "DB", "database_name": "case-trainer", "database_id": "..." }]`
+   (the same id as `CT_D1_DATABASE_ID`; the `previews` environment needs its own entry), and
+2. add `"CT_D1_API": "http://d1.worker"` to `vars` (and to the preview's `vars`).
+
+To go back to the REST API, delete the `CT_D1_API` line. The API token stays set either way.
+Needs a recent `@cloudflare/containers` (`npm update @cloudflare/containers`). Test the bridge with
+`node --test tests/d1_bridge.test.mjs`.
+
 ## Not built yet (suggested order)
 
-1. A Worker with a D1 binding as a faster, unlimited alternative to the HTTP API (see above).
-2. argon2id instead of scrypt (`pip install argon2-cffi`); passkeys later.
-3. Per-user settings (everyone currently uses the server's `cfg.ini`).
+1. argon2id instead of scrypt (`pip install argon2-cffi`); passkeys later.
+2. Per-user settings (everyone currently uses the server's `cfg.ini`).
 4. Importing a desktop `history.json` into an account.
 5. Regenerating recovery codes without switching two-factor off and on again.
 
