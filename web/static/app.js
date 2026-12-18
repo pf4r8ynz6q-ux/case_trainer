@@ -1,6 +1,18 @@
 "use strict";
 // Special-character buttons, confirm dialogs and the quiz search. No inline scripts (CSP).
 document.addEventListener("DOMContentLoaded", () => {
+  const toggle = document.getElementById("menu-toggle");
+  if (toggle) {
+    const setMenu = (open) => {
+      document.body.classList.toggle("menu-open", open);
+      toggle.setAttribute("aria-expanded", String(open));
+    };
+    toggle.addEventListener("click", () => setMenu(!document.body.classList.contains("menu-open")));
+    document.getElementById("menu-backdrop").addEventListener("click", () => setMenu(false));
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") { setMenu(false); }
+    });
+  }
   let last = document.querySelector("input.answer:not([disabled])");
   document.addEventListener("focusin", (event) => {
     if (event.target.matches("input.answer")) { last = event.target; }
@@ -28,7 +40,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if (filter) {
     filter.addEventListener("input", () => {
       const query = filter.value.trim().toLowerCase();
-      document.querySelectorAll("table.quizzes tbody tr").forEach((row) => {
+      document.querySelectorAll(".quiz-item").forEach((row) => {
         row.hidden = query !== "" && !row.dataset.search.includes(query);
       });
       if (query) { document.querySelectorAll("details").forEach((d) => { d.open = true; }); }
@@ -72,8 +84,16 @@ async function loadIntoPanel(panel, url) {
   const body = panel.querySelector(".ref-body");
   body.innerHTML = await response.text();  // server-rendered, escaped HTML of our own site
   panel.hidden = false;
+  document.getElementById("ref-backdrop").hidden = false;
   document.body.classList.add("has-panel");
   initReference(body);
+  panel.scrollTop = 0;
+}
+
+function closePanel(panel) {
+  panel.hidden = true;
+  document.getElementById("ref-backdrop").hidden = true;
+  document.body.classList.remove("has-panel");
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -88,8 +108,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const link = event.target.closest("a.tab, .topics a");
     if (link) { event.preventDefault(); open(link.href); }
   });
-  document.getElementById("ref-close").addEventListener("click", () => {
-    panel.hidden = true;
-    document.body.classList.remove("has-panel");
+  document.getElementById("ref-close").addEventListener("click", () => closePanel(panel));
+  document.getElementById("ref-backdrop").addEventListener("click", () => closePanel(panel));
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !panel.hidden) { closePanel(panel); }
   });
 });

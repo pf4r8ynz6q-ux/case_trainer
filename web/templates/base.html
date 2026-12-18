@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="{{ '#171c24' if dark else '#ffffff' }}">
+  <meta name="theme-color" content="{{ '#12251f' if dark else '#fff8e1' }}">
   <title>{% block title %}Case Trainer{% endblock %} - Case Trainer</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="{{ url_for('palette_css') }}">
@@ -30,25 +30,31 @@
 <header class="top">
   <a class="brand" href="{{ url_for('quiz.menu') if g.user else url_for('home') }}"><span class="logo" aria-hidden="true">Ä</span>Case Trainer</a>
   {% if g.user %}
-  <nav class="main-nav" aria-label="Main">
-    {{ link(['quiz.menu', 'quiz.play', 'quiz.results'], url_for('quiz.menu'), 'quiz', 'Quizzes') }}
-    {{ link(['quiz.stats'], url_for('quiz.stats'), 'stats', 'Statistics', 'Stats') }}
-    {{ link(['ref.index', 'ref.show_tab'], url_for('ref.index'), 'ref', 'Reference') }}
-    {{ link(['ref.guide'], url_for('ref.guide'), 'guide', 'Guide') }}
-    {{ link(['account.page', 'twofactor.page'], url_for('account.page'), 'account', g.user['username'], 'Account') }}
-  </nav>
-  <div class="tools">
-    <form method="post" action="{{ url_for('account.theme') }}" class="inline">
-      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-      <button class="link" title="Switch light / dark">{{ 'Light mode' if dark else 'Dark mode' }}</button>
-    </form>
-    <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
-      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-      <button class="link">Log out</button>
-    </form>
+  <button id="menu-toggle" class="hamburger" type="button" aria-label="Menu" aria-expanded="false"
+          aria-controls="site-menu"><span></span><span></span><span></span></button>
+  <div id="site-menu" class="menu">
+    <p class="menu-hello">Hello, <b>{{ g.user['username'] }}</b></p>
+    <nav class="main-nav" aria-label="Main">
+      {{ link(['quiz.menu', 'quiz.play', 'quiz.results'], url_for('quiz.menu'), 'quiz', 'Quizzes') }}
+      {{ link(['quiz.stats'], url_for('quiz.stats'), 'stats', 'Statistics', 'Stats') }}
+      {{ link(['ref.index', 'ref.show_tab'], url_for('ref.index'), 'ref', 'Reference') }}
+      {{ link(['ref.guide'], url_for('ref.guide'), 'guide', 'Guide') }}
+      {{ link(['account.page', 'twofactor.page'], url_for('account.page'), 'account', g.user['username'], 'Account') }}
+    </nav>
+    <div class="tools">
+      <form method="post" action="{{ url_for('account.theme') }}" class="inline">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button class="link" title="Switch light / dark">{{ 'Light mode' if dark else 'Dark mode' }}</button>
+      </form>
+      <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button class="link">Log out</button>
+      </form>
+    </div>
   </div>
   {% endif %}
 </header>
+<div id="menu-backdrop" class="menu-backdrop"></div>
 <main class="{% block main_class %}{% endblock %}">
   {% for category, text in get_flashed_messages(with_categories=true) %}
   <p class="flash {{ category }}" role="status">{{ text }}</p>

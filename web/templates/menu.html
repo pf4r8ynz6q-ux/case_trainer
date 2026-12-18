@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Quizzes{% endblock %}
 {% block body %}
+<h1 class="hello">Hello, {{ g.user['username'] }}</h1>
+<p class="hello-sub">Pick a quiz to start.</p>
 <section class="banner">
   {% if due and review %}
   <form method="post" action="{{ url_for('quiz.start', quiz_id=review.id) }}" class="inline">
@@ -11,11 +13,11 @@
   {% else %}
   <span class="muted">Nothing is due for review today.</span>
   {% endif %}
-  <input id="filter" type="search" placeholder="Search quizzes" aria-label="Search quizzes">
+  <input id="filter" type="search" placeholder="Search quizzes" aria-label="Search quizzes" enterkeyhint="search">
 </section>
 
 {% for shelf in shelves %}
-<details class="shelf" open>
+<details class="shelf" data-level="{{ shelf.level|lower|replace(' ', '-') }}" open>
   <summary>
     <span class="level-name">{{ shelf.name }}</span>
     {% if shelf.seen is not none %}
@@ -24,28 +26,34 @@
     {% endif %}
   </summary>
   {% for kind in shelf.kinds %}
-  <details class="kind" {% if kind.open %}open{% endif %}>
-    {% if kind.name %}<summary>{{ kind.name }} ({{ kind.rows|length }})</summary>{% endif %}
-    <table class="quizzes">
-      <thead><tr><th>Quiz</th><th class="num">Questions</th><th class="num">Tries</th><th class="num">Best</th><th class="num">Avg</th><th></th></tr></thead>
-      <tbody>
+  {% if kind.name %}<details class="kind" {% if kind.open %}open{% endif %}>
+    <summary>{{ kind.name }} ({{ kind.rows|length }})</summary>{% else %}<div class="kind">{% endif %}
+    <ul class="quiz-list">
       {% for row in kind.rows %}
-      <tr data-search="{{ (row.title ~ ' ' ~ shelf.level ~ ' ' ~ row.description)|lower }}">
-        <td><strong>{{ row.title }}</strong>{% if row.description %}<br><span class="muted small">{{ row.description }}</span>{% endif %}</td>
-        <td class="num">{{ row.n or '-' }}</td><td class="num">{{ row.tries }}</td>
-        <td class="num">{{ row.best }}</td><td class="num">{{ row.avg }}</td>
-        <td class="actions">
-          <form method="post" action="{{ url_for('quiz.start', quiz_id=row.id) }}" class="inline">
-            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-            <button class="primary">Start</button>
-            {% if not row.is_mix %}<button name="mode" value="review" {% if not row.weak %}disabled{% endif %}>Weak spots</button>{% endif %}
-          </form>
-        </td>
-      </tr>
+      <li class="quiz-item" data-search="{{ (row.title ~ ' ' ~ shelf.level ~ ' ' ~ row.description)|lower }}">
+        <form method="post" action="{{ url_for('quiz.start', quiz_id=row.id) }}"
+              class="tile-wrap{% if not row.is_mix and row.weak %} has-weak{% endif %}">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="tile">
+            <span class="t-main">
+              <span class="t-title">{{ row.title }}</span>
+              {% if row.description %}<span class="t-desc">{{ row.description }}</span>{% endif %}
+              {% if row.n %}<span class="t-meta">{{ row.n }} questions</span>{% endif %}
+            </span>
+            <span class="t-stat">
+              {% if row.tries %}
+              <span class="t-best">{{ row.best }}</span><span class="t-label">best</span>
+              <span class="t-sub">{{ row.tries }} {{ 'try' if row.tries == 1 else 'tries' }} &middot; avg {{ row.avg }}</span>
+              {% elif row.is_mix %}<span class="t-go" aria-hidden="true">&#8250;</span>
+              {% else %}<span class="t-new">New</span>{% endif %}
+            </span>
+          </button>
+          {% if not row.is_mix and row.weak %}<button class="tile-weak" name="mode" value="review">Weak spots</button>{% endif %}
+        </form>
+      </li>
       {% endfor %}
-      </tbody>
-    </table>
-  </details>
+    </ul>
+  {% if kind.name %}</details>{% else %}</div>{% endif %}
   {% endfor %}
 </details>
 {% endfor %}
