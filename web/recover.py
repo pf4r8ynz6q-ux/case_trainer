@@ -1,4 +1,5 @@
 """Password reset and e-mail confirmation through single-use links."""
+import logging
 import time
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
@@ -8,6 +9,7 @@ from web.auth import hash_password, password_problem, record_attempt, throttled
 from web.db import get_repo
 
 bp = Blueprint("recover", __name__)
+log = logging.getLogger("case_trainer.mail")
 RESET_LIMITS = (3, 10)  # reset requests per address and per visitor in 15 minutes
 GONE = ("This link is no longer valid", "It has expired or was already used. Links work "
         "only once, and only for a limited time.")
@@ -23,11 +25,15 @@ def _request_reset(address):
     guard, ip_address = get_repo().guard, request.remote_addr or "?"
     key = f"reset:{address[:254]}"
     if throttled(guard, key, ip_address, RESET_LIMITS):
+        log.info("reset request: too many requests, nothing sent")
         return
     record_attempt(guard, key, ip_address)
     user = get_repo().users.by_email(address)
     if user and user["email_verified"]:
         mailing.send_reset(user)
+    else:
+        log.info("reset request: %s, nothing sent",
+                 "e-mail not confirmed" if user else "no account with that address")
 
 
 @bp.route("/forgot", methods=["GET", "POST"])

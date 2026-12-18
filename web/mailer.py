@@ -43,6 +43,7 @@ class Mailer:
         if self.mode == "off" or not valid_address(recipient):
             return
         message = self.build(recipient, subject, body)
+        log.info("mail queued (%s): %s", self.mode, subject)
         if self.mode == "memory":
             self.outbox.append({"to": recipient, "subject": subject, "body": body})
         elif self.mode == "console":
@@ -64,9 +65,12 @@ class Mailer:
                 if self.smtp.get("user"):
                     server.login(self.smtp["user"], self.smtp.get("password", ""))
                 server.send_message(message)
+            log.info("mail delivered: %s", message["Subject"])
         except (OSError, smtplib.SMTPException) as error:
             # The message (it holds a secret link) and the password are never logged
-            log.error("mail delivery failed: %s", type(error).__name__)
+            reason = str(getattr(error, "smtp_error", b"") or b"")[:200]
+            log.error("mail delivery failed: %s %s %s", type(error).__name__,
+                      getattr(error, "smtp_code", ""), reason)
 
 
 def from_environment(env=None):

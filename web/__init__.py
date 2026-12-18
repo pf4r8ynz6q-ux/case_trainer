@@ -2,6 +2,7 @@
 
 Run for development with ``python -m web.wsgi``; see docs/WEB.md for deployment.
 """
+import logging
 import os
 import secrets
 from datetime import timedelta
@@ -60,6 +61,10 @@ def default_settings():
 def create_app(overrides=None):
     """Build the site. ``overrides`` replaces settings (used by the tests)."""
     app = Flask(__name__, instance_path=str(core.BASE / "instance"))
+    mail_log = logging.getLogger("case_trainer.mail")  # shows up in the container's log
+    if not mail_log.handlers:
+        mail_log.addHandler(logging.StreamHandler())
+    mail_log.setLevel(logging.INFO)
     app.config.update(default_settings())
     app.config.update(overrides or {})
     if not app.config.get("DATABASE") and not app.config["D1"]:
