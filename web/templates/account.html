@@ -2,7 +2,7 @@
 {% block title %}Account{% endblock %}
 {% block body %}
 <section class="panel narrow">
-  <h1>Account: {{ g.user['username'] }}</h1>
+  <h1 tabindex="-1" autofocus>Account: {{ g.user['username'] }}</h1>
 
   <h2>Change password</h2>
   <form method="post" action="{{ url_for('account.password') }}">

@@ -25,7 +25,8 @@
         <input class="answer" name="a{{ i }}" lang="de" size="{{ view.width }}"
                value="{{ ui.given[i] if ui.given and i < ui.given|length else '' }}"
                {% if phase == 2 %}disabled{% else %}{% if i == 0 %}autofocus{% endif %}{% endif %}
-               autocapitalize="off" autocorrect="off" spellcheck="false">
+               autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+               data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other">
       </label>
       {% endfor %}
     </div>
