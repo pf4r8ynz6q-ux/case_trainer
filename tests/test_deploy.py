@@ -5,7 +5,8 @@ import re
 from casetrainer import core
 
 ROOT = core.BASE
-SECRETS = {"CT_SECRET_KEY", "CT_D1_API_TOKEN", "CT_SMTP_PASSWORD", "CT_INVITE_CODE"}
+SECRETS = {"CT_SECRET_KEY", "CT_D1_API_TOKEN", "CT_SMTP_PASSWORD", "CT_INVITE_CODE",
+           "CT_TURNSTILE_SECRET"}
 
 
 def wrangler():
@@ -62,3 +63,11 @@ def test_git_and_docker_ignore_the_node_files():
     assert "node_modules/" in (ROOT / ".gitignore").read_text("utf-8")
     ignored = (ROOT / ".dockerignore").read_text("utf-8").split()
     assert "node_modules" in ignored and "web" not in ignored and "casetrainer" not in ignored
+
+
+def test_assets_are_the_flask_static_folder_and_the_worker_uses_the_binding():
+    """The Worker serves web/static/ (the container's own copy stays as a fallback)."""
+    assets = wrangler()["assets"]
+    assert (ROOT / assets["directory"]).resolve() == (ROOT / "web" / "static").resolve()
+    assert f"env.{assets['binding']}" in (ROOT / "worker" / "static.js").read_text("utf-8")
+    assert assets.get("run_worker_first") is True  # else /static/ never reaches the Worker's code

@@ -4,7 +4,7 @@ import time
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
-from web import mailing
+from web import mailing, turnstile
 from web.auth import hash_password, password_problem, record_attempt, throttled
 from web.db import get_repo
 
@@ -42,6 +42,9 @@ def forgot():
     if not mailing.mail_on():
         abort(404)
     if request.method == "POST":
+        if not turnstile.passed():
+            flash(turnstile.MESSAGE, "error")
+            return render_template("forgot.html"), 400
         _request_reset(request.form.get("email", "").strip())
         flash("If that address belongs to an account with a confirmed e-mail, a reset link "
               "is on its way. It works for 30 minutes.", "info")

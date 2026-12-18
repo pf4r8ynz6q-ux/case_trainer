@@ -2,12 +2,16 @@
 import hmac
 import secrets
 
-from flask import abort, request, session
+from flask import abort, g, request, session
 
+VERSIONED = ("static", "palette_css")  # asked for as /static/x.css?v=<hash of the file>
 CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
     "form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 )
+CLOUDFLARE = "https://challenges.cloudflare.com"
+CSP_TURNSTILE = (CSP.replace("script-src 'self';", f"script-src 'self' {CLOUDFLARE};")
+                 + f"; frame-src {CLOUDFLARE}; connect-src 'self' {CLOUDFLARE}")
 
 
 def csrf_token():
@@ -28,11 +32,14 @@ def check_csrf():
 
 def add_headers(response):
     """Headers that switch off whole classes of browser attacks; pages are not cached."""
-    response.headers["Content-Security-Policy"] = CSP
+    response.headers["Content-Security-Policy"] = CSP_TURNSTILE if g.get("turnstile") else CSP
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "same-origin"
     response.headers["X-Frame-Options"] = "DENY"
-    if request.endpoint != "static":
+    if request.endpoint in VERSIONED and request.args.get("v"):
+        # the address holds a hash of the content, so a changed file has a new address
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    elif request.endpoint != "static":
         response.headers["Cache-Control"] = "no-store"
     return response
 

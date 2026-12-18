@@ -7,6 +7,7 @@
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <label>Username <input name="username" autocomplete="username" required autofocus></label>
     <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+    {{ turnstile() }}
     <button class="primary">Log in</button>
   </form>
   {% if mail_on() %}<p class="muted"><a href="{{ url_for('recover.forgot') }}">Forgot your password?</a></p>{% endif %}

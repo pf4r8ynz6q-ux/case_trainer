@@ -34,6 +34,7 @@ lost both phone and recovery codes). `create-user NAME ADDRESS` also takes an ad
 | `CT_SMTP_HOST`, `CT_SMTP_PORT`, `CT_SMTP_USER`, `CT_SMTP_PASSWORD` | The mail server. Port 465 (default) uses TLS from the start, any other port uses STARTTLS. |
 | `CT_MAIL_FROM` | The sender, a plain address such as `noreply@example.org`. |
 | `CT_D1_ACCOUNT_ID`, `CT_D1_DATABASE_ID`, `CT_D1_API_TOKEN` | Use a Cloudflare D1 database instead of the SQLite file (all three are needed; see "Cloudflare D1"). `CT_SECRET_KEY` must then be set too. |
+| `CT_TURNSTILE_SITE_KEY`, `CT_TURNSTILE_SECRET` | Optional: Cloudflare Turnstile on the login, registration and forgot-password forms (see "Turnstile"). The site key is public (`vars`); the secret is a Worker secret. Both are needed. |
 | `CT_D1_API` | Optional: another address for the D1 API (default `https://api.cloudflare.com/client/v4`). |
 | `CT_SITE_NAME` | Name used in e-mails. Default `Case Trainer`. |
 
@@ -190,6 +191,34 @@ Things to know:
   (`tests/fake_d1.py`): `CT_TEST_BACKEND=d1 python -m pytest tests`. That checks the code, not
   Cloudflare's service, so try the real thing with a test database first.
 - D1 keeps its own backups ("Time Travel"); check what your plan includes and for how long.
+
+### Static files from the edge
+
+`wrangler.jsonc` publishes `web/static/` with the Worker (`assets`, `run_worker_first`), and
+`worker/static.js` answers `/static/...` itself, so CSS, JavaScript and images never wake or load
+the container. Pages link to them as `/static/x.css?v=<hash>` (see `_version_addresses` in
+`web/__init__.py`): a changed file has a new address, so browsers and Cloudflare keep it for a
+year. `/palette.css?v=...` is cached in the same way by the Worker (custom domain only; the
+Cache API does nothing on `*.workers.dev`). The container still has its own copy of the files as
+a fallback. Test with `node --test tests/worker_static.test.mjs`.
+
+## Turnstile
+
+Turnstile is Cloudflare's free check that a visitor is a person, without puzzles for most
+people. Set it up:
+
+1. Dashboard, **Turnstile**, add a widget for your domain (type: Managed). Copy the **site key**
+   and **secret key**.
+2. Put the site key in `wrangler.jsonc` `vars`: `"CT_TURNSTILE_SITE_KEY": "0x4AAAA..."`.
+3. Store the secret: `npx wrangler secret put CT_TURNSTILE_SECRET` (never in a file or here).
+4. Commit and push (or deploy).
+
+The widget then appears on login, registration and forgot-password, and the server checks the
+answer with Cloudflare first; a missing or refused answer is a 400 that does not count as a
+failed login. If Cloudflare cannot be reached the form is refused rather than skipped. For local
+tests Cloudflare publishes dummy keys: site `1x00000000000000000000AA` (always passes) with secret
+`1x0000000000000000000000000000000AA`. Add the container's outbound access to
+`challenges.cloudflare.com` (the default allows it).
 
 ### Faster: D1 through the Worker
 

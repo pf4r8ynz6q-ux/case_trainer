@@ -3,6 +3,7 @@
 // settings and secrets to it as environment variables, and forwards the request to port 8080.
 import { Container, ContainerProxy, getContainer } from "@cloudflare/containers";
 import { runStatement } from "./d1-bridge.js";
+import { serveStatic } from "./static.js";
 
 export { ContainerProxy }; // needed for the container to reach http://d1.worker (see below)
 
@@ -11,7 +12,7 @@ const FORWARDED = [
   "CT_SECRET_KEY", "CT_BASE_URL", "CT_PROXY", "CT_SITE_NAME", "CT_REGISTRATION",
   "CT_INVITE_CODE", "CT_D1_ACCOUNT_ID", "CT_D1_DATABASE_ID", "CT_D1_API_TOKEN", "CT_D1_API",
   "CT_MAIL", "CT_MAIL_FROM", "CT_SMTP_HOST", "CT_SMTP_PORT", "CT_SMTP_USER",
-  "CT_SMTP_PASSWORD",
+  "CT_SMTP_PASSWORD", "CT_TURNSTILE_SITE_KEY", "CT_TURNSTILE_SECRET",
 ];
 
 const RETRIES = 3; // extra attempts when the container is not accepting connections yet
@@ -37,8 +38,35 @@ CaseTrainerContainer.outboundByHost = {
   "d1.worker": (request, env) => runStatement(request, env.DB),
 };
 
+// /palette.css?v=<hash> never changes for a given hash, so Cloudflare's cache (only on a custom
+// domain, not *.workers.dev) keeps it and the container is asked once per version and location.
+async function cachedPalette(request, ctx) {
+  const url = new URL(request.url);
+  const wanted = request.method === "GET" && url.pathname === "/palette.css"
+    && url.searchParams.has("v") && typeof caches !== "undefined";
+  if (!wanted) return { hit: null, store: (response) => response };
+  const key = new Request(url.toString(), { method: "GET" });
+  const hit = await caches.default.match(key);
+  return {
+    hit,
+    store: (response) => {
+      if (response.status !== 200) return response;
+      const headers = new Headers(response.headers);
+      headers.delete("Set-Cookie"); // a cached copy must not hand one visitor's cookies to others
+      headers.delete("Vary");
+      const copy = new Response(response.body, { status: 200, headers });
+      ctx.waitUntil(caches.default.put(key, copy.clone()));
+      return copy;
+    },
+  };
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
+    const asset = await serveStatic(request, env); // CSS, JavaScript, images: no container needed
+    if (asset) return asset;
+    const cached = await cachedPalette(request, ctx);
+    if (cached.hit) return cached.hit;
     // The site reads the visitor's address from X-Forwarded-For (login lockout, new-login
     // alerts). Cloudflare knows it; anything the visitor sent in that header is replaced.
     const headers = new Headers(request.headers);
@@ -58,7 +86,7 @@ export default {
     let failure;
     for (let attempt = 0; attempt <= RETRIES; attempt += 1) {
       try {
-        return await send();
+        return await cached.store(await send());
       } catch (error) {
         failure = error;
         if (!NOT_CONNECTED.test(String((error && error.message) || error))) break;

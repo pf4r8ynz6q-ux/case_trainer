@@ -465,3 +465,5 @@ table.guide-table tbody tr:nth-child(odd):not([class*="case-"]) { background: no
   border-left-style: dotted; }
 [data-cb="1"] .case-Wechsel, [data-cb="1"] tr.case-Wechsel > :first-child {
   border-left-style: ridge; border-left-width: 8px; }
+
+.cf-turnstile { margin: .9rem 0; min-height: 65px; max-width: 100%; }

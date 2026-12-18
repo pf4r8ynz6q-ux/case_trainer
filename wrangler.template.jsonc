@@ -1,0 +1,37 @@
+// Deploys the Case Trainer website as a Worker plus a container: see docs/WEB.md, "Cloudflare".
+// Secrets are NOT written here. Set them with:  npx wrangler secret put <NAME>
+//   CT_SECRET_KEY, CT_D1_API_TOKEN, CT_SMTP_PASSWORD, CT_INVITE_CODE (optional),
+//   CT_TURNSTILE_SECRET (optional: with "CT_TURNSTILE_SITE_KEY" in vars it switches Turnstile on)
+{
+  "name": "case-trainer",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-17",
+  "containers": [
+    { "class_name": "CaseTrainerContainer", "image": "./Dockerfile", "max_instances": 1 }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "CASE_TRAINER", "class_name": "CaseTrainerContainer" }]
+  },
+  // D1 reached through the Worker (fast) instead of the REST API: needs the binding "DB" below
+  // and "CT_D1_API": "http://d1.worker" in vars. Use the same database_id as CT_D1_DATABASE_ID.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "case-trainer", "database_id": "YOUR-D1-DATABASE-ID" }
+  ],
+  // CSS, JavaScript and images are served by the Worker itself (worker/static.js), not the container
+  "assets": { "directory": "./web/static", "binding": "ASSETS", "run_worker_first": true },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CaseTrainerContainer"] }],
+  // Optional: your own domain instead of the *.workers.dev address
+  // "routes": [{ "pattern": "trainer.example.org", "custom_domain": true }],
+  "vars": {
+    "CT_BASE_URL": "https://case-trainer.YOUR-SUBDOMAIN.workers.dev",
+    "CT_PROXY": "1",
+    "CT_D1_ACCOUNT_ID": "YOUR-ACCOUNT-ID",
+    "CT_D1_DATABASE_ID": "YOUR-D1-DATABASE-ID",
+    "CT_D1_API": "http://d1.worker",
+    // "CT_TURNSTILE_SITE_KEY": "YOUR-TURNSTILE-SITE-KEY",  // see docs/WEB.md, "Turnstile"
+    "CT_MAIL_FROM": "noreply@example.org",
+    "CT_SMTP_HOST": "smtp.mx.cloudflare.net",
+    "CT_SMTP_PORT": "465",
+    "CT_SMTP_USER": "api_token"
+  }
+}

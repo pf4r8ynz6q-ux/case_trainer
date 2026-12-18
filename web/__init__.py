@@ -2,17 +2,19 @@
 
 Run for development with ``python -m web.wsgi``; see docs/WEB.md for deployment.
 """
+import hashlib
 import logging
 import os
 import secrets
 from datetime import timedelta
+from pathlib import Path
 
 from flask import Flask, render_template
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from casetrainer import core
 from web import (account, auth, d1, db, mailer, mailing, quiz, recover, reference, security,
-                 twofactor)
+                 turnstile, twofactor)
 from web.catalog import Catalog
 
 
@@ -39,6 +41,30 @@ def _secret_key():
     return path.read_text(encoding="utf-8").strip()
 
 
+def _version_addresses(app):
+    """Add ``?v=<hash>`` to the addresses of static files and the palette (see worker/static.js).
+
+    The browser and Cloudflare may then keep them for a year: a changed file gets a new address.
+    """
+    seen = {}
+
+    def digest(key, read):
+        """A short hash of the content, worked out once per file."""
+        if key not in seen:
+            seen[key] = hashlib.sha256(read()).hexdigest()[:10]
+        return seen[key]
+
+    @app.url_defaults
+    def add_version(endpoint, values):
+        """Called by ``url_for`` for every address."""
+        if endpoint == "palette_css":
+            values.setdefault("v", digest("palette", lambda: reference.palette_text().encode()))
+        elif endpoint == "static" and "filename" in values:
+            path = Path(app.static_folder) / values["filename"]
+            if path.is_file():
+                values.setdefault("v", digest(str(path), path.read_bytes))
+
+
 def default_settings():
     """Settings that do not need the disk (environment variables are described in docs/WEB.md)."""
     return {
@@ -54,6 +80,8 @@ def default_settings():
         "D1": d1.settings_from_environment(),  # Cloudflare D1 instead of the SQLite file
         "SITE_NAME": os.environ.get("CT_SITE_NAME", "Case Trainer"),
         "BASE_URL": os.environ.get("CT_BASE_URL", ""),  # public address used in e-mailed links
+        "TURNSTILE_SITE": os.environ.get("CT_TURNSTILE_SITE_KEY", ""),  # see web/turnstile.py
+        "TURNSTILE_SECRET": os.environ.get("CT_TURNSTILE_SECRET", ""),
         "MAILER": None,  # a ``web.mailer.Mailer``; None = chosen from the CT_MAIL* variables
     }
 
@@ -83,6 +111,7 @@ def create_app(overrides=None):
     if smtp_on and not app.config["BASE_URL"].startswith("https://"):
         raise RuntimeError("Set CT_BASE_URL to the site's https:// address: e-mailed links use it")
     app.jinja_env.globals["mail_on"] = mailing.mail_on
+    app.jinja_env.globals["turnstile"] = turnstile.widget
     app.teardown_appcontext(db.close_db)
     security.init_security(app)
     app.before_request(auth.load_user)
@@ -91,6 +120,7 @@ def create_app(overrides=None):
         app.register_blueprint(blueprint)
 
     app.add_url_rule("/palette.css", "palette_css", reference.palette_css)
+    _version_addresses(app)
 
     @app.get("/")
     def home():

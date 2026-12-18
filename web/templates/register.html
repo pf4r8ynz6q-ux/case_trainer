@@ -16,6 +16,7 @@
     {% if needs_code %}
     <label>Invite code <input name="invite" autocomplete="off" required></label>
     {% endif %}
+    {{ turnstile() }}
     <button class="primary">Create account</button>
   </form>
   <p class="muted">Already registered? <a href="{{ url_for('auth.login') }}">Log in</a>.</p>

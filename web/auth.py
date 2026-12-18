@@ -10,7 +10,7 @@ from flask import (Blueprint, current_app, flash, g, redirect, render_template, 
                    session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from web import mailing
+from web import mailing, turnstile
 from web.db import get_repo
 from web.mailer import valid_address
 
@@ -120,7 +120,8 @@ def register():
         return render_template("message.html", title="Registration is closed",
                                text="Ask the site owner for an account."), 403
     if request.method == "POST":
-        error = _registration_error(request.form)
+        error = None if turnstile.passed() else turnstile.MESSAGE
+        error = error or _registration_error(request.form)
         if error is None:
             user = create_user(get_repo().users, request.form["username"].strip(),
                                request.form["password"], request.form.get("email", "").strip())
@@ -173,6 +174,9 @@ def finish_login(user, target):
 def login():
     """Log in; repeated failures lock the name and the address for a while."""
     if request.method == "POST":
+        if not turnstile.passed():
+            flash(turnstile.MESSAGE, "error")
+            return render_template("login.html"), 400
         guard = get_repo().guard
         username = request.form.get("username", "").strip()
         ip_address = request.remote_addr or "?"

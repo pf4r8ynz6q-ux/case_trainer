@@ -1,8 +1,9 @@
 """The website end to end through Flask's test client."""
+import hashlib
 import json
 import re
 
-import pytest  # type: ignore  # pylint: disable=import-error
+import pytest  # pyright: ignore[reportMissingImports]  # pylint: disable=import-error
 
 from casetrainer import engine
 from web import db as web_db
@@ -406,3 +407,94 @@ def test_start_page_links_into_the_site(client):
     assert "/static/index.png" in html and "<script" not in html
     assert client.get("/static/index.png").status_code == 200
     assert client.get("/quizzes").headers["Location"].startswith("/login")
+
+
+def test_static_and_palette_addresses_carry_a_content_hash(client):
+    """Pages link to /static/x?v=<hash>, which may be cached for a year; unhashed stays fresh."""
+    html = client.get("/login").get_data(as_text=True)
+    links = re.findall(r'(?:href|src)="(/static/[^"]+|/palette\.css[^"]*)"', html)
+    assert links and all(re.search(r"\?v=[0-9a-f]{10}$", link) for link in links), links
+    versioned = client.get(next(link for link in links if "style.css" in link))
+    assert "immutable" in versioned.headers["Cache-Control"] and versioned.status_code == 200
+    palette = client.get(next(link for link in links if "palette" in link))
+    assert "immutable" in palette.headers["Cache-Control"] and b":root" in palette.data
+    assert client.get("/palette.css").headers["Cache-Control"] == "no-store"
+    # the address changes with the content
+    from web import reference  # pylint: disable=import-outside-toplevel
+    digest = hashlib.sha256(reference.palette_text().encode()).hexdigest()[:10]
+    assert digest in next(link for link in links if "palette" in link)
+
+
+@pytest.fixture(name="guarded")
+def guarded_fixture(app, monkeypatch):
+    """The site with Turnstile switched on; Cloudflare's answer is decided by ``verdict``."""
+    from web import turnstile  # pylint: disable=import-outside-toplevel
+    app.config.update(TURNSTILE_SITE="site-key", TURNSTILE_SECRET="secret")
+    verdict = {"success": True}
+    asked = []
+
+    def fake(secret, answer, address):
+        asked.append((secret, answer, address))
+        if isinstance(verdict.get("raise"), Exception):
+            raise verdict["raise"]
+        return verdict
+
+    monkeypatch.setattr(turnstile, "_ask_cloudflare", fake)
+    return verdict, asked
+
+
+def test_turnstile_is_off_unless_both_keys_are_set(client):
+    """No keys, no widget, no extra rules in the content security policy."""
+    page = client.get("/login")
+    assert b"cf-turnstile" not in page.data
+    assert "challenges.cloudflare.com" not in page.headers["Content-Security-Policy"]
+
+
+def test_turnstile_widget_and_policy_on_the_three_forms(client, guarded):
+    """Login, register and forgot-password show the widget and allow Cloudflare's script."""
+    assert guarded
+    for path in ("/login", "/register"):
+        page = client.get(path)
+        assert b'class="cf-turnstile" data-sitekey="site-key"' in page.data, path
+        assert "script-src 'self' https://challenges.cloudflare.com" in \
+            page.headers["Content-Security-Policy"]
+        assert "frame-src https://challenges.cloudflare.com" in \
+            page.headers["Content-Security-Policy"]
+    assert b"cf-turnstile" not in client.get("/quizzes").data  # not on other pages
+
+
+def test_login_and_registration_need_a_genuine_answer(app, client, guarded):
+    """A missing, refused or unverifiable answer stops the form before it is looked at."""
+    verdict, asked = guarded
+    form = {"username": "alice", "password": PASSWORD, "confirm": PASSWORD}
+    assert post(client, "/register", form, page="/register").status_code == 200
+    assert db_of(app).execute("SELECT COUNT(*) AS n FROM users").fetchone()["n"] == 0
+    assert not asked  # without an answer nothing is even sent to Cloudflare
+    verdict["success"] = False
+    assert post(client, "/register", {**form, "cf-turnstile-response": "tok"},
+                page="/register").status_code == 200
+    assert db_of(app).execute("SELECT COUNT(*) AS n FROM users").fetchone()["n"] == 0
+    verdict["success"] = True
+    verdict["raise"] = OSError("down")  # Cloudflare unreachable: refuse
+    assert post(client, "/register", {**form, "cf-turnstile-response": "tok"},
+                page="/register").status_code == 200
+    assert db_of(app).execute("SELECT COUNT(*) AS n FROM users").fetchone()["n"] == 0
+    del verdict["raise"]
+    post(client, "/register", {**form, "cf-turnstile-response": "tok"}, page="/register")
+    assert db_of(app).execute("SELECT COUNT(*) AS n FROM users").fetchone()["n"] == 1
+    assert asked[-1] == ("secret", "tok", "127.0.0.1")
+
+
+def test_login_is_refused_without_an_answer_and_counts_no_failure(client, guarded):
+    """A bot that skips the check gets a 400 and does not use up the user's lockout allowance."""
+    verdict, _ = guarded
+    register_with = {"username": "bob", "password": PASSWORD, "confirm": PASSWORD,
+                     "cf-turnstile-response": "tok"}
+    post(client, "/register", register_with, page="/register")
+    post(client, "/logout", page="/quizzes")
+    for _ in range(8):
+        assert post(client, "/login", {"username": "bob", "password": PASSWORD}).status_code == 400
+    assert verdict["success"]
+    ok = post(client, "/login", {"username": "bob", "password": PASSWORD,
+                                 "cf-turnstile-response": "tok"})
+    assert ok.status_code == 302 and "/quizzes" in ok.headers["Location"]
