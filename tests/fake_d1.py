@@ -14,12 +14,12 @@ PATH = f"/accounts/{ACCOUNT}/d1/database/{DATABASE}/query"
 
 class _CountingServer(ThreadingHTTPServer):
     """Counts the connections it accepts."""
-    owner = None
+    connections = 0
     daemon_threads = True
 
     def get_request(self):
         """Accept a connection and count it."""
-        self.owner.connections += 1
+        self.connections += 1
         return super().get_request()
 
 

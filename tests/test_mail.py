@@ -424,7 +424,8 @@ def test_admin_set_email_and_disable_2fa(app, client, monkeypatch, capsys):
         admin.main(["set-email", "ghost", "x@example.org"])
 
 
-def test_reset_leaves_a_trace_without_secrets(client, outbox, caplog):
+@pytest.mark.usefixtures("outbox")
+def test_reset_leaves_a_trace_without_secrets(client, caplog):
     """The log says why no mail went out, and never holds a link or an address."""
     caplog.set_level("INFO", logger="case_trainer.mail")
     post(client, "/forgot", {"email": "nobody@example.org"}, page="/forgot")

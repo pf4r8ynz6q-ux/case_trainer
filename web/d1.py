@@ -19,7 +19,7 @@ API = "https://api.cloudflare.com/client/v4"
 TIMEOUT = 20  # seconds per request
 TRIES = 3  # reads are tried this often when D1 or the network hiccups
 READ_WORDS = ("select", "pragma", "with")
-IDLE_LIMIT = 4  # a connection unused for longer is dropped, not reused (the server may have closed it)
+IDLE_LIMIT = 4  # seconds; a connection idle for longer is dropped (the server may have closed it)
 
 
 class D1Error(RuntimeError):
