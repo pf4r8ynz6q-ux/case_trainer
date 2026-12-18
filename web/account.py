@@ -1,4 +1,4 @@
-"""Account page: password, e-mail, theme, login alerts, data export and deletion."""
+"""Account page: password, e-mail, theme, colours, login alerts, data export and deletion."""
 import json
 from datetime import datetime
 
@@ -27,6 +27,14 @@ def theme():
     new = "dark" if g.user["theme"] != "dark" else "light"
     get_repo().users.set_theme(g.user["id"], new)
     return redirect(request.referrer or url_for("account.page"))
+
+
+@bp.post("/colorblind")
+@login_required
+def colorblind():
+    """Switch the colorblind-friendly colours (blue / orange, with ✓ and ✗) on or off."""
+    get_repo().users.set_colorblind(g.user["id"], not g.user["colorblind"])
+    return redirect(url_for("account.page"))
 
 
 @bp.post("/alerts")

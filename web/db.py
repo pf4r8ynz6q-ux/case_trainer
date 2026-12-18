@@ -19,7 +19,8 @@ CREATE TABLE IF NOT EXISTS users (
     login_alerts INTEGER NOT NULL DEFAULT 1,
     totp_enabled INTEGER NOT NULL DEFAULT 0,
     totp_last INTEGER NOT NULL DEFAULT 0,
-    recovery TEXT NOT NULL DEFAULT '[]'
+    recovery TEXT NOT NULL DEFAULT '[]',
+    colorblind INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS runs (
     id INTEGER PRIMARY KEY,
@@ -69,6 +70,7 @@ NEW_USER_COLUMNS = (
     ("totp_enabled", "INTEGER NOT NULL DEFAULT 0"),
     ("totp_last", "INTEGER NOT NULL DEFAULT 0"),
     ("recovery", "TEXT NOT NULL DEFAULT '[]'"),
+    ("colorblind", "INTEGER NOT NULL DEFAULT 0"),
 )
 INDEXES = "CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users (lower(email));"
 

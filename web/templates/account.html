@@ -37,6 +37,16 @@
   </form>
   {% endif %}
 
+  <h2>Appearance</h2>
+  <form method="post" action="{{ url_for('account.colorblind') }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <p>Colorblind-friendly colours: <strong>{{ 'on' if g.user['colorblind'] else 'off' }}</strong>
+      <button>Turn {{ 'off' if g.user['colorblind'] else 'on' }}</button></p>
+    <p class="note">Blue means right and orange means wrong instead of green and red. The five
+      cases get colours that stay apart for all common kinds of colour blindness, and a check
+      mark or cross and a different edge pattern back the colours up.</p>
+  </form>
+
   <h2>Two-factor login</h2>
   <p>{{ 'On' if g.user['totp_enabled'] else 'Off' }}. <a href="{{ url_for('twofactor.page') }}">{{ 'Manage' if g.user['totp_enabled'] else 'Set up' }}</a></p>
 

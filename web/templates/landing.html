@@ -1,15 +1,16 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en"{% if g.user %} data-theme="{{ g.user['theme'] }}"{% endif %}>
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="{{ '#1f3b34' if g.user and g.user['theme'] == 'dark' else '#fff8e1' }}">
   <title>Case Trainer</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="{{ url_for('static', filename='landing.css') }}">
 </head>
 <body>
   <a class="enter" href="{{ url_for('quiz.menu') }}" title="Open Case Trainer">
-    <img src="{{ url_for('static', filename='landing.gif') }}" alt="Open Case Trainer" width="220" height="169">
+    <img src="{{ url_for('static', filename='index.png') }}" alt="Open Case Trainer" width="2153" height="1635">
   </a>
 </body>
 </html>

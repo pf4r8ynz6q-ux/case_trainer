@@ -13,6 +13,15 @@ document.addEventListener("DOMContentLoaded", () => {
       if (event.key === "Escape") { setMenu(false); }
     });
   }
+  // A mouse wheel over the tab rows scrolls them sideways (they have no vertical scroll).
+  document.addEventListener("wheel", (event) => {
+    const row = event.target.closest(".tabs, .topics");
+    if (!row || row.scrollWidth <= row.clientWidth) { return; }
+    if (getComputedStyle(row).flexDirection !== "row") { return; }
+    if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) { return; }
+    row.scrollLeft += event.deltaY;
+    event.preventDefault();
+  }, { passive: false });
   let last = document.querySelector("input.answer:not([disabled])");
   document.addEventListener("focusin", (event) => {
     if (event.target.matches("input.answer")) { last = event.target; }
@@ -50,7 +59,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
 // Reference tables: click a row (or press Enter) to show its examples in the box under the table.
 // Without JavaScript the examples of every row stay listed below the table instead.
+function showCurrentTab(root) {
+  const current = root.querySelector(".tabs a[aria-current], .topics a[aria-current]");
+  if (!current) { return; }
+  const row = current.parentElement;
+  const gap = current.getBoundingClientRect().left - row.getBoundingClientRect().left;
+  row.scrollLeft += gap - (row.clientWidth - current.offsetWidth) / 2;
+}
+
 function initReference(root) {
+  showCurrentTab(root);
   root.querySelectorAll("table.ref").forEach((table) => {
     const rows = [...table.querySelectorAll("tr.datarow")];
     const box = root.querySelector(".ex-box-body");

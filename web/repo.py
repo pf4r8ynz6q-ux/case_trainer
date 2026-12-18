@@ -55,6 +55,10 @@ class UserStore:
         """Remember the light or dark look."""
         self._update("UPDATE users SET theme = ? WHERE id = ?", (theme, user_id))
 
+    def set_colorblind(self, user_id, on):
+        """Remember whether the colorblind-friendly colours are wanted."""
+        self._update("UPDATE users SET colorblind = ? WHERE id = ?", (1 if on else 0, user_id))
+
     def set_password(self, user_id, pw_hash):
         """Store a new password hash."""
         self._update("UPDATE users SET pw_hash = ? WHERE id = ?", (pw_hash, user_id))

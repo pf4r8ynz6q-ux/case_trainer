@@ -36,3 +36,43 @@ DARK = {
     "zebra": "#2b3037",
     "accent": "#6cb2f5",
 }
+
+# Colorblind-friendly changes, laid over LIGHT / DARK by palette(). Based on the Okabe-Ito set
+# (blue, orange, yellow, purple, grey) so that no pair needs red against green. Right is blue and
+# wrong is orange. The five case colours were chosen so that every pair stays apart under
+# protanopia, deuteranopia and tritanopia (tests/test_palettes.py). Every case row also keeps its
+# name, and the website adds a check mark or cross.
+COLORBLIND_LIGHT = {
+    "ok_tint": "#dcecf8", "bad_tint": "#fbe4d2", "ok_fg": "#0b5a8f", "bad_fg": "#a64400",
+    "cases": {
+        "Nominativ": "#bbdcfa", "Akkusativ": "#ecbb8e", "Dativ": "#e6db7e",
+        "Genitiv": "#cb99cc", "Wechsel": "#b8b8b8",
+    },
+    "heat": {"red": "#ecbb8e", "yellow": "#e6db7e", "green": "#bbdcfa"},
+    "bands": ["#d6e7f3", "#f6dcc0", "#e9d2e1", "#e7e8bf", "#e3e3e3"],
+}
+COLORBLIND_DARK = {
+    "ok_tint": "#12324a", "bad_tint": "#4a2a10", "ok_fg": "#56b4e9", "bad_fg": "#ffa24d",
+    "cases": {
+        "Nominativ": "#1a3956", "Akkusativ": "#4c2b0b", "Dativ": "#6a6115",
+        "Genitiv": "#8f4890", "Wechsel": "#383838",
+    },
+    "heat": {"red": "#4c2b0b", "yellow": "#6a6115", "green": "#1a3956"},
+    "marks": {
+        "Nominativ": "#3d8fd1", "Akkusativ": "#c27a22", "Dativ": "#8a8120",
+        "Genitiv": "#b560b6", "Wechsel": "#7a828b", "default": "#5a6570",
+    },
+    "bands": ["#1d4a66", "#6b4318", "#5f3a55", "#5e5a24", "#3f454c"],
+}
+
+
+def palette(dark=False, colorblind=False):
+    """The colours for a look: LIGHT or DARK, with the colorblind changes laid over if asked."""
+    base = DARK if dark else LIGHT
+    if not colorblind:
+        return base
+    changes = COLORBLIND_DARK if dark else COLORBLIND_LIGHT
+    merged = dict(base)
+    for key, value in changes.items():
+        merged[key] = {**base.get(key, {}), **value} if isinstance(value, dict) else value
+    return merged

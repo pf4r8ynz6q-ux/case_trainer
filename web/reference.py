@@ -199,5 +199,8 @@ def inject_links():
 
 def palette_css():
     """The colours of casetrainer/palettes.py as CSS variables (site and desktop stay alike)."""
-    css = _css_block(":root", palettes.LIGHT) + _css_block('[data-theme="dark"]', palettes.DARK)
+    css = (_css_block(":root", palettes.palette(False))
+           + _css_block('[data-theme="dark"]', palettes.palette(True))
+           + _css_block('[data-cb="1"]', palettes.palette(False, True))
+           + _css_block('[data-theme="dark"][data-cb="1"]', palettes.palette(True, True)))
     return Response(css, mimetype="text/css")

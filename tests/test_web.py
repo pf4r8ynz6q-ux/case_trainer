@@ -2,7 +2,7 @@
 import json
 import re
 
-import pytest  # pylint: disable=import-error
+import pytest  # type: ignore[import-not-found]  # pylint: disable=import-error
 
 from casetrainer import engine
 from web.db import connect, open_repo
@@ -345,11 +345,30 @@ def test_theme_toggle(app, client):
     assert db_of(app).execute("SELECT theme FROM users").fetchone()["theme"] == "dark"
 
 
+def test_colorblind_toggle(app, client):
+    """The colorblind look is remembered per user, shown on <html> and defined in palette.css."""
+    register(client)
+    assert "data-cb" not in client.get("/quizzes").get_data(as_text=True)
+    assert "Colorblind-friendly colours" in client.get("/account/").get_data(as_text=True)
+    post(client, "/account/colorblind", page="/account/")
+    assert 'data-cb="1"' in client.get("/quizzes").get_data(as_text=True)
+    assert db_of(app).execute("SELECT colorblind FROM users").fetchone()["colorblind"] == 1
+    css = client.get("/palette.css").get_data(as_text=True)
+    assert '[data-cb="1"] {' in css and '[data-theme="dark"][data-cb="1"] {' in css
+    post(client, "/account/colorblind", page="/account/")
+    assert "data-cb" not in client.get("/quizzes").get_data(as_text=True)
+
+
+def test_colorblind_needs_login(client):
+    """Anonymous visitors cannot switch it."""
+    assert client.post("/account/colorblind").status_code in (302, 400, 403)
+
+
 def test_start_page_links_into_the_site(client):
     """/ is a start page (no redirect); its picture leads to the quizzes, which ask for login."""
     page = client.get("/")
     html = page.get_data(as_text=True)
     assert page.status_code == 200 and 'href="/quizzes"' in html
-    assert "/static/landing.gif" in html and "<script" not in html
-    assert client.get("/static/landing.gif").status_code == 200
+    assert "/static/index.png" in html and "<script" not in html
+    assert client.get("/static/index.png").status_code == 200
     assert client.get("/quizzes").headers["Location"].startswith("/login")

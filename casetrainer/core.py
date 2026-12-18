@@ -56,6 +56,7 @@ class Config:  # pylint: disable=too-few-public-methods,too-many-instance-attrib
         "history_file": "history.json",
         "state_file": "state.json",
         "theme": "light",
+        "colorblind": "false",
         "second_chance": "true",
         "retype_after_miss": "true",
     }
@@ -80,6 +81,7 @@ class Config:  # pylint: disable=too-few-public-methods,too-many-instance-attrib
         self.history_file = settings["history_file"].strip()
         self.state_file = settings["state_file"].strip()
         self.theme = settings["theme"].strip().lower()
+        self.colorblind = _to_bool(settings["colorblind"])
         self.second_chance = _to_bool(settings["second_chance"])
         self.retype = _to_bool(settings["retype_after_miss"])
 

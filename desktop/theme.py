@@ -1,18 +1,21 @@
 """Colour palettes and the light / dark switch."""
 from tkinter import ttk
 
-from casetrainer.palettes import DARK, LIGHT
+from casetrainer.palettes import palette
 
 
 def apply_theme(app, name):
-    """Switch the window to the light (system) or dark look; screens are rebuilt afterwards."""
+    """Switch the window to the light (system) or dark look; screens are rebuilt afterwards.
+
+    The colorblind option (cfg.ini ``Colorblind``) changes the colours inside either look.
+    """
     style = ttk.Style(app)
     if name != "dark":
-        app.pal = LIGHT
+        app.pal = palette(False, app.cfg.colorblind)
         style.theme_use(app.default_theme)
         app.configure(bg=app.default_bg)
         return
-    pal = DARK
+    pal = palette(True, app.cfg.colorblind)
     app.pal = pal
     style.theme_use("clam")
     app.configure(bg=pal["bg"])

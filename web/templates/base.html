@@ -1,6 +1,6 @@
 <!doctype html>
 {% set dark = g.user and g.user['theme'] == 'dark' %}
-<html lang="en"{% if g.user %} data-theme="{{ g.user['theme'] }}"{% endif %}>
+<html lang="en"{% if g.user %} data-theme="{{ g.user['theme'] }}"{% if g.user['colorblind'] %} data-cb="1"{% endif %}{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

@@ -333,8 +333,7 @@ table.guide-table tbody tr:nth-child(odd):not([class*="case-"]) { background: no
   .topics { position: static; flex-direction: row; overflow-x: auto; max-height: none;
     border: 0; background: none; padding: 0; gap: .35rem; }
   .topics a { background: var(--tab-off); white-space: nowrap; padding: .45rem .9rem; }
-  .tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: .3rem; scrollbar-width: none; }
-  .tabs::-webkit-scrollbar { display: none; }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: .5rem; }
 }
 /* the reference is a bottom sheet on phones and on iPads up to 13-inch portrait */
 @media (max-width: 1100px) {
@@ -352,7 +351,7 @@ table.guide-table tbody tr:nth-child(odd):not([class*="case-"]) { background: no
   .ref-panel .topics { position: static; flex-direction: row; overflow-x: auto; max-height: none;
     border: 0; background: none; padding: 0; gap: .35rem; }
   .ref-panel .topics a { background: var(--tab-off); white-space: nowrap; }
-  .ref-panel .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .ref-panel .tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: .5rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
   @media (max-width: 1100px) {
@@ -426,7 +425,43 @@ table.guide-table tbody tr:nth-child(odd):not([class*="case-"]) { background: no
   .quiz .buttons { margin-top: .8rem; gap: .5rem; }
 }
 @media (pointer: coarse) { .kbd-hint { display: none; } }
+/* rows that scroll sideways keep a thin visible bar for mouse users; touch screens hide it */
+.tabs, .topics { scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
+.tabs::-webkit-scrollbar, .topics::-webkit-scrollbar { height: 8px; width: 8px; }
+.tabs::-webkit-scrollbar-thumb, .topics::-webkit-scrollbar-thumb { background: var(--muted);
+  border-radius: 99px; }
+.tabs::-webkit-scrollbar-track, .topics::-webkit-scrollbar-track { background: transparent; }
+@media (pointer: coarse) {
+  .tabs { scrollbar-width: none; } .tabs::-webkit-scrollbar { display: none; }
+}
 @media (pointer: coarse) {
   tr.datarow td { padding-top: .55rem; padding-bottom: .55rem; }
   .topics a, a.tab { min-height: 2.5rem; display: inline-flex; align-items: center; }
 }
+
+/* ---- colorblind-friendly colours (Account page) ----
+   Blue means right and orange means wrong, never green against red. The case colours come from
+   palette.css. Shapes and patterns back the colours up: a check mark or cross on the answer, and
+   a different left edge on each case. */
+[data-cb="1"] { --ok-bg: #dcecf8; --ok-fg: #0b5a8f; --bad-bg: #fbe4d2; --bad-fg: #a64400;
+  --warn: #e69f00; }
+[data-theme="dark"][data-cb="1"] { --ok-bg: #12324a; --ok-fg: #56b4e9; --bad-bg: #4a2a10;
+  --bad-fg: #ffa24d; --warn: #f0e442; }
+[data-cb="1"] details.shelf[data-level="daily-practice"] {
+  --tile-bg: linear-gradient(135deg, #7a4fa3, #4b2a73); }
+[data-cb="1"] details.shelf[data-level="a2"] {
+  --tile-bg: linear-gradient(135deg, #2f84c4, #145b91); }
+[data-cb="1"] details.shelf[data-level="b1"] {
+  --tile-bg: linear-gradient(135deg, #c2500a, #8f3a00); }
+[data-cb="1"] .feedback.ok .headline::before { content: "\2713\00a0"; }
+[data-cb="1"] .feedback.bad .headline::before { content: "\2717\00a0"; }
+[data-cb="1"] .swatch { border-radius: 4px 99px 99px 4px; }
+[data-cb="1"] .swatch, [data-cb="1"] tr[class*="case-"] > :first-child {
+  border-left: 6px solid var(--fg); }
+[data-cb="1"] .case-Akkusativ, [data-cb="1"] tr.case-Akkusativ > :first-child {
+  border-left-style: double; border-left-width: 8px; }
+[data-cb="1"] .case-Dativ, [data-cb="1"] tr.case-Dativ > :first-child { border-left-style: dashed; }
+[data-cb="1"] .case-Genitiv, [data-cb="1"] tr.case-Genitiv > :first-child {
+  border-left-style: dotted; }
+[data-cb="1"] .case-Wechsel, [data-cb="1"] tr.case-Wechsel > :first-child {
+  border-left-style: ridge; border-left-width: 8px; }

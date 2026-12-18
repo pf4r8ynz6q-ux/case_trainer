@@ -156,10 +156,10 @@ low.
 
 ## Start page
 
-`/` shows a start page with one picture (`web/static/landing.gif`, centred, 200pt from the top)
+`/` shows a start page with one picture (`web/static/index.png`, centred in the window; it follows light and dark mode)
 that links to the quizzes; visitors who are not logged in land on the login page from there.
 Template: `web/templates/landing.html`, style: `web/static/landing.css`. To change the picture,
-replace the gif (or edit the `img` line in the template).
+replace the image (or edit the `img` line in the template).
 
 ## Cloudflare D1 (database outside the container)
 

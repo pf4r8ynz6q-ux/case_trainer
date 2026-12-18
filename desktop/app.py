@@ -3,13 +3,13 @@ import tkinter as tk
 import tkinter.font as tkf
 from tkinter import messagebox, ttk
 
-from casetrainer import core, engine
+from casetrainer import core, engine, palettes
 from casetrainer.engine import DAILY, LEVEL_NAMES, OTHER, level_rank
 from casetrainer.refdata import reference_target
 from desktop.reference import ReferenceWindow
 from desktop.results import Results
 from desktop.settings import SettingsDialog
-from desktop.theme import LIGHT, apply_theme
+from desktop.theme import apply_theme
 
 
 FEEDBACK_MIN = 96
@@ -46,7 +46,7 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
         self.note_label = None
         self.tree = None
         self.quiz_by_id = {}
-        self.pal = LIGHT
+        self.pal = palettes.LIGHT
         self.menu_sort = ("#0", False, False)  # column, descending, chosen by the user
         self.cover = {}  # per-level progress, filled in when the menu is drawn
         self.reference = ReferenceWindow(self)
