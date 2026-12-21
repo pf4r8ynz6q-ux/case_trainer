@@ -43,7 +43,7 @@ def forgot():
         abort(404)
     if request.method == "POST":
         if not turnstile.passed():
-            flash(turnstile.MESSAGE, "error")
+            flash(turnstile.message(), "error")
             return render_template("forgot.html"), 400
         _request_reset(request.form.get("email", "").strip())
         flash("If that address belongs to an account with a confirmed e-mail, a reset link "

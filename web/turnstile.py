@@ -10,6 +10,7 @@ import logging
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 
 from flask import current_app, g, request
 from markupsafe import Markup, escape
@@ -17,8 +18,12 @@ from markupsafe import Markup, escape
 SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js"
 VERIFY = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
 FIELD = "cf-turnstile-response"
-TIMEOUT = 5  # seconds
-MESSAGE = "Please complete the check and try again."
+TIMEOUT = 8  # seconds per try
+TRIES = 2  # a container that just woke up may need a moment for its first outside connection
+REFUSED = "The human check did not go through. Please complete it again and resubmit."
+UNREACHABLE = ("The human check could not be confirmed just now (a connection problem). "
+               "Please try again.")
+MESSAGE = REFUSED  # kept for older callers
 log = logging.getLogger("case_trainer.turnstile")
 
 
@@ -38,9 +43,12 @@ def widget():
                   f'<script src="{SCRIPT}" async defer></script>')
 
 
-def _ask_cloudflare(secret, answer, address):
-    """Cloudflare's verdict as a dict (``{"success": bool, ...}``); OSError when unreachable."""
+def _ask_cloudflare(secret, answer, address, key=None):
+    """Cloudflare's verdict as a dict (``{"success": bool, ...}``); OSError when unreachable.
+    ``key`` (idempotency key) lets the same answer be checked again after a lost reply."""
     fields = {"secret": secret, "response": answer}
+    if key:
+        fields["idempotency_key"] = key
     if address:
         fields["remoteip"] = address
     data = urllib.parse.urlencode(fields).encode()
@@ -57,15 +65,33 @@ def passed():
     """
     if not enabled():
         return True
+    g.turnstile_problem = REFUSED
     answer = request.form.get(FIELD, "")[:2048]
     if not answer:
         return False
-    try:
-        verdict = _ask_cloudflare(current_app.config["TURNSTILE_SECRET"], answer,
-                                  request.remote_addr)
-    except (OSError, ValueError) as error:  # URLError and timeouts are OSErrors
-        log.warning("Turnstile could not be checked: %s", type(error).__name__)
+    verdict = _verdict(answer)
+    if verdict is None:
+        g.turnstile_problem = UNREACHABLE
         return False
     if not verdict.get("success"):
-        log.info("Turnstile refused an answer: %s", verdict.get("error-codes"))
+        log.warning("Turnstile refused an answer: %s", verdict.get("error-codes"))
     return bool(verdict.get("success"))
+
+
+def _verdict(answer):
+    """Cloudflare's verdict, asked up to TRIES times; None if it could not be reached. The same
+    idempotency key on every try means a retry is not refused as a reused answer."""
+    key = str(uuid.uuid4())
+    for attempt in range(1, TRIES + 1):
+        try:
+            return _ask_cloudflare(current_app.config["TURNSTILE_SECRET"], answer,
+                                   request.remote_addr, key)
+        except (OSError, ValueError) as error:  # URLError and timeouts are OSErrors
+            log.warning("Turnstile could not be checked (try %d of %d): %s", attempt, TRIES,
+                        type(error).__name__)
+    return None
+
+
+def message():
+    """What to tell the visitor after ``passed()`` said no."""
+    return g.get("turnstile_problem", REFUSED)

@@ -549,8 +549,9 @@ def guarded_fixture(app, monkeypatch):
     verdict = {"success": True}
     asked = []
 
-    def fake(secret, answer, address):
+    def fake(secret, answer, address, key=None):
         asked.append((secret, answer, address))
+        verdict.setdefault("keys", []).append(key)
         if isinstance(verdict.get("raise"), Exception):
             raise verdict["raise"]
         return verdict
@@ -599,6 +600,22 @@ def test_login_and_registration_need_a_genuine_answer(app, client, guarded):
     post(client, "/register", {**form, "cf-turnstile-response": "tok"}, page="/register")
     assert db_of(app).execute("SELECT COUNT(*) AS n FROM users").fetchone()["n"] == 1
     assert asked[-1] == ("secret", "tok", "127.0.0.1")
+
+
+def test_an_unreachable_check_is_tried_again_with_the_same_key(client, guarded):
+    """A lost connection is retried once with the same idempotency key (so Cloudflare does not
+    refuse the answer as used twice); the visitor is told it was a connection problem."""
+    verdict, asked = guarded
+    verdict["raise"] = OSError("cold start")
+    form = {"username": "carol", "password": PASSWORD, "confirm": PASSWORD,
+            "cf-turnstile-response": "tok"}
+    page = post(client, "/register", form, page="/register").get_data(as_text=True)
+    assert len(asked) == 2 and verdict["keys"][0] == verdict["keys"][1] is not None
+    assert "connection problem" in page
+    del verdict["raise"]
+    verdict["success"] = False
+    page = post(client, "/register", form, page="/register").get_data(as_text=True)
+    assert "did not go through" in page
 
 
 def test_login_is_refused_without_an_answer_and_counts_no_failure(client, guarded):
