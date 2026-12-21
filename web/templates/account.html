@@ -13,6 +13,27 @@
     <button class="primary">Change password</button>
   </form>
 
+  <h2>Sign in with Face ID</h2>
+  <p class="muted">Sign in on a device you add here with Face ID or a fingerprint instead of your
+    password. The password keeps working.</p>
+  {% if passkeys %}
+  <ul class="devices">
+    {% for key in passkeys %}
+    <li><span>{{ key['name'] }}</span>
+      <form method="post" action="{{ url_for('passkey.remove', key_id=key['id']) }}" class="inline"
+            data-confirm="Remove Face ID sign-in from that device?">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button class="quiet">Remove</button>
+      </form></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted">No device set up yet.</p>{% endif %}
+  <div data-passkey-add hidden>
+    <label>Current password <input type="password" name="current" autocomplete="current-password" data-passkey-current></label>
+    <button type="button" class="primary" data-passkey-add-go>Add Face ID on this device</button>
+    <p class="muted small" data-passkey-note role="status"></p>
+  </div>
+
   <h2>E-mail</h2>
   <p>{% if g.user['email'] %}{{ g.user['email'] }}
     {% if g.user['email_verified'] %}<strong>(confirmed)</strong>{% else %}<strong>(not confirmed yet)</strong>{% endif %}
@@ -65,4 +86,5 @@
     <button class="danger">Delete my account</button>
   </form>
 </section>
+<script src="{{ url_for('static', filename='passkey.js') }}" defer></script>
 {% endblock %}

@@ -652,3 +652,9 @@ main:focus { outline: none; }
 @media (display-mode: standalone) {
   body { padding-bottom: env(safe-area-inset-bottom); }
 }
+
+/* Face ID sign-in: the sign-in button and the list of devices on the Account page */
+.passkey-box { margin: 0 0 1.1rem; }
+ul.devices { list-style: none; margin: .4rem 0 .8rem; padding: 0; }
+ul.devices li { display: flex; justify-content: space-between; align-items: center; gap: .6rem;
+  padding: .45rem 0; border-bottom: 1px solid var(--edge); }

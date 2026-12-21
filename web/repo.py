@@ -112,6 +112,44 @@ class UserStore:
         self._update("DELETE FROM users WHERE username = ?", (username,))
 
 
+class PasskeyStore:
+    """Face ID / fingerprint sign-in keys: one row per device (public key only)."""
+
+    def __init__(self, conn):
+        """Use an open SQLite connection."""
+        self.conn = conn
+
+    def _update(self, sql, params):
+        """Run a change and save it."""
+        self.conn.execute(sql, params)
+        self.conn.commit()
+
+    def for_user(self, user_id):
+        """The devices of one user, oldest first."""
+        return self.conn.execute("SELECT * FROM passkeys WHERE user_id = ? ORDER BY id",
+                                 (user_id,)).fetchall()
+
+    def by_credential(self, cred_id):
+        """The device with this credential id, or None."""
+        return self.conn.execute("SELECT * FROM passkeys WHERE cred_id = ?",
+                                 (cred_id,)).fetchone()
+
+    def add(self, user_id, device):
+        """Keep a new device: a dict with cred_id, public_key, sign_count, name and created."""
+        self._update("INSERT INTO passkeys (user_id, cred_id, public_key, sign_count, name, "
+                     "created) VALUES (?, ?, ?, ?, ?, ?)",
+                     (user_id, device["cred_id"], device["public_key"], device["sign_count"],
+                      device["name"], device["created"]))
+
+    def set_sign_count(self, key_id, count):
+        """Remember the counter the device reported last."""
+        self._update("UPDATE passkeys SET sign_count = ? WHERE id = ?", (count, key_id))
+
+    def delete(self, user_id, key_id):
+        """Forget one device of this user (never somebody else's)."""
+        self._update("DELETE FROM passkeys WHERE id = ? AND user_id = ?", (key_id, user_id))
+
+
 class Guard:
     """Throttling, single-use e-mail tokens and remembered browsers."""
 
@@ -266,4 +304,5 @@ class Learning:
 
 def open_repo(conn):
     """The three data objects for one open SQLite connection."""
-    return SimpleNamespace(users=UserStore(conn), guard=Guard(conn), learning=Learning(conn))
+    return SimpleNamespace(users=UserStore(conn), guard=Guard(conn), learning=Learning(conn),
+                           passkeys=PasskeyStore(conn))

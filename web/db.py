@@ -54,6 +54,16 @@ CREATE TABLE IF NOT EXISTS tokens (
     data TEXT NOT NULL DEFAULT '',
     expires REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS passkeys (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    cred_id TEXT NOT NULL UNIQUE,
+    public_key TEXT NOT NULL,
+    sign_count INTEGER NOT NULL DEFAULT 0,
+    name TEXT NOT NULL,
+    created TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS passkeys_by_user ON passkeys (user_id);
 CREATE TABLE IF NOT EXISTS devices (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     fp TEXT NOT NULL,

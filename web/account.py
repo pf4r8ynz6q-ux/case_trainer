@@ -17,7 +17,7 @@ bp = Blueprint("account", __name__, url_prefix="/account")
 @login_required
 def page():
     """Show the account forms."""
-    return render_template("account.html")
+    return render_template("account.html", passkeys=get_repo().passkeys.for_user(g.user["id"]))
 
 
 @bp.post("/theme")

@@ -13,8 +13,8 @@ from flask import Flask, redirect, render_template, url_for
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from casetrainer import core
-from web import (account, auth, d1, db, mailer, mailing, quiz, recover, reference, pwa, security,
-                 timing, turnstile, twofactor)
+from web import (account, auth, d1, db, mailer, mailing, passkey, quiz, recover, reference, pwa,
+                 security, timing, turnstile, twofactor)
 from web.catalog import Catalog
 
 
@@ -117,7 +117,7 @@ def create_app(overrides=None):
     app.before_request(auth.load_user)
     timing.init_timing(app)
     for blueprint in (auth.bp, quiz.bp, account.bp, reference.bp, recover.bp,
-                      twofactor.bp):
+                      twofactor.bp, passkey.bp):
         app.register_blueprint(blueprint)
 
     app.add_url_rule("/palette.css", "palette_css", reference.palette_css)

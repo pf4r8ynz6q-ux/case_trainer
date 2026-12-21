@@ -157,7 +157,15 @@ and every wake-up about four times slower; memory is billed only while the conta
 Speed: each response carries a `Server-Timing` header (browser developer tools, Network, a
 request, Timing): `container` is the whole trip from the Worker, `app` the site's own time and
 `db` the D1 statements. A Check from the quiz page gets only the quiz card back (`X-Quiz-Card`),
-quizzes are parsed once per process, and mixed practice reuses the parsed decks. The Dockerfile starts gunicorn with one worker and four threads to keep memory
+quizzes are parsed once per process, and mixed practice reuses the parsed decks.
+
+Where it runs: `db` is part of `app`, and every D1 statement travels from the container to the
+database. `npx wrangler d1 info <database name>` shows the database's `running_in_region`, and the
+`app` entry of the header says where the container is. To keep them together, add
+`"constraints": { "regions": ["ENAM"] }` (the database's region) to the container in
+`wrangler.jsonc` and deploy.
+
+The Dockerfile starts gunicorn with one worker and four threads to keep memory
 low.
 
 ## Start page and the home site
@@ -310,3 +318,12 @@ fly deploy
 In the generated `fly.toml` add a mount (`source = "case_trainer_data"`, `destination = "/data"`)
 and keep a single machine: the SQLite file lives on that volume. `CT_DB` and `CT_PROXY` are
 already set in the Dockerfile. Fly provides HTTPS; set `force_https = true`.
+
+## Face ID sign-in (passkeys)
+
+Users can add a device on the Account page (after their password) and then sign in on the login
+page with Face ID or a fingerprint. The password always still works. The site stores only each
+device's public key, in the `passkeys` table; `web/passkey.py` does the checks with the `webauthn`
+library from `web/requirements.txt`. A passkey sign-in skips the authenticator code, because the
+device's own check (Face ID, fingerprint or PIN) already proves who is there. Passkeys work only on
+the `CT_BASE_URL` address, so a change of domain means the devices must be added again.
