@@ -1,8 +1,8 @@
-"""Make the start-page picture in the sizes phones, tablets and desktops need.
+"""Make the home-page picture (sinknuckle.org) in the sizes phones, tablets and desktops need.
 
 Run:  python tools/make_landing_images.py      (needs Pillow 11.2 or newer for AVIF)
-Reads the full-size drawing media/index.png and writes into web/static/:
-  landing-<width>.avif / .webp   chosen by the browser from <picture> (web/templates/landing.html)
+Reads the full-size drawing media/index.png and writes into home/public/images/:
+  landing-<width>.avif / .webp   chosen by the browser from <picture> (home/public/index.html)
   index.png                      the fallback for very old browsers, 1158 pixels wide, 16 greys
 The drawing is black ink on white, so it is saved in grey; that keeps the files small.
 """
@@ -16,8 +16,8 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "media" / "index.png"
-OUT = ROOT / "web" / "static"
-WIDTHS = (640, 960, 1280, 1737, 2153)  # 1158 CSS pixels at most on screen (see landing.css)
+OUT = ROOT / "home" / "public" / "images"
+WIDTHS = (640, 960, 1280, 1737, 2153)  # 1158 CSS pixels at most on screen (see home.css)
 FALLBACK_WIDTH = 1158
 QUALITY = {"AVIF": 50, "WEBP": 60}
 

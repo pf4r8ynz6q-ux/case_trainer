@@ -1,0 +1,12 @@
+{
+  "name": "sinknuckle-home",
+  "private": true,
+  "description": "Static home page of sinknuckle.org (Cloudflare Worker with assets only)",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.0"
+  }
+}

@@ -155,12 +155,18 @@ site runs out of memory, set `instance_type` in `wrangler.jsonc` (names in Cloud
 documentation). The Dockerfile starts gunicorn with one worker and four threads to keep memory
 low.
 
-## Start page
+## Start page and the home site
 
-`/` shows a start page with one picture (`web/static/index.png`, centred in the window; it follows light and dark mode)
-that links to the quizzes; visitors who are not logged in land on the login page from there.
-Template: `web/templates/landing.html`, style: `web/static/landing.css`. To change the picture,
-replace the image (or edit the `img` line in the template).
+The site's own `/` goes straight to the quizzes (and from there to the login page if needed).
+The picture start page belongs to the main domain, `sinknuckle.org`, and is a separate site in
+`home/`: plain files (`home/public/`) served by a Worker without code or container. Each
+project gets its own subdomain and Worker, so the Case Trainer runs on `trainer.sinknuckle.org`.
+
+- Change the page: edit `home/public/index.html` and `home/public/home.css`.
+- Change the picture: replace `media/index.png` and run `python tools/make_landing_images.py`
+  (it writes the phone, tablet and desktop sizes into `home/public/images/`).
+- Deploy: `cd home` and `npx wrangler deploy`, or a Workers Build with root directory `home`
+  (see `home/README.md`).
 
 ## Cloudflare D1 (database outside the container)
 

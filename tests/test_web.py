@@ -517,25 +517,12 @@ def test_check_answers_with_the_page_and_two_database_statements(app, client, mo
     assert step_of(app, uid) == form["step"] + 1
 
 
-def test_start_page_links_into_the_site(client):
-    """/ is a start page (no redirect); its picture leads to the quizzes at the site's own
-    address (CT_BASE_URL, so it works from a second host name too), which ask for login."""
-    page = client.get("/")
-    html = page.get_data(as_text=True)
-    assert page.status_code == 200 and 'href="https://trainer.example.org/quizzes"' in html
-    assert "/static/index.png" in html and "<script" not in html
-    assert client.get("/static/index.png").status_code == 200
+def test_start_address_goes_to_the_quizzes(client):
+    """/ leads to the quizzes, which ask for login; the picture start page is the separate
+    home page of the main domain (home/), not part of this site."""
+    assert client.get("/").headers["Location"] == "/quizzes"
     assert client.get("/quizzes").headers["Location"].startswith("/login")
-
-
-def test_start_page_offers_small_pictures_to_phones(client):
-    """The start picture comes in several widths and formats; every one listed exists."""
-    html = client.get("/").get_data(as_text=True)
-    assert 'type="image/avif"' in html and 'type="image/webp"' in html and "sizes=" in html
-    for width in (640, 960, 1280, 1737, 2153):
-        for kind in ("avif", "webp"):
-            assert f"/static/landing-{width}.{kind}" in html
-            assert client.get(f"/static/landing-{width}.{kind}").status_code == 200
+    assert client.get("/static/index.png").status_code == 404
 
 
 def test_static_and_palette_addresses_carry_a_content_hash(client):

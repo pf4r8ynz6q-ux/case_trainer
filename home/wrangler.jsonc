@@ -1,0 +1,21 @@
+// sinknuckle.org: the home page of the site. Static files only (no code, no container), so it
+// costs next to nothing. Every project lives on its own subdomain with its own Worker, for
+// example the Case Trainer on trainer.sinknuckle.org (the wrangler.jsonc one folder up).
+//
+// Deploy: in this folder, `npx wrangler deploy` (or a Workers Build with root directory "home").
+// Before the first deploy, remove sinknuckle.org from the Case Trainer's routes: a hostname can
+// belong to one Worker only.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sinknuckle-home",
+  "compatibility_date": "2026-12-17",
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash"
+  },
+  "routes": [
+    { "pattern": "sinknuckle.org", "custom_domain": true }
+  ],
+  "observability": { "enabled": true }
+}

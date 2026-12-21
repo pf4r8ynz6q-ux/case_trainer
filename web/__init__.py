@@ -9,7 +9,7 @@ import secrets
 from datetime import timedelta
 from pathlib import Path
 
-from flask import Flask, render_template
+from flask import Flask, redirect, render_template, url_for
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from casetrainer import core
@@ -125,8 +125,9 @@ def create_app(overrides=None):
 
     @app.get("/")
     def home():
-        """The start page: one picture that links into the quizzes (login comes first if needed)."""
-        return render_template("landing.html")
+        """Straight to the quizzes (login first if needed). The site's picture start page is
+        the separate home page of the main domain (home/ in this repository)."""
+        return redirect(url_for("quiz.menu"))
 
     @app.errorhandler(400)
     @app.errorhandler(403)
