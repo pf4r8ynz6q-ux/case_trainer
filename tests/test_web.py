@@ -518,10 +518,11 @@ def test_check_answers_with_the_page_and_two_database_statements(app, client, mo
 
 
 def test_start_page_links_into_the_site(client):
-    """/ is a start page (no redirect); its picture leads to the quizzes, which ask for login."""
+    """/ is a start page (no redirect); its picture leads to the quizzes at the site's own
+    address (CT_BASE_URL, so it works from a second host name too), which ask for login."""
     page = client.get("/")
     html = page.get_data(as_text=True)
-    assert page.status_code == 200 and 'href="/quizzes"' in html
+    assert page.status_code == 200 and 'href="https://trainer.example.org/quizzes"' in html
     assert "/static/index.png" in html and "<script" not in html
     assert client.get("/static/index.png").status_code == 200
     assert client.get("/quizzes").headers["Location"].startswith("/login")

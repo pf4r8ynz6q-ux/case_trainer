@@ -9,7 +9,8 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='landing.css') }}">
 </head>
 <body>
-  <a class="enter" href="{{ url_for('quiz.menu') }}" title="Open Case Trainer">
+  {# the site's own address (CT_BASE_URL), so the picture leads there from any host #}
+  <a class="enter" href="{{ config['BASE_URL'] ~ url_for('quiz.menu') }}" title="Open Case Trainer">
     {# Phones get a small file, large screens a sharp one: see tools/make_landing_images.py #}
     {% set sizes = "(max-width: 1190px) calc(100vw - 2rem), 1158px" %}
     <picture>
