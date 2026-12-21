@@ -283,7 +283,7 @@ def test_noun_gender_offers_der_die_das(app, client):
     uid = db_of(app).execute("SELECT id FROM users").fetchone()["id"]
     start(client, "125_a1_noun_gender")
     page = client.get("/quiz").get_data(as_text=True)
-    assert [m for m in re.findall(r'name="choice" value="(\w+)"', page)] == ["der", "die", "das"]
+    assert re.findall(r'name="choice" value="(\w+)"', page) == ["der", "die", "das"]
     assert "Pick the missing word" in page
     _rnd, parts = current_answer(app, uid)
     post(client, "/quiz", {"choice": parts[0], "step": step_of(app, uid)}, page="/quiz")
