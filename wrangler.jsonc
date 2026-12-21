@@ -13,6 +13,7 @@
       // 1/4 vCPU and 1 GiB. Without this line Cloudflare uses "lite" (1/16 vCPU), on which
       // Python takes about four times as long for every answer and every wake-up.
       "instance_type": "basic",
+      "constraints": { "regions": ["ENAM"] },
       "max_instances": 1
     }
   ],
@@ -32,7 +33,7 @@
   [
     {
       "binding": "DB",
-      "database_name": "sinnuckle_db",
+      "database_name": "sinknuckle_db",
       "database_id": "c0382858-b132-4a2b-b16b-b23bf523271c"
     }
   ],
@@ -82,47 +83,5 @@
     "CT_SMTP_PORT": "465",
     "CT_SMTP_USER": "api_token",
     "CT_TURNSTILE_SITE_KEY": "0x4AAAAAAG2n_jlBcnS2xp3N"
-  },
-  "previews":
-  {
-    "containers":
-    [
-      {
-        "class_name": "CaseTrainerContainer",
-        "image": "./Dockerfile",
-        "max_instances": 1
-      }
-  ],
-  "durable_objects":
-  {
-    "bindings":
-    [
-      {
-        "name": "CASE_TRAINER",
-        "class_name": "CaseTrainerContainer"
-      }
-    ]
-  },
-  "d1_databases":
-  [
-    {
-      "binding": "DB",
-      "database_name": "sinnuckle_dev",
-      "database_id": "3252e86a-3190-458a-ab5d-b24ad6c6faca"
-    }
-  ],
-    // ...
-    "vars":
-    {
-      "CT_BASE_URL": "https://case-trainer.z9sb5s97y6.workers.dev",
-      "CT_D1_ACCOUNT_ID": "50408559017d83679539b9a52b0b80fd",
-      "CT_D1_API": "http://d1.worker",
-      "CT_D1_DATABASE_ID": "3252e86a-3190-458a-ab5d-b24ad6c6faca",
-      "CT_MAIL_FROM": "noreply@admin.sinknuckle.org",
-      "CT_PROXY": "1",
-      "CT_SMTP_HOST": "smtp.mx.cloudflare.net",
-      "CT_SMTP_PORT": "465",
-      "CT_SMTP_USER": "api_token"
-    }
   }
 }
