@@ -60,10 +60,20 @@
     }
   ],
   // Optional: your own domain instead of the *.workers.dev address
-  // "routes": [{ "pattern": "trainer.example.org", "custom_domain": true }],
+  "routes":
+  [
+    {
+      "pattern": "trainer.sinknuckle.org",
+      "custom_domain": true
+    },
+    {
+      "pattern": "sinknuckle.org",
+      "custom_domain": true
+    }
+  ],
   "vars":
   {
-    "CT_BASE_URL": "https://sinknuckle.org",
+    "CT_BASE_URL": "https://trainer.sinknuckle.org",
     "CT_D1_ACCOUNT_ID": "50408559017d83679539b9a52b0b80fd",
     "CT_D1_API": "http://d1.worker",
     "CT_D1_DATABASE_ID": "c0382858-b132-4a2b-b16b-b23bf523271c",
