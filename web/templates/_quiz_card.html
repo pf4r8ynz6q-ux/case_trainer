@@ -11,12 +11,13 @@
   <form method="post" action="{{ url_for('quiz.answer') }}" class="card phase-{{ phase }}" autocomplete="off">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <input type="hidden" name="step" value="{{ step }}">
+    <div class="q-text">{# scrolls by itself while the phone keyboard is open #}
     {% if view.instructions %}<p class="muted instructions"
       {%- if view.tiles and phase != 2 %} data-tap="Tap the pieces in the right order, or type the sentence:"
       {%- elif view.pairs and phase != 2 %} data-tap="Tap a word, then its meaning:"{% endif %}>
       {{- view.instructions }}</p>{% endif %}
     <p class="prompt {{ '' if view.prompt_big else 'small-prompt' }}">{{ view.prompt }}</p>
-    {% if view.hint %}<p class="muted">Hint: {{ view.hint }}</p>{% endif %}
+    {% if view.hint %}<p class="muted hint">Hint: {{ view.hint }}</p>{% endif %}
 
     {% if view.listen %}
     <div class="listen" data-say="{{ url_for('quiz.say') }}">
@@ -26,6 +27,7 @@
       <p class="muted small listen-note" role="status"></p>
     </div>
     {% endif %}
+    </div>
     {% if choices %}
     <div class="choices{{ ' many' if choices|length > 4 }}" role="group" aria-label="Answers">
       {% for value, label, mark in choices %}

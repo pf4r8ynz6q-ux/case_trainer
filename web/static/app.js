@@ -42,7 +42,7 @@ document.addEventListener("DOMContentLoaded", () => {
     row.scrollLeft += event.deltaY;
     event.preventDefault();
   }, { passive: false });
-  keepButtonsAboveKeyboard();
+  fitAboveKeyboard();
   answerKeys();
   document.addEventListener("focusin", (event) => {
     if (event.target.matches("input.answer")) { lastAnswerBox = event.target; }
@@ -150,32 +150,46 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 });
 
-// Phones: while the on-screen keyboard is open, the quiz buttons stick just above it, so Check is
-// always one tap away. --kb is how much of the page the keyboard covers (0 where the browser
-// shrinks the page itself, as Android does with interactive-widget=resizes-content).
+// Phones and tablets: while the on-screen keyboard is open, the quiz fills exactly the part of the
+// screen that is left (body.kb-open in style.css): the question scrolls, and the answer box, the
+// umlauts and Check have rows of their own, so nothing can cover the box you type in.
 let keyboardCheck = () => {};  // re-run after the quiz card changes
+const KEYBOARD_MIN = 120;  // px; less than this is a browser toolbar or a keyboard's shortcut bar
 
-function keepButtonsAboveKeyboard() {
+function fitAboveKeyboard() {
   const view = window.visualViewport;
   if (!view || !document.querySelector(".quiz form")) { return; }
-  keyboardCheck = () => update();
+  const touch = window.matchMedia("(pointer: coarse)");
+  const tallest = new Map();  // page width -> the most height seen, which is without a keyboard
   const update = () => {
-    const covered = Math.max(0, window.innerHeight - view.height - view.offsetTop);
+    const width = Math.round(view.width * view.scale);
+    const height = view.height * view.scale;
+    const wasOpen = document.body.classList.contains("kb-open");
+    // turned with the keyboard open: this width was never seen without it, so estimate
+    const known = tallest.get(width) || (wasOpen ? window.screen.height * 0.8 : 0);
+    tallest.set(width, Math.max(known, height, window.innerHeight));
     const typing = document.activeElement && document.activeElement.matches("input.answer");
-    document.documentElement.style.setProperty("--kb", `${Math.round(covered)}px`);
-    document.body.classList.toggle("kb-open", Boolean(typing) && view.height < window.screen.height * 0.75);
+    const open = Boolean(typing) && touch.matches && view.scale < 1.05  // not while zoomed in
+      && tallest.get(width) - height > KEYBOARD_MIN;
+    const root = document.documentElement.style;
+    root.setProperty("--view-top", `${Math.round(view.offsetTop)}px`);
+    root.setProperty("--view-height", `${Math.floor(view.height)}px`);
+    document.body.classList.toggle("kb-open", open);
   };
+  keyboardCheck = update;
   // Tapping Check (or an umlaut) while typing: keep the focus, and so the keyboard, where it
-  // is. Otherwise iOS closes the keyboard on touch-down, the bar drops back into the page and
+  // is. Otherwise iOS closes the keyboard on touch-down, the page changes its layout and
   // the button slides away from under the finger, so the tap is lost and needs repeating.
   // The tap is acted on when the finger lifts (a touch stays with the button it started on,
   // even if the page moves), and the browser's own click that may follow is ignored.
+  const keepsKeyboard = ".quiz .buttons button, .quiz button.char, .quiz button.piece, "
+    + ".quiz .listen button";
   let pressed = null;
   let swallowUntil = 0;
   document.addEventListener("pointerdown", (event) => {
     pressed = null;
     if (!document.body.classList.contains("kb-open")) { return; }
-    pressed = event.target.closest(".quiz .buttons button, .quiz button.char");
+    pressed = event.target.closest(keepsKeyboard);
     if (pressed) { event.preventDefault(); }
   });
   document.addEventListener("pointerup", (event) => {
@@ -185,16 +199,21 @@ function keepButtonsAboveKeyboard() {
     event.preventDefault();
     swallowUntil = Date.now() + 600;
     if (button.matches("button.char")) { insertChar(button.dataset.char); return; }
-    if (button.form.requestSubmit) { button.form.requestSubmit(button); } else { button.click(); }
+    if (button.type !== "submit") {  // a piece, or Play: its own click handler does the work
+      swallowUntil = 0;
+      button.click();
+      swallowUntil = Date.now() + 600;
+    } else if (button.form.requestSubmit) { button.form.requestSubmit(button); } else { button.click(); }
   });
   document.addEventListener("click", (event) => {
-    if (Date.now() < swallowUntil && event.target.closest(".quiz .buttons button, .quiz button.char")) {
+    if (Date.now() < swallowUntil && event.target.closest(keepsKeyboard)) {
       event.preventDefault();
       event.stopImmediatePropagation();
     }
   }, true);
   view.addEventListener("resize", update);
   view.addEventListener("scroll", update);
+  window.addEventListener("scroll", update, { passive: true });
   document.addEventListener("focusin", update);
   document.addEventListener("focusout", () => setTimeout(update, 50));
   update();
@@ -312,15 +331,18 @@ function showCard(card, title) {
   const focus = card.querySelector("[autofocus]:not([disabled])")
     || card.querySelector("input.answer:not([disabled]), button.choice:not([disabled])");
   if (focus) { focus.focus({ preventScroll: true }); }
+  const fitted = document.body.classList.contains("kb-open");  // all in view, nothing to scroll
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (feedback) {
     feedback.classList.add("fresh");
-    feedback.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
+    if (!fitted) {
+      feedback.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
+    }
     const ok = feedback.classList.contains("ok");
     if (!ok && navigator.vibrate && window.matchMedia("(pointer: coarse)").matches) {
       navigator.vibrate(35);
     }
-  } else if (wasTop < 0) {
+  } else if (wasTop < 0 && !fitted) {
     card.scrollIntoView({ block: "start" });
   }
   const say = document.getElementById("announce");

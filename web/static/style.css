@@ -229,7 +229,7 @@ button.char { min-width: 2.75rem; min-height: 2.75rem; padding: .2rem .7rem; fon
    edge repeats it, so the result never depends on colour alone */
 .feedback.ok { background: var(--ok-bg); color: var(--ok-fg); border-left: 5px solid currentColor; }
 .feedback.bad { background: var(--bad-bg); color: var(--bad-fg); border-left: 5px solid currentColor; }
-.feedback .headline { font-size: 1.25rem; font-weight: 700; margin: 0; }
+.feedback .headline { font-size: 1.25rem; font-weight: 700; margin: 0; overflow-wrap: anywhere; }
 .feedback .detail { margin: .35rem 0 0; white-space: pre-line; color: var(--fg); }
 
 /* answer buttons (case quizzes, der/die/das): two columns, large enough for a thumb */
@@ -476,7 +476,7 @@ table.guide-table tbody tr:nth-child(odd):not([class*="case-"]) { background: no
   .quiz-desc { display: none; }
   .quiz progress { margin: .35rem 0 .7rem; height: .4rem; }
   .quiz .card { padding: .9rem 1rem; }
-  .quiz .card > p.muted { font-size: .88rem; margin: .2rem 0; }
+  .quiz .q-text > p.muted { font-size: .88rem; margin: .2rem 0; }
   .quiz .prompt { font-size: 1.3rem; margin: .5rem 0; }
   .quiz .prompt.small-prompt { font-size: 1.02rem; }
   .quiz .answers { margin-top: .7rem; }
@@ -537,18 +537,6 @@ h1[tabindex="-1"]:focus { outline: none; }  /* the account page parks focus here
   .stats .scroll td:has(meter), .stats .scroll th:empty { display: none; }
 }
 
-/* Phones and tablets while typing an answer: the buttons ride on top of the on-screen keyboard
-   (app.js sets body.kb-open and --kb). Only Check and Skip stay; the rest returns afterwards. */
-@media (pointer: coarse) {
-  body.kb-open .quiz .buttons { position: sticky; bottom: var(--kb, 0px); z-index: 5;
-    flex-wrap: nowrap; margin-top: .7rem; padding: .55rem 0;
-    background: var(--card); }
-  body.kb-open .quiz .buttons button { flex: 1 1 0; min-height: 2.9rem; }
-  body.kb-open .quiz .buttons .quiet, body.kb-open .quiz .buttons .ref-link { display: none; }
-  body.kb-open .quiz .chars { position: sticky; bottom: calc(var(--kb, 0px) + 3.9rem); z-index: 5;
-    margin-top: 0; padding-top: .45rem; background: var(--card); }
-}
-
 /* Tablets: a readable quiz column in portrait and roomier touch targets */
 @media (pointer: coarse) and (min-width: 721px) {
   main.quiz-page { max-width: 46rem; }
@@ -562,6 +550,86 @@ h1[tabindex="-1"]:focus { outline: none; }  /* the account page parks focus here
   .quiz form.phase-2 .buttons { position: sticky; bottom: 0; z-index: 5; margin-top: .8rem;
     padding: .55rem 0 calc(.55rem + env(safe-area-inset-bottom)); background: var(--card); }
 }
+/* Phones and tablets while typing an answer (app.js sets body.kb-open and the --view sizes): the
+   quiz fills the space above the on-screen keyboard. Each part has a row of its own: the question
+   shrinks and scrolls when space is short; the answer box, umlauts and buttons never do. */
+body.kb-open .quiz { position: fixed; z-index: 30; left: 0; right: 0; top: var(--view-top, 0);
+  height: var(--view-height, 100%); display: flex; flex-direction: column; overflow: hidden;
+  container: quiz / size; touch-action: pinch-zoom; background: var(--card);
+  padding: .5rem max(1rem, env(safe-area-inset-right), 50% - 23rem) 0
+    max(1rem, env(safe-area-inset-left), 50% - 23rem); }
+body.kb-open .quiz > .row { flex: none; flex-wrap: nowrap; }
+body.kb-open .quiz > .row h1 { font-size: 1rem; margin: 0; overflow: hidden; white-space: nowrap;
+  text-overflow: ellipsis; }
+body.kb-open .quiz > .row .muted { font-size: .85rem; white-space: nowrap; }
+body.kb-open .quiz > progress { flex: none; height: .35rem; margin: .3rem 0 .4rem; }
+body.kb-open .quiz .quiz-desc, body.kb-open .quiz .kbd-hint, body.kb-open .quiz .tile-tools,
+body.kb-open .quiz .buttons .quiet, body.kb-open .quiz .buttons .ref-link { display: none; }
+body.kb-open .quiz form { flex: 1 1 0; min-height: 0; display: grid; margin: 0; padding: 0;
+  border: 0; border-radius: 0; box-shadow: none; background: none;
+  grid-template: "text" minmax(0, auto) "pieces" minmax(0, auto) "result" minmax(0, auto)
+    "answer" max-content "." minmax(0, 1fr) "chars" max-content "buttons" max-content
+    / minmax(0, 1fr); }
+body.kb-open .quiz .q-text { grid-area: text; }
+body.kb-open .quiz .tiles { grid-area: pieces; margin-top: .3rem; }
+body.kb-open .quiz .feedback { grid-area: result; margin: .4rem 0 0; padding: .45rem .8rem; }
+body.kb-open .quiz .q-text, body.kb-open .quiz .tiles, body.kb-open .quiz .feedback {
+  min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom; }
+body.kb-open .quiz .q-text > p { margin: .2rem 0; }
+body.kb-open .quiz .prompt { font-size: 1.35rem; }
+body.kb-open .quiz .prompt.small-prompt { font-size: 1.02rem; }
+body.kb-open .quiz .listen { margin: .3rem 0; }
+body.kb-open .quiz .feedback .headline { font-size: 1.05rem; }
+/* several boxes (cloze texts): one row that slides sideways, the box in use is brought into view */
+body.kb-open .quiz .answers { grid-area: answer; margin: 0; padding: .45rem 4px .3rem; gap: .7rem;
+  display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+  scroll-padding: 0 1.5rem; touch-action: pan-x pinch-zoom; }
+body.kb-open .quiz .answers label { flex: 1 1 9.5rem; margin: 0; display: flex;
+  min-width: min(8.5rem, 100%); align-items: center; gap: .35rem; }
+body.kb-open .quiz input.answer { width: 100%; min-width: 0; min-height: 2.9rem; margin: 0; }
+body.kb-open .quiz .chars { grid-area: chars; margin: 0; padding: .2rem 0; flex-wrap: nowrap; }
+body.kb-open .quiz .buttons { grid-area: buttons; position: static; margin: 0;
+  padding: .3rem 0 .5rem; flex-wrap: nowrap; }
+body.kb-open .quiz .buttons button { flex: 1 1 0; min-height: 2.9rem; white-space: nowrap; }
+@container quiz (min-width: 34rem) {  /* room for the umlauts beside the buttons */
+  body.kb-open .quiz form { grid-template: "text text" minmax(0, auto)
+    "pieces pieces" minmax(0, auto) "result result" minmax(0, auto) "answer answer" max-content
+    ". ." minmax(0, 1fr) "chars buttons" max-content / auto minmax(0, 1fr); }
+  body.kb-open .quiz .chars { padding: .3rem .8rem .5rem 0; align-items: center; }
+}
+@container quiz (min-width: 34rem) and (min-height: 20rem) {
+  body.kb-open .quiz .prompt:not(.small-prompt) { font-size: 1.9rem; }
+}
+@container quiz (max-height: 18.5rem) {  /* a small phone: the question comes first */
+  body.kb-open .quiz > .row { display: none; }
+  body.kb-open .quiz > progress { margin-top: 0; }
+  body.kb-open .quiz .q-text { display: flex; flex-direction: column; }
+  body.kb-open .quiz .q-text > * { flex: none; }
+  body.kb-open .quiz .q-text .instructions { order: 1; }
+  body.kb-open .quiz form.tapping .q-text, body.kb-open .quiz form.phase-1 .instructions,
+  body.kb-open .quiz form.phase-1 .hint, body.kb-open .quiz form.phase-1 .tiles {
+    display: none; }  /* the pieces or the feedback say it */
+  body.kb-open .quiz .feedback { padding: .3rem .7rem; }
+}
+@container quiz (max-width: 33.99rem) and (max-height: 18.5rem) {
+  body.kb-open .quiz form.phase-1 { grid-template: "text text" minmax(0, auto)
+    "pieces pieces" minmax(0, auto) "result result" minmax(0, auto) ". ." minmax(0, 1fr)
+    "answer chars" max-content "buttons buttons" max-content / minmax(0, 1fr) auto; }
+  body.kb-open .quiz form.phase-1 .chars { align-items: center; gap: .25rem; padding-left: .4rem; }
+  body.kb-open .quiz form.phase-1 button.char { min-width: 2.5rem; padding: .2rem; }
+}
+@container quiz (min-width: 34rem) and (max-height: 14rem) {  /* a phone held sideways */
+  body.kb-open .quiz form { grid-template: "text result result" minmax(0, auto)
+    "pieces pieces pieces" minmax(0, auto) ". . ." minmax(0, 1fr)
+    "answer chars buttons" max-content / minmax(0, 1fr) auto auto; }
+  body.kb-open .quiz form:not(.phase-1) .q-text { grid-column: 1 / -1; }
+  body.kb-open .quiz .feedback { margin-top: 0; width: 0; min-width: 100%; }  /* the buttons set
+    the width of these columns, not a long answer */
+  body.kb-open .quiz form.tapping .feedback { grid-column: 1 / -1; }
+  body.kb-open .quiz .answers { padding: .3rem 4px .5rem; margin-right: .6rem; }
+}
+
 /* the answer arrives without a page load (app.js): a short pop, unless motion is reduced */
 @media (prefers-reduced-motion: no-preference) {
   .feedback.fresh { animation: pop .22s ease-out; }
