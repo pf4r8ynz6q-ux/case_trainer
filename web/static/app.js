@@ -398,9 +398,23 @@ function initPairs(board) {
 // Listening: the sentence is fetched when Play is pressed and read by the device's German voice.
 const speech = { text: null, voice: null };
 
-function germanVoice() {
-  if (!window.speechSynthesis) { return null; }
-  const voices = window.speechSynthesis.getVoices();
+// Safari (iPhone and iPad) fills in the voices a little after the page has loaded, so an empty
+// list at first is normal: wait for the browser to say the list is ready (or a short time).
+function loadVoices() {
+  const synth = window.speechSynthesis;
+  return new Promise((resolve) => {
+    const ready = synth.getVoices();
+    if (ready.length) { resolve(ready); return; }
+    const done = () => {
+      synth.removeEventListener("voiceschanged", done);
+      resolve(synth.getVoices());
+    };
+    synth.addEventListener("voiceschanged", done);
+    setTimeout(done, 1500);  // some browsers never send the event
+  });
+}
+
+function germanVoice(voices) {
   return voices.find((voice) => voice.lang === "de-DE")
     || voices.find((voice) => voice.lang.toLowerCase().startsWith("de")) || null;
 }
@@ -427,7 +441,7 @@ function initListen(box) {
         const utterance = new SpeechSynthesisUtterance(await sentence(box));
         utterance.lang = "de-DE";
         utterance.rate = Number(button.dataset.rate);
-        const voice = germanVoice();
+        const voice = germanVoice(await loadVoices());
         if (voice) { utterance.voice = voice; }
         else { note.textContent = "No German voice found on this device: the accent may be off."; }
         window.speechSynthesis.cancel();
