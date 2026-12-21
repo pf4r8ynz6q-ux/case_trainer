@@ -52,7 +52,7 @@ async function signInPage(box) {
       const options = await post("/login/passkey/options", { _csrf: csrfToken() });
       options.challenge = fromBase64Url(options.challenge);
       const credential = await navigator.credentials.get({ publicKey: options });
-      const sent = await post(window.location.pathname + window.location.search,
+      const sent = await post("/login/passkey" + window.location.search,
         { _csrf: csrfToken(), credential: JSON.stringify(credential) });
       window.location.href = sent.next;
     } catch (error) {
