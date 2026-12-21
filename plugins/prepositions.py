@@ -18,6 +18,11 @@ class PrepositionQuiz(Quiz):
     instructions = "Which case does this preposition take? (akk / dat / gen / wechsel)"
     default_fields = "prompt,answer,hint,note"
 
+    def choices(self, _question):
+        """The four answers as buttons."""
+        return [("Akkusativ", "Akkusativ"), ("Dativ", "Dativ"), ("Genitiv", "Genitiv"),
+                ("Wechselpräposition", "Wechsel (Akk/Dat)")]
+
     def n_inputs(self, _question):
         """Return the number of input fields required (always 1 for case ID)."""
         return 1

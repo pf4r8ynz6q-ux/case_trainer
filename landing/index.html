@@ -19,6 +19,7 @@
       background: radial-gradient(60rem 32rem at 50% 25%, var(--glow), transparent) no-repeat; }
     /* Centred horizontally and vertically in the viewport */
     a.enter { display: block; line-height: 0; border-radius: 10px; }
+    a.enter picture { display: contents; }
     a.enter img { display: block; width: auto; height: auto; border: 0;
       max-width: min(100vw - 2rem, 1158px); max-height: calc(100vh - 2rem);
       max-height: calc(100dvh - 2rem); mix-blend-mode: var(--blend); border-radius: var(--corner);
@@ -29,7 +30,18 @@
 <body>
   <!-- Change href to the address of the Case Trainer site, e.g. https://trainer.example.org/login -->
   <a class="enter" href="/login" title="Open Case Trainer">
-    <img src="web/static/index.png" alt="Open Case Trainer" width="2153" height="1635">
+    <picture>
+      <source type="image/avif" sizes="(max-width: 1190px) calc(100vw - 2rem), 1158px"
+        srcset="web/static/landing-640.avif 640w, web/static/landing-960.avif 960w,
+                web/static/landing-1280.avif 1280w, web/static/landing-1737.avif 1737w,
+                web/static/landing-2153.avif 2153w">
+      <source type="image/webp" sizes="(max-width: 1190px) calc(100vw - 2rem), 1158px"
+        srcset="web/static/landing-640.webp 640w, web/static/landing-960.webp 960w,
+                web/static/landing-1280.webp 1280w, web/static/landing-1737.webp 1737w,
+                web/static/landing-2153.webp 2153w">
+      <img src="web/static/index.png" alt="Open Case Trainer" width="2153" height="1635"
+           fetchpriority="high" decoding="async">
+    </picture>
   </a>
 </body>
 </html>

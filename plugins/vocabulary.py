@@ -8,13 +8,16 @@ from casetrainer.core import Quiz, register
 # Days to wait before a word comes up again, by Leitner box (1 = new or just missed)
 BOX_INTERVAL_DAYS = {1: 0, 2: 1, 3: 3, 4: 7, 5: 14}
 ARTICLE_GENDER = {"der": "masculine", "die": "feminine", "das": "neuter"}
+RARE_PLURAL = "~"  # plural column: a plural exists (DWDS lists one) but is hardly ever used
+PLURAL_FORM = "pl"  # plural column: the card itself is a plural (die Eltern, die Nachrichten)
 
 
 @register
 class VocabularyQuiz(Quiz):
     """English prompt, German answer. Rounds favour words that are due for review.
 
-    Line format: ``english | german | plural | theme | level | note``. Nouns are
+    Line format: ``english | german | plural | theme | level | note`` (plural ``-`` = none,
+    ``~`` = hardly ever used, ``pl`` = the card is itself a plural). Nouns are
     written with their article (``der Bahnhof``); the article is part of the answer.
     Box state is replayed from history.json, so no extra save file is needed, and it is
     shared by every vocabulary deck: a word learned in a small starter deck counts in the
@@ -59,6 +62,10 @@ class VocabularyQuiz(Quiz):
         extra = ""
         if plural == "-":
             extra = "No plural"
+        elif plural == RARE_PLURAL:
+            extra = "Hardly ever used in the plural"
+        elif plural == PLURAL_FORM:
+            extra = ""  # the card is already the plural; its note says so
         elif plural:
             extra = f"Plural: {plural}"
         question["note"] = " | ".join(part for part in (extra, question["note"]) if part)

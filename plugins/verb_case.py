@@ -35,6 +35,18 @@ class VerbCaseQuiz(Quiz):
         question["tags"]["case"] = full_case(question["answer"].split("/")[0])
         return question
 
+    def choices(self, question):
+        """The cases as buttons (Genitiv only where the quiz asks for it)."""
+        names = ["Nominativ", "Akkusativ", "Dativ"]
+        if self.uses_genitive or "Genitiv" in self.answer_text(question):
+            names.append("Genitiv")
+        return [(name, name) for name in names]
+
+    @property
+    def uses_genitive(self):
+        """True when any verb of this quiz takes the genitive."""
+        return any(question["tags"].get("case") == "Genitiv" for question in self.questions)
+
     def n_inputs(self, _question):
         """One box for the case."""
         return 1

@@ -85,6 +85,9 @@ REFERENCE_TABS = {
     "225_a2_reflexive_pronouns": "Pronouns",
     "320_b1_relative_pronouns": "Relative pronouns",
     "217_a2_contractions": "Contractions",
+    "132_a1_personal_pronouns": "Pronouns",
+    "135_a1_possessives": "Possessives",
+    "245_a2_two_way_prepositions": "Prepositions",
 }
 GUIDE_TOPICS = {  # quiz file name -> topic of the Grammar guide tab (when no table fits)
     "100_a1_present_tense": "Present tense", "105_a1_modal_verbs": "Modal verbs",
@@ -96,9 +99,28 @@ GUIDE_TOPICS = {  # quiz file name -> topic of the Grammar guide tab (when no ta
     "315_b1_genitive": "Genitive", "325_b1_verb_prepositions": "Verbs with prepositions",
     "330_b1_da_wo_compounds": "Verbs with prepositions", "335_b1_konjunktiv_ii": "Konjunktiv II",
     "340_b1_passive": "Passive", "345_b1_combine_sentences": "Subordinate clauses",
+    "250_a2_praeteritum": "Präteritum", "255_a2_subordinate_clauses": "Subordinate clauses",
+    "355_b1_wenn_als_wann": "Subordinate clauses", "360_b1_time_prepositions": "Time prepositions",
+    "260_a2_futur": "Future", "365_b1_zu_infinitive": "zu + infinitive",
+    "370_b1_n_declination": "n-declination", "375_b1_indirect_questions": "Indirect questions",
+    "380_b1_plusquamperfekt": "Plusquamperfekt",
 }
 PREP_CASES = {"akk": "Akkusativ", "dat": "Dativ", "gen": "Genitiv", "wechsel": "Wechsel"}
 TABLE_META_KEYS = ("title", "columns", "note", "label_cols")
+
+
+def _table_row(tab, quiz, question, case):
+    """Row of a quiz's own reference table, for the tables that are not keyed by case."""
+    if tab == "Contractions":  # jump to the row of the contraction that was asked for
+        word = question["answer"].split("/")[0].strip().lower()
+        return case if " " in word else word  # "in der" is no contraction: show the case
+    if tab == "Pronouns" and quiz.id == "225_a2_reflexive_pronouns":
+        return "Reflexiv (Akk)" if case.startswith("Akk") else "Reflexiv (Dat)"
+    if tab == "Possessives":  # the row of the owner word: mein, dein, sein ...
+        return question["tags"].get("owner")
+    if tab == "Prepositions":  # two-way prepositions
+        return "Wechsel"
+    return case
 
 
 def reference_target(quiz, question):
@@ -107,13 +129,10 @@ def reference_target(quiz, question):
         return "Prepositions", PREP_CASES.get(question["answer"].split("/")[0].strip().lower())
     case = re.split(r"[+,]", question["tags"].get("case", ""))[0].strip()  # "Dativ+Akkusativ"
     tab = REFERENCE_TABS.get(quiz.id)
-    if tab == "Contractions":  # jump to the row of the contraction that was asked for
-        word = question["answer"].split("/")[0].strip().lower()
-        return tab, case if " " in word else word  # "in der" is no contraction: show the case
-    if tab == "Pronouns":
-        return tab, "Reflexiv (Akk)" if case.startswith("Akk") else "Reflexiv (Dat)"
+    if tab:
+        return tab, _table_row(tab, quiz, question, case)
     if case:
-        return tab or "Articles", case
+        return "Articles", case
     if quiz.id in GUIDE_TOPICS:
         return GUIDE_TITLE, GUIDE_TOPICS[quiz.id]
     return None

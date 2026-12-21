@@ -62,9 +62,9 @@ def test_row_parameter_focuses_the_right_row(app, client):
 
 
 def test_guide_topics_and_topic_search(app, client):
-    """24 topics; ?topic= jumps to the first title with that start."""
+    """30 topics; ?topic= jumps to the first title with that start."""
     ref = app.extensions["reference"]
-    assert len(ref.topics) == 24
+    assert len(ref.topics) == 30
     for idx, topic in enumerate(ref.topics):
         response = client.get(f"/guide/{idx}")
         assert response.status_code == 200 and topic["title"].split(" (")[0] in response.get_data(
@@ -145,9 +145,12 @@ def test_missing_content_gives_empty_pages():
 
 def test_reference_pages_use_the_wide_frame(client):
     """Reference and guide get the wide layout, quiz pages stay narrow."""
-    assert '<main class="wide">' in client.get("/reference/0").get_data(as_text=True)
-    assert '<main class="wide">' in client.get("/guide/0").get_data(as_text=True)
-    assert '<main class="">' in client.get("/quizzes").get_data(as_text=True)
+    def frame(path):
+        """The class of the page's main element."""
+        return re.search(r'<main id="main" tabindex="-1" class="([^"]*)">',
+                         client.get(path).get_data(as_text=True)).group(1)
+    assert frame("/reference/0") == frame("/guide/0") == "wide"
+    assert frame("/quizzes") == ""
 
 
 def test_fragment_mode_returns_only_the_body(client):

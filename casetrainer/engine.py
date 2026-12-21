@@ -11,10 +11,14 @@ from dataclasses import dataclass
 # Round phases
 ANSWER, RETYPE, NEXT = 0, 1, 2  # answering, retyping a missed answer, ready for the next one
 
+RETYPE_NOTE = "Now give the correct answer to lock it in."
+
 # Menu grouping (shared by the desktop menu and the website)
 LEVEL_ORDER = ("A1", "A2", "B1", "B2", "C1", "C2")
 LEVEL_NAMES = {"A1": "A1 - Beginner", "A2": "A2 - Elementary", "B1": "B1 - Intermediate"}
 DAILY = "Daily practice"
+KINDS = {"vocab": "Vocabulary", "pairs": "Vocabulary", "dictation": "Listening and reading",
+         "reading": "Listening and reading"}  # menu sections; everything else is grammar
 OTHER = "Other"
 
 
@@ -85,12 +89,15 @@ class Round:  # pylint: disable=too-many-instance-attributes
                 f"{len(self.order) - self.main_len}   ·   not scored")
 
     def next_label(self):
-        """Caption of the button that leaves a finished question."""
-        return "Next" if self.pos + 1 < len(self.order) else "Finish"
+        """Caption of the button that leaves a finished question ('Next' also when the misses
+        are about to come back as second-chance questions)."""
+        replay = self.pos + 1 == self.main_len and self.cfg.second_chance and self.missed
+        return "Next" if self.pos + 1 < len(self.order) or replay else "Finish"
 
     def view(self):
         """Everything a page needs to show the question; never contains the answer."""
         quiz, question = self.quiz, self.question
+        prompt = quiz.display(question)
         return {
             "title": quiz.title,
             "description": quiz.description,
@@ -99,7 +106,11 @@ class Round:  # pylint: disable=too-many-instance-attributes
             "total": len(self.order),
             "second_chance": self.second_chance,
             "instructions": quiz.instructions_for(question),
-            "prompt": quiz.display(question),
+            "prompt": prompt,
+            "choices": quiz.choices(question),  # answer buttons (website), or None
+            "tiles": quiz.tiles(question, prompt),  # pieces to tap into the answer, or None
+            "pairs": quiz.pairs(question),  # words and meanings to match, or None
+            "listen": quiz.spoken(question) is not None,  # a play button (dictation)
             "prompt_big": quiz.prompt_big,
             "hint": question.get("hint", "") if self.cfg.show_hint else "",
             "inputs": quiz.n_inputs(question),
@@ -123,7 +134,7 @@ class Round:  # pylint: disable=too-many-instance-attributes
                 self.missed.append(self.order[self.pos])
         details = []
         if not is_ok:
-            details.append(f"You typed:  {', '.join(given).strip(', ') or '(nothing)'}")
+            details.append(f"Your answer:  {', '.join(given).strip(', ') or '(nothing)'}")
         if self.cfg.show_note and question["note"]:
             details.append(question["note"])
         headline = "✓  Correct!" if is_ok else f"✗  Answer:  {quiz.answer_text(question)}"
@@ -131,7 +142,7 @@ class Round:  # pylint: disable=too-many-instance-attributes
             self.phase = NEXT
         else:
             self.phase = RETYPE
-            details.append("Now type the correct answer to lock it in.")
+            details.append(RETYPE_NOTE)
         return Feedback(is_ok, headline, "\n".join(details), self.phase)
 
     def grade_retype(self, given):
@@ -147,7 +158,7 @@ class Round:  # pylint: disable=too-many-instance-attributes
             )
         return Feedback(
             False, "",
-            "Not quite. Look at the answer above and type it exactly (or press Skip).",
+            "Not quite. Look at the answer above and give exactly that (or press Skip).",
             RETYPE,
         )
 
@@ -214,5 +225,4 @@ def menu_group(quiz):
     """(level, kind) shelf a quiz belongs on: mixes are 'Daily practice', the rest by level."""
     if quiz.type_id == "mix":
         return DAILY, ""
-    kind = "Vocabulary" if quiz.type_id == "vocab" else "Grammar and practice"
-    return quiz.level or OTHER, kind
+    return quiz.level or OTHER, KINDS.get(quiz.type_id, "Grammar and practice")

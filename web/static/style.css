@@ -232,6 +232,64 @@ button.char { min-width: 2.75rem; min-height: 2.75rem; padding: .2rem .7rem; fon
 .feedback .headline { font-size: 1.25rem; font-weight: 700; margin: 0; }
 .feedback .detail { margin: .35rem 0 0; white-space: pre-line; color: var(--fg); }
 
+/* answer buttons (case quizzes, der/die/das): two columns, large enough for a thumb */
+.choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem;
+  margin-top: 1.1rem; max-width: 34rem; }
+.choices.many { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.choices.many button.choice { min-height: 3.2rem; padding: .4rem 1.4rem; font-size: 1.05rem; }
+button.choice { position: relative; min-height: 3.6rem; font-size: 1.12rem; padding: .5rem 2.2rem;
+  border-width: 2px; }
+button.choice .key { position: absolute; left: .7rem; top: 50%; transform: translateY(-50%);
+  font-size: .75rem; color: var(--muted); font-weight: 700; }
+button.choice:disabled { opacity: .6; }
+button.choice.ok, button.choice.bad { opacity: 1; }
+button.choice.ok { background: var(--ok-bg); color: var(--ok-fg); border-color: currentColor; }
+button.choice.bad { background: var(--bad-bg); color: var(--bad-fg); border-color: currentColor;
+  border-style: dashed; }
+button.choice.ok::after, button.choice.bad::after { position: absolute; right: .8rem;
+  font-size: 1.2rem; }
+button.choice.ok::after { content: "✓"; }
+button.choice.bad::after { content: "✗"; }
+@media (pointer: coarse) { button.choice .key { display: none; } }
+
+/* word order: tap the pieces into the answer box */
+.tiles { margin-top: .8rem; }
+.tile-row { display: flex; flex-wrap: wrap; gap: .5rem; }
+button.piece { min-height: 2.9rem; padding: .4rem .9rem; font-size: 1.08rem; font-weight: 600;
+  background: var(--field); border: 2px solid var(--edge); border-radius: 12px; }
+button.piece:disabled { opacity: .3; border-style: dashed; }  /* used: stays put, faded */
+.tile-tools { display: flex; gap: .3rem; margin-top: .4rem; flex-wrap: wrap; }
+form.tapping .prompt { display: none; }  /* the pieces are the prompt now */
+form.tapping:not(.typing) .chars { display: none; }  /* no umlauts needed while tapping */
+form.tapping input.answer { font-size: 1.15rem; }
+
+/* matching pairs: words left, meanings right; a matched pair shares a number */
+form.matching .prompt, form.matching .answers { display: none; }
+.pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem;
+  margin-top: 1rem; max-width: 40rem; }
+.pair-col { display: flex; flex-direction: column; gap: .5rem; }
+button.pw, button.pm { position: relative; justify-content: flex-start; text-align: left;
+  min-height: 3rem; padding: .45rem .8rem .45rem 2.3rem; font-weight: 600; border-width: 2px;
+  white-space: normal; line-height: 1.25; }
+button.pw::before, button.pm::before { content: attr(data-n); position: absolute; left: .55rem;
+  top: 50%; transform: translateY(-50%); width: 1.3rem; height: 1.3rem; border-radius: 50%;
+  font-size: .75rem; line-height: 1.3rem; text-align: center; }
+button.pw:not([data-n=""])::before, button.pm:not([data-n=""])::before {
+  background: var(--accent); color: var(--on-accent); }
+button.pw:not([data-n=""]), button.pm:not([data-n=""]) { border-color: var(--accent); }
+button.pw.picked { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft);
+  background: var(--accent-soft); }
+
+/* listening: play buttons and the sentence when it is shown */
+.listen { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .9rem 0 .2rem; }
+.listen button.play { background: var(--accent); color: var(--on-accent);
+  border-color: var(--accent); min-width: 7rem; min-height: 3rem; font-size: 1.05rem; }
+.listen-note { flex-basis: 100%; margin: .2rem 0 0; }
+.listen-note:empty { display: none; }
+
+/* reading texts and other long prompts keep their paragraphs */
+.prompt.small-prompt { white-space: pre-line; }
+
 /* ---- reference and guide ---- */
 .refpage { padding: .2rem 0; }
 .ref-top { display: flex; justify-content: space-between; align-items: center; gap: 1rem;
@@ -478,6 +536,49 @@ h1[tabindex="-1"]:focus { outline: none; }  /* the account page parks focus here
   .stats .scroll td:first-child { overflow-wrap: anywhere; hyphens: auto; }
   .stats .scroll td:has(meter), .stats .scroll th:empty { display: none; }
 }
+
+/* Phones and tablets while typing an answer: the buttons ride on top of the on-screen keyboard
+   (app.js sets body.kb-open and --kb). Only Check and Skip stay; the rest returns afterwards. */
+@media (pointer: coarse) {
+  body.kb-open .quiz .buttons { position: sticky; bottom: var(--kb, 0px); z-index: 5;
+    flex-wrap: nowrap; margin-top: .7rem; padding: .55rem 0;
+    background: var(--card); }
+  body.kb-open .quiz .buttons button { flex: 1 1 0; min-height: 2.9rem; }
+  body.kb-open .quiz .buttons .quiet, body.kb-open .quiz .buttons .ref-link { display: none; }
+  body.kb-open .quiz .chars { position: sticky; bottom: calc(var(--kb, 0px) + 3.9rem); z-index: 5;
+    margin-top: 0; padding-top: .45rem; background: var(--card); }
+}
+
+/* Tablets: a readable quiz column in portrait and roomier touch targets */
+@media (pointer: coarse) and (min-width: 721px) {
+  main.quiz-page { max-width: 46rem; }
+  .quiz .buttons button, .quiz .buttons a.button { min-height: 3rem; padding: .55rem 1.3rem; }
+  button.char { min-width: 3.1rem; min-height: 3.1rem; }
+  .quiz .prompt { font-size: 1.9rem; }
+}
+
+/* After a check on phones: Next stays at the bottom edge, so nobody has to scroll for it */
+@media (pointer: coarse) and (max-width: 900px) {
+  .quiz form.phase-2 .buttons { position: sticky; bottom: 0; z-index: 5; margin-top: .8rem;
+    padding: .55rem 0 calc(.55rem + env(safe-area-inset-bottom)); background: var(--card); }
+}
+/* the answer arrives without a page load (app.js): a short pop, unless motion is reduced */
+@media (prefers-reduced-motion: no-preference) {
+  .feedback.fresh { animation: pop .22s ease-out; }
+  .feedback.bad.fresh { animation: pop .22s ease-out, nudge .3s ease-in-out .05s; }
+}
+@keyframes pop { from { transform: scale(.97); opacity: .4; } to { transform: none; opacity: 1; } }
+@keyframes nudge { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+form[aria-busy="true"] .buttons button, form[aria-busy="true"] button.choice { cursor: progress; }
+form[aria-busy="true"] .buttons button.primary { opacity: .75; }
+
+/* screen readers only, and the keyboard shortcut past the header */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.skip-link { position: absolute; left: .8rem; top: -4rem; z-index: 100; padding: .6rem 1rem;
+  background: var(--accent); color: var(--on-accent); border-radius: 10px; font-weight: 700; }
+.skip-link:focus { top: calc(.6rem + env(safe-area-inset-top)); }
+main:focus { outline: none; }
 
 /* opened from the home screen: keep clear of the home indicator */
 @media (display-mode: standalone) {

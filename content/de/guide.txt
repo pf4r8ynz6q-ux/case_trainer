@@ -613,3 +613,91 @@ The Präteritum (simple past) is mainly used in writing, stories and news. In sp
 > Er [konnte] nicht kommen. :: He could not come.
 > Als ich ein Kind [war], [wohnte] ich in Hamburg. :: When I was a child, I lived in Hamburg.
 ! Tip: als is almost always used with the Präteritum or Perfekt of one past event.
+
+# Future (Futur I)
+For plans, German often uses the **present tense** with a time word: Morgen fahre ich nach Berlin. The **Futur I** (werden + infinitive) is used for promises, predictions and guesses.
+
+| Person | werden | Example |
+| ich | werde | Ich werde dich anrufen. |
+| du | wirst | Du wirst das schaffen. |
+| er / sie / es | wird | Es wird morgen regnen. |
+| wir | werden | Wir werden nach Italien fahren. |
+| ihr | werdet | Ihr werdet sehen. |
+| sie / Sie | werden | Sie werden sicher müde sein. |
+
+> Ich [werde] dir morgen [schreiben]. :: I will write to you tomorrow.
+> Er [wird] jetzt wohl zu Hause [sein]. :: He will probably be at home now. (a guess)
+> Ich glaube, dass es morgen [schneien wird]. :: I think it will snow tomorrow. (werden at the very end)
+
+## werden on its own
+Without an infinitive, werden means **to become** or **to get**: Er wird Arzt. Es wird dunkel. Ich werde dreißig.
+! Tip: wollen means "to want", not "will". Ich will kommen = I want to come. Ich werde kommen = I will come.
+
+# Time prepositions
+| Preposition | Meaning | Case | Example |
+| seit | since, for (still going on) | Dativ | seit drei Jahren, seit gestern |
+| vor | ago | Dativ | vor zwei Wochen |
+| in | in ... time (from now) | Dativ | in zehn Minuten |
+| ab | from ... on | Dativ | ab Montag, ab nächster Woche |
+| bis | until | - | bis 20 Uhr, bis Mitternacht |
+| nach | after | Dativ | nach dem Essen |
+| während | during | Genitiv | während des Essens |
+
+> Ich wohne [seit] drei Jahren in Berlin. :: I have been living in Berlin for three years. (present tense in German)
+> Ich war [vor] zwei Wochen in Spanien. :: I was in Spain two weeks ago.
+> Der Zug kommt [in] zehn Minuten. :: The train arrives in ten minutes.
+! Tip: seit takes the present tense when the action still goes on: Ich lerne seit einem Jahr Deutsch (not: habe gelernt).
+
+# zu + infinitive
+After many verbs and phrases the next verb comes at the end with **zu**: versuchen, vergessen, anfangen, aufhören, Lust haben, Zeit haben, Es ist wichtig / schwer ...
+> Ich habe keine Lust, heute [zu] kochen. :: I do not feel like cooking today.
+> Es ist wichtig, genug [zu] schlafen. :: It is important to sleep enough.
+With separable verbs zu goes between the prefix and the verb: an**zu**rufen, auf**zu**stehen, um**zu**ziehen.
+
+## um ... zu, ohne ... zu, statt ... zu
+| Structure | Meaning | Example |
+| um ... zu | in order to | Ich lerne Deutsch, um in Wien zu arbeiten. |
+| ohne ... zu | without ...ing | Er ging, ohne ein Wort zu sagen. |
+| statt ... zu | instead of ...ing | Er spielt, statt zu lernen. |
+
+- Use um ... zu only when both parts have the **same subject**. With a different subject use **damit** (verb at the end): Ich lerne viel, damit meine Eltern stolz sind.
+- Modal verbs never take zu: Ich muss arbeiten (not: zu arbeiten).
+
+# n-declination
+A group of **masculine** nouns adds **-n** or **-en** in every case except the Nominativ singular.
+
+| Case | Singular | Plural |
+| Nominativ | der Student | die Studenten |
+| Akkusativ | den Studenten | die Studenten |
+| Dativ | dem Studenten | den Studenten |
+| Genitiv | des Studenten | der Studenten |
+
+- Nouns in **-e** for people and animals: der Junge, der Kollege, der Kunde, der Neffe, der Löwe, der Affe.
+- Nouns in **-ent, -ant, -ist, -at, -graf**: der Student, der Präsident, der Polizist, der Fotograf.
+- Some others: der Mensch, der Nachbar, der Herr (den Herrn), der Bär.
+> Ich frage [den Polizisten]. :: I ask the police officer.
+> Wir helfen [dem Nachbarn]. :: We help the neighbour.
+! Tip: der Name is almost the same, but its Genitiv is des Namens.
+
+# Indirect questions
+A question inside another sentence works like a subordinate clause: the **verb goes to the end**. W-questions keep their question word; yes/no questions use **ob** (whether).
+
+| Direct question | Indirect question |
+| Wo ist der Bahnhof? | Können Sie mir sagen, wo der Bahnhof ist? |
+| Wann beginnt der Kurs? | Ich weiß nicht, wann der Kurs beginnt. |
+| Kommt Anna heute? | Weißt du, ob Anna heute kommt? |
+
+> Kannst du mir sagen, wann der Laden [aufmacht]? :: Can you tell me when the shop opens? (the prefix joins the verb)
+! Tip: indirect questions sound more polite: Wissen Sie, wie spät es ist?
+
+# Plusquamperfekt
+The Plusquamperfekt (past perfect) shows that something happened **before** another event in the past. It is formed like the Perfekt, with the auxiliary in the Präteritum: **hatte** or **war** + Partizip II.
+
+| Perfekt | Plusquamperfekt |
+| ich habe gegessen | ich hatte gegessen |
+| er ist gegangen | er war gegangen |
+| wir haben gesehen | wir hatten gesehen |
+
+> [Nachdem] ich gegessen [hatte], ging ich ins Bett. :: After I had eaten, I went to bed.
+> Als wir ankamen, [war] der Zug schon [abgefahren]. :: When we arrived, the train had already left.
+! Tip: nachdem is usually followed by the Plusquamperfekt, and the main clause is in the Präteritum or Perfekt.

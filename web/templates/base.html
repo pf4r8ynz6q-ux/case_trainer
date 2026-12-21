@@ -3,7 +3,7 @@
 <html lang="en"{% if g.user %} data-theme="{{ g.user['theme'] }}"{% if g.user['colorblind'] %} data-cb="1"{% endif %}{% endif %}>
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="{{ '#1a352d' if dark else '#fff8e1' }}">
   <title>{% block title %}Case Trainer{% endblock %} - Case Trainer</title>
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1a352d">
@@ -34,6 +34,7 @@
   {%- if short %}<span class="lbl-short">{{ short }}</span>{% endif %}</a>
 {%- endmacro %}
 <body class="{{ 'has-nav' if g.user }} {% block body_class %}{% endblock %}">
+<a class="skip-link" href="#main">Skip to content</a>
 <header class="top">
   <a class="brand" href="{{ url_for('quiz.menu') if g.user else url_for('home') }}"><span class="logo" aria-hidden="true">Ä</span>Case Trainer</a>
   {% if g.user %}
@@ -62,7 +63,7 @@
   {% endif %}
 </header>
 <div id="menu-backdrop" class="menu-backdrop"></div>
-<main class="{% block main_class %}{% endblock %}">
+<main id="main" tabindex="-1" class="{% block main_class %}{% endblock %}">
   {% for category, text in get_flashed_messages(with_categories=true) %}
   <p class="flash {{ category }}" role="status">{{ text }}</p>
   {% endfor %}

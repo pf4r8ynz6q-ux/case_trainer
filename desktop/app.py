@@ -116,6 +116,7 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
         self.clear()
         self.cfg = core.Config()
         self.quizzes, errors = core.discover(self.cfg)
+        self.quizzes = [quiz for quiz in self.quizzes if not quiz.web_only]  # no voice here
         ttk.Label(self.box, text="Choose a quiz", font=self.big).pack(anchor="w")
         self._due_banner()
         self._level_filter()

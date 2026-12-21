@@ -10,7 +10,18 @@
 </head>
 <body>
   <a class="enter" href="{{ url_for('quiz.menu') }}" title="Open Case Trainer">
-    <img src="{{ url_for('static', filename='index.png') }}" alt="Open Case Trainer" width="2153" height="1635">
+    {# Phones get a small file, large screens a sharp one: see tools/make_landing_images.py #}
+    {% set sizes = "(max-width: 1190px) calc(100vw - 2rem), 1158px" %}
+    <picture>
+      {% for kind in ("avif", "webp") %}
+      <source type="image/{{ kind }}" sizes="{{ sizes }}" srcset="
+        {%- for width in (640, 960, 1280, 1737, 2153) -%}
+        {{ url_for('static', filename='landing-%d.%s' % (width, kind)) }} {{ width }}w{{ ', ' if not loop.last }}
+        {%- endfor %}">
+      {% endfor %}
+      <img src="{{ url_for('static', filename='index.png') }}" alt="Open Case Trainer"
+           width="2153" height="1635" fetchpriority="high" decoding="async">
+    </picture>
   </a>
 </body>
 </html>

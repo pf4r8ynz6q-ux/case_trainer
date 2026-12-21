@@ -7,6 +7,7 @@ from casetrainer.core import Quiz, register
 CHUNK_MARK = re.compile(r"\s*/\s*")
 PUNCTUATION = re.compile(r"[.,;:!?]")
 EDGE_PUNCTUATION = ".,;:!?"
+SEPARATOR = "   /   "
 
 
 @register
@@ -51,7 +52,11 @@ class WordOrderQuiz(Quiz):
             random.shuffle(chunks)
             if chunks != question["chunks"]:
                 break
-        return "   /   ".join(chunk.strip(EDGE_PUNCTUATION) for chunk in chunks)
+        return SEPARATOR.join(chunk.strip(EDGE_PUNCTUATION) for chunk in chunks)
+
+    def tiles(self, _question, shown):
+        """The pieces in the order they are shown, to tap into a sentence."""
+        return shown.split(SEPARATOR)
 
     def norm(self, text):
         """Ignore punctuation in addition to the usual case/umlaut settings."""

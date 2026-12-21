@@ -1,5 +1,6 @@
 """Quiz pages: menu, a round question by question, results and statistics."""
 import json
+import re
 from datetime import datetime
 
 from flask import (Blueprint, abort, current_app, flash, g, redirect, render_template, request,
@@ -13,6 +14,10 @@ from web.db import get_repo
 
 bp = Blueprint("quiz", __name__)
 MAX_ANSWER_LENGTH = 200
+# the retype request; the older wording may still sit in a round saved before an update
+RETYPE_NOTES = (engine.RETYPE_NOTE, "Now type the correct answer to lock it in.")
+ABBREVIATIONS = re.compile(r"\s*\([^)]*/[^)]*\)\s*$")  # "(akk / dat / gen)" after a question
+TYPE_WORD = re.compile(r"^((?:\[[^\]]*\]\s+)?)Type\b")  # "Type the missing word" -> "Pick ..."
 
 
 def catalog():
@@ -144,16 +149,48 @@ def play():
     return _page(*resumed)
 
 
+def _choice_marks(rnd, view, ui):
+    """Answer buttons as (value, label, mark): after a check the right ones are 'ok' and a
+    wrong pick is 'bad'; before, every mark is ''."""
+    if not view["choices"]:
+        return None
+    done = rnd.phase == engine.NEXT
+    picked = ui["given"][0] if ui.get("given") else None
+    marks = []
+    for value, label in view["choices"]:
+        right = done and rnd.quiz.check(rnd.question, [value])
+        mark = "ok" if right else "bad" if done and value == picked else ""
+        marks.append((value, label, mark))
+    return marks
+
+
 def _page(rnd, ui, step):
     """The question page for a round in this state."""
-    question = rnd.question
-    return render_template("question.html", view=rnd.view(), phase=rnd.phase, ui=ui, step=step,
+    question, view = rnd.question, rnd.view()
+    if view["choices"]:  # buttons say it all: drop "(akk / dat / gen)" from the instructions
+        view["instructions"] = TYPE_WORD.sub(r"\1Pick", ABBREVIATIONS.sub("", view["instructions"]))
+    return render_template("question.html", view=view, phase=rnd.phase, ui=ui, step=step,
                            next_label=rnd.next_label(), special=catalog().cfg.special,
+                           choices=_choice_marks(rnd, view, ui),
                            source=question.get("_quiz", rnd.quiz), question=question)
 
 
+@bp.get("/quiz/say")
+@login_required
+def say():
+    """The sentence of the current listening question, for the browser to read aloud. It is
+    fetched only when the play button is pressed, so the page itself never contains it."""
+    resumed = _resume()
+    text = resumed[0].quiz.spoken(resumed[0].question) if resumed else None
+    if text is None:
+        abort(404)
+    return {"text": text}
+
+
 def _given(count):
-    """The typed answers of the form, one per box, with a sane length limit."""
+    """The answers of the form, one per box (or the tapped button), with a length limit."""
+    if "choice" in request.form:
+        return [request.form["choice"][:MAX_ANSWER_LENGTH]] + [""] * (count - 1)
     return [request.form.get(f"a{idx}", "")[:MAX_ANSWER_LENGTH] for idx in range(count)]
 
 
@@ -164,7 +201,7 @@ def _apply_check(rnd, ui, count, skipped):
         feedback = rnd.grade(given, skipped)
     elif skipped:
         rnd.skip_retype()
-        lines = [line for line in ui["detail"].split("\n") if not line.startswith("Now type")]
+        lines = [line for line in ui["detail"].split("\n") if line not in RETYPE_NOTES]
         return {**ui, "given": [], "detail": "\n".join(lines)}
     else:
         given = _given(count)
@@ -184,7 +221,7 @@ def answer():
     if resumed is None:
         return redirect(url_for("quiz.menu"))
     rnd, ui, step = resumed
-    action = request.form.get("action", "")
+    action = request.form.get("action") or ("check" if "choice" in request.form else "")
     if action == "exit":
         get_repo().learning.drop_round(g.user["id"])
         flash("Round abandoned. Nothing was saved.", "info")

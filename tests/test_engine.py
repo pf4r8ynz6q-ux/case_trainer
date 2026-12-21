@@ -146,3 +146,44 @@ def test_project_folder_and_old_style_plugin_imports():
     namespace = {}
     exec("from core import Quiz, register", namespace)  # pylint: disable=exec-used
     assert namespace["Quiz"] is core.Quiz and namespace["register"] is core.register
+
+
+def test_every_question_accepts_its_own_answer(env):
+    """Content check: blanks match the answers, the stored answer is accepted, prompts are
+    unique within a quiz (history is keyed by prompt), and answer buttons include the answer."""
+    _cfg, quizzes = env
+    for quiz in quizzes.values():
+        if quiz.type_id == "mix":
+            continue
+        prompts = [question["prompt"] for question in quiz.questions]
+        assert len(prompts) == len(set(prompts)), quiz.id
+        for question in quiz.questions:
+            if quiz.type_id in ("fill_blank", "cloze"):
+                assert quiz.n_inputs(question) == len(question["answer"].split(",")), \
+                    (quiz.id, question["prompt"])
+            assert quiz.check(question, typed(quiz, question)), (quiz.id, question["prompt"])
+            choices = quiz.choices(question)
+            if choices:
+                assert any(quiz.check(question, [value]) for value, _label in choices), \
+                    (quiz.id, question["prompt"])
+
+
+def test_word_order_alternatives_use_the_same_pieces(env):
+    """Every accepted order of a word-order question is built from the same pieces."""
+    _cfg, quizzes = env
+    for quiz in quizzes.values():
+        if quiz.type_id != "word_order":
+            continue
+        for question in quiz.questions:
+            variants = [sorted(quiz.norm(variant).split())
+                        for variant in question["answer"].split("~~")]
+            assert all(words == variants[0] for words in variants), (quiz.id, question["answer"])
+
+
+def test_listening_needs_the_website(env):
+    """Listening and reading are web-only (the desktop app has no voice and no answer
+    buttons); every other quiz works in both."""
+    _cfg, quizzes = env
+    assert quizzes["145_a1_listening"].web_only and quizzes["150_a1_reading"].web_only
+    assert not any(quiz.web_only for quiz in quizzes.values()
+                   if quiz.type_id not in ("dictation", "reading"))

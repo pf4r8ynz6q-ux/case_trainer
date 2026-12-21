@@ -4,6 +4,7 @@
 {% block body_class %}quiz-mode{% endblock %}
 {% block body %}
 <div class="split">
+<div id="announce" class="sr-only" aria-live="polite"></div>
 <section class="quiz">
   <div class="row between">
     <h1>{{ view.title }}</h1>
@@ -12,13 +13,35 @@
   {% if view.description %}<p class="muted small quiz-desc">{{ view.description }}</p>{% endif %}
   <progress max="{{ view.total }}" value="{{ view.position }}"></progress>
 
-  <form method="post" action="{{ url_for('quiz.answer') }}" class="card" autocomplete="off">
+  <form method="post" action="{{ url_for('quiz.answer') }}" class="card phase-{{ phase }}" autocomplete="off">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <input type="hidden" name="step" value="{{ step }}">
-    {% if view.instructions %}<p class="muted">{{ view.instructions }}</p>{% endif %}
+    {% if view.instructions %}<p class="muted instructions"
+      {%- if view.tiles and phase != 2 %} data-tap="Tap the pieces in the right order, or type the sentence:"
+      {%- elif view.pairs and phase != 2 %} data-tap="Tap a word, then its meaning:"{% endif %}>
+      {{- view.instructions }}</p>{% endif %}
     <p class="prompt {{ '' if view.prompt_big else 'small-prompt' }}">{{ view.prompt }}</p>
     {% if view.hint %}<p class="muted">Hint: {{ view.hint }}</p>{% endif %}
 
+    {% if view.listen %}
+    <div class="listen" data-say="{{ url_for('quiz.say') }}">
+      <button type="button" class="play" data-rate="0.95" aria-label="Play the sentence">▶ Play</button>
+      <button type="button" data-rate="0.65">Slower</button>
+      {% if phase != 2 %}<button type="button" class="quiet" data-reveal>Can’t listen? Show the sentence</button>{% endif %}
+      <p class="muted small listen-note" role="status"></p>
+    </div>
+    {% endif %}
+    {% if choices %}
+    <div class="choices{{ ' many' if choices|length > 4 }}" role="group" aria-label="Answers">
+      {% for value, label, mark in choices %}
+      <button name="choice" value="{{ value }}" class="choice{{ ' ' ~ mark if mark }}"
+              {%- if phase == 2 %} disabled{% endif %} data-key="{{ loop.index }}"
+              {%- if mark == 'ok' %} aria-label="{{ label }}, right answer"
+              {%- elif mark == 'bad' %} aria-label="{{ label }}, your answer, wrong"{% endif %}>
+        <span class="key" aria-hidden="true">{{ loop.index }}</span>{{ label }}</button>
+      {% endfor %}
+    </div>
+    {% else %}
     <div class="answers">
       {% for i in range(view.inputs) %}
       <label>{% if view.inputs > 1 %}<span class="muted small">({{ i + 1 }})</span>{% endif %}
@@ -26,11 +49,37 @@
                value="{{ ui.given[i] if ui.given and i < ui.given|length else '' }}"
                {% if phase == 2 %}disabled{% else %}{% if i == 0 %}autofocus{% endif %}{% endif %}
                autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+               enterkeyhint="go"
                data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other">
       </label>
       {% endfor %}
     </div>
-    {% if phase != 2 and special %}
+    {% if view.pairs and phase != 2 %}
+    {# shown by app.js: tap a word, then its meaning; the letters go into the boxes above #}
+    <div class="pairs" hidden>
+      <div class="pair-col" role="group" aria-label="German words">
+        {% for word in view.pairs[0] %}<button type="button" class="pw" data-box="a{{ loop.index0 }}">{{ word }}</button>{% endfor %}
+      </div>
+      <div class="pair-col" role="group" aria-label="Meanings">
+        {% for letter, meaning in view.pairs[1] %}<button type="button" class="pm" data-letter="{{ letter }}">{{ meaning }}</button>{% endfor %}
+      </div>
+    </div>
+    {% endif %}
+    {% if view.tiles and phase != 2 %}
+    {# shown by app.js: tap the pieces into the box above; without JavaScript you type #}
+    <div class="tiles" data-for="a0" hidden>
+      <div class="tile-row" role="group" aria-label="Pieces">
+        {% for piece in view.tiles %}<button type="button" class="piece">{{ piece }}</button>{% endfor %}
+      </div>
+      <div class="tile-tools">
+        <button type="button" class="quiet" data-tile="undo">Undo</button>
+        <button type="button" class="quiet" data-tile="clear">Clear</button>
+        <button type="button" class="quiet" data-tile="keyboard">Type instead</button>
+      </div>
+    </div>
+    {% endif %}
+    {% endif %}
+    {% if phase != 2 and special and not choices and not view.pairs %}
     <div class="chars" aria-label="Special characters">
       {% for ch in special %}<button type="button" class="char" data-char="{{ ch }}">{{ ch }}</button>{% endfor %}
     </div>
@@ -45,10 +94,10 @@
 
     <div class="buttons">
       {% if phase == 0 %}
-        <button class="primary" name="action" value="check">Check</button>
+        {% if not choices %}<button class="primary" name="action" value="check">Check</button>{% endif %}
         <button name="action" value="skip" formnovalidate>I don't know</button>
       {% elif phase == 1 %}
-        <button class="primary" name="action" value="check">Check again</button>
+        {% if not choices %}<button class="primary" name="action" value="check">Check again</button>{% endif %}
         <button name="action" value="skip" formnovalidate>Skip</button>
       {% else %}
         <button class="primary" name="action" value="next" autofocus>{{ next_label }}</button>
@@ -60,7 +109,8 @@
               data-confirm="Leave this round? Your progress will not be saved.">Back to menu</button>
     </div>
   </form>
-  <p class="muted small kbd-hint">Press Enter to check, and again to continue.</p>
+  <p class="muted small kbd-hint">{% if choices and phase != 2 %}Press 1 to {{ choices|length }} to answer.
+    {%- else %}Press Enter to check, and again to continue.{% endif %}</p>
 </section>
 <div id="ref-backdrop" class="backdrop" hidden></div>
 <aside id="ref-panel" class="ref-panel" hidden aria-label="Reference" tabindex="-1">

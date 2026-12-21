@@ -4,7 +4,8 @@ import random
 from casetrainer import core
 from casetrainer.core import Quiz, register
 
-NEVER_MIXED = {"mix", "cloze"}  # a mix of mixes makes no sense; cloze texts are too long
+# a mix of mixes makes no sense; texts are too long; listening and matching are their own games
+NEVER_MIXED = {"mix", "cloze", "reading", "dictation", "pairs"}
 
 
 @register
@@ -170,6 +171,22 @@ class DailyMix(Quiz):  # pylint: disable=too-many-instance-attributes
     def display(self, question):
         """Prompt as the source quiz shows it."""
         return question["_quiz"].display(question)
+
+    def choices(self, question):
+        """Answer buttons of the source quiz, if it has any."""
+        return question["_quiz"].choices(question)
+
+    def tiles(self, question, shown):
+        """Tap-to-build pieces of the source quiz, if it has any."""
+        return question["_quiz"].tiles(question, shown)
+
+    def pairs(self, question):
+        """Matching board of the source quiz, if it has one."""
+        return question["_quiz"].pairs(question)
+
+    def spoken(self, question):
+        """Text to read aloud for the source quiz, if any."""
+        return question["_quiz"].spoken(question)
 
     def check(self, question, given):
         """Check with the source quiz's rules."""

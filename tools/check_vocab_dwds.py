@@ -2,6 +2,8 @@
 
 For every noun card (``der Bahnhof | die Bahnhöfe``) the script opens the DWDS entry page
 and compares the article and the plural. Differences are written to ``dwds_report.csv``.
+Plural column markers: ``-`` no plural, ``~`` hardly ever plural (any DWDS plural is fine),
+``pl`` the card is itself a plural (not compared). Hand-checked exceptions: ``REVIEWED``.
 
 Run it on your own computer (it needs internet access). Python 3.9+, standard library only.
 
@@ -35,6 +37,16 @@ USER_AGENT = "CaseTrainer-vocab-check/1.0 (personal language-learning project)"
 ARTICLES = {"der", "die", "das"}
 GENDER = {"Maskulinum": "der", "Femininum": "die", "Neutrum": "das"}
 NO_PLURAL = {"", "-", "–", "—", "−"}
+RARE_PLURAL = "~"  # card: a plural exists but is hardly used (any DWDS answer is fine)
+PLURAL_FORM = "pl"  # card: the word is entered in the plural (die Eltern): plural not compared
+PARSER_VERSION = 4  # cached results from an older parser are looked up again
+REVIEWED = {  # checked by hand: card -> why the DWDS result is not a mistake on the card
+    "das Praktikum": "die Praktika is the standard plural (Duden); DWDS shows Praktiken too",
+}
+USAGE_LABELS = {"selten", "ch", "a", "d", "österr", "österreichisch", "schweiz", "schweizerisch",
+                "veraltet", "veraltend", "landschaftlich", "umgangssprachlich", "regional",
+                "auch", "oder", "und", "besonders", "fachsprachlich", "süddeutsch", "norddeutsch"}
+SENSE_NUMBER = re.compile(r"^[\d.,¹²³⁴⁵⁶⁷⁸⁹⁰ ]+$")  # "2", "1.", superscript homonym numbers
 DEFAULT_FIELDS = "prompt,answer,plural,theme,level,note"
 BLOCK_WORDS = ("Substantiv", "Verb", "Adjektiv", "Adverb", "Pronomen", "Präposition",
                "Konjunktion", "Interjektion", "Partikel", "Artikel", "Numerale")
@@ -62,7 +74,7 @@ def read_cards(lang, deck_filter=""):
             parts += [""] * (len(fields) - len(parts))
             row = dict(zip(fields, parts))
             card = {"deck": path.stem, "english": row["prompt"], "answer": row["answer"],
-                    "plural": row.get("plural", "")}
+                    "plural": row.get("plural", ""), "note": row.get("note", "")}
             if card["answer"] not in seen:
                 seen.add(card["answer"])
                 cards.append(card)
@@ -90,19 +102,29 @@ def page_lines(page):
     return lines
 
 
-def value_after(lines, index, label):
-    """Value of 'Label: value' whether it sits on the same line or on the next one."""
+def value_after(lines, index, label, lemma=""):
+    """Value of 'Label: value', on the same line and/or the following ones, up to the next "·"
+    or label. Several parts are joined: "Betten · selten Bette" style fields keep every form
+    (sense numbers are dropped; usage labels such as "selten" or "CH" are dropped later)."""
+    parts = []
     rest = lines[index].split(label, 1)[1].strip(" :")
     if rest and rest != "·":
-        return rest
-    for later in lines[index + 1:index + 3]:
-        if later not in ("·", ":"):
-            return later.strip(" :")
-    return ""
+        parts.append(rest)
+    for later in lines[index + 1:index + 8]:
+        if later == "·" or later.endswith(":") or (is_part_of_speech(later) and later != lemma):
+            break
+        parts.append(later.strip(" :"))
+    return " ".join(part for part in parts if not SENSE_NUMBER.match(part)).strip()
 
 
-def parse_entries(page):
-    """Extract the noun entries (gender, genitive, plural) from a DWDS page."""
+def is_part_of_speech(line):
+    """'Verb' or 'Substantiv (Femininum)' start a new entry; 'Artikels' (a word form) does not."""
+    return any(line == word or line.startswith(word + " (") for word in BLOCK_WORDS)
+
+
+def parse_entries(page, lemma=""):
+    """Extract the noun entries (gender, genitive, plural) from a DWDS page. ``lemma`` is the
+    word itself: a line with just that word (der Artikel!) does not end an entry."""
     lines = page_lines(page)
     entries = []
     for idx, line in enumerate(lines):
@@ -114,12 +136,13 @@ def parse_entries(page):
         genders = [GENDER[name] for name in names]
         entry = {"genders": genders, "genitive": "", "plural": ""}
         for pos in range(idx, min(idx + 14, len(lines))):
-            if pos > idx and lines[pos].startswith(BLOCK_WORDS):
+            if pos > idx and is_part_of_speech(lines[pos]) and lines[pos] != lemma:
                 break
             if "Genitiv Singular" in lines[pos]:
-                entry["genitive"] = value_after(lines, pos, "Genitiv Singular")
-            if "Nominativ Plural" in lines[pos]:
-                entry["plural"] = value_after(lines, pos, "Nominativ Plural")
+                entry["genitive"] = value_after(lines, pos, "Genitiv Singular", lemma)
+            if "Nominativ Plural" in lines[pos]:  # can appear twice: Betten, then "selten Bette"
+                found_plural = value_after(lines, pos, "Nominativ Plural", lemma)
+                entry["plural"] = " / ".join(p for p in (entry["plural"], found_plural) if p)
         if genders:
             entries.append(entry)
     return entries
@@ -171,10 +194,11 @@ def fetch_page(lemma, timeout=20):
 
 def lookup(lemma, cache, fetcher, delay):
     """Cached DWDS lookup of one lemma; only successful and 404 results are cached."""
-    if lemma in cache:
+    if lemma in cache and cache[lemma].get("parser") == PARSER_VERSION:
         return cache[lemma]
     status, page = fetcher(lemma)
-    result = {"status": status, "entries": parse_entries(page) if status == "ok" else []}
+    result = {"status": status, "parser": PARSER_VERSION,
+              "entries": parse_entries(page, lemma) if status == "ok" else []}
     if status in ("ok", "not_found"):
         cache[lemma] = result
         CACHE_FILE.write_text(json.dumps(cache, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -184,15 +208,29 @@ def lookup(lemma, cache, fetcher, delay):
 
 # ---------------------------------------------------------------- comparing
 def plural_set(text):
-    """'Streits/Streite' -> {'streits', 'streite'}; dashes mean no plural."""
+    """'Streits/Streite' -> {'streits', 'streite'}; 'Parks, CH Pärke' -> {'parks', 'pärke'}.
+    Dashes mean no plural; usage labels (selten, CH, österr. ...) are not forms."""
     if text.strip() in NO_PLURAL:
         return set()
-    return {part.strip().lower() for part in re.split(r"[/,;]", text) if part.strip()}
+    words = re.findall(r"[A-Za-zÄÖÜäöüß()]+(?:-[A-Za-zÄÖÜäöüß()]+)*", text)
+    return {word.lower() for word in words if word.lower().strip("()") not in USAGE_LABELS}
+
+
+def skip_reason(card):
+    """'OK (...)' for cards that are not compared (reviewed by hand, or entered as a plural)."""
+    if card["answer"] in REVIEWED:
+        return "OK (reviewed: " + REVIEWED[card["answer"]] + ")"
+    if card["plural"].strip() == PLURAL_FORM:
+        return "OK (plural form, not compared)"
+    return ""
 
 
 def compare(card, result):
     """Return (status, dwds_gender, dwds_plural) for one noun card."""
     article, _lemma = split_article(card["answer"])
+    skipped = skip_reason(card)
+    if skipped:
+        return skipped, "", ""
     if result["status"] == "not_found":
         return "NOT_FOUND", "", ""
     if result["status"] != "ok":
@@ -210,6 +248,8 @@ def compare(card, result):
 
 def _plural_status(expected, matching):
     """Compare the plural written on the card with the plurals DWDS lists for the noun."""
+    if expected == RARE_PLURAL:
+        return "OK"
     if expected in NO_PLURAL:
         listed = any(plural_set(e["plural"]) for e in matching)
         return "PLURAL_LISTED_BY_DWDS" if listed else "OK"
@@ -228,6 +268,23 @@ SAMPLE_INLINE = ("<div><span>Kassenbon</span> · <span>Substantiv</span> <span>(
 SAMPLE_SPLIT = ("<div><span>Streit</span><span> · </span><span>Substantiv (Maskulinum)</span>"
                 "<span> · </span><span>Genitiv Singular:</span><span>Streit(e)s</span>"
                 "<span> · </span><span>Nominativ Plural:</span><span>Streits/Streite</span></div>")
+SAMPLE_NUMBERED = ("<div><span>Bett</span> · <span>Substantiv (Neutrum)</span> · "
+                   "<span>Genitiv Singular:</span> <b>Bett(e)s</b> · <span>Nominativ Plural:</span>"
+                   "<sup>2</sup><b>Betten</b></div>")
+SAMPLE_ARTIKEL = ("<div><span>Artikel</span> · <span>Substantiv (Maskulinum)</span> · "
+                  "<span>Genitiv Singular:</span><span>Artikels</span> · "
+                  "<span>Nominativ Plural:</span><span>Artikel</span></div>")
+SAMPLE_LABELLED = ("<div><span>Park</span> · <span>Substantiv (Maskulinum)</span> · "
+                   "<span>Genitiv Singular:</span><span>Parks</span> · "
+                   "<span>Nominativ Plural:</span><span>Parks</span>, <span>CH</span> "
+                   "<span>Pärke</span></div>")
+SAMPLE_RARE = ("<div><span>Bett</span> · <span>Substantiv (Neutrum)</span> · "
+                   "<span>Nominativ Plural:</span><sup>1</sup><span>selten</span><span>Bette</span>"
+                   ", <sup>2</sup><span>Betten</span></div>")
+SAMPLE_TWICE = ("<div><span>Bett</span> · <span>Substantiv (Neutrum)</span> · "
+                "<span>Genitiv Singular:</span><span>Bett(e)s</span> · "
+                "<span>Nominativ Plural:</span><span>Betten</span> · "
+                "<span>Nominativ Plural:</span><span>selten</span> <span>Bette</span></div>")
 SAMPLE_TWO = ("<p>Substantiv (Maskulinum) · Genitiv Singular: Sees · Nominativ Plural: Seen</p>"
               "<p>Substantiv (Femininum) · Genitiv Singular: See · Nominativ Plural: -</p>")
 
@@ -252,6 +309,15 @@ def selftest():
         _verdict("die See", "-", both) == "OK",
         _verdict("der See", "die Seen", both) == "OK",
         _verdict("der See", "die Seeen", both) == "PLURAL_DIFFERS",
+        parse_entries(SAMPLE_NUMBERED, "Bett")[0]["plural"] == "Betten",
+        parse_entries(SAMPLE_ARTIKEL, "Artikel")[0]["plural"] == "Artikel",
+        _verdict("die See", RARE_PLURAL, both) == "OK",
+        _verdict("der Park", "die Parks", parse_entries(SAMPLE_LABELLED, "Park")) == "OK",
+        _verdict("das Bett", "die Betten", parse_entries(SAMPLE_RARE, "Bett")) == "OK",
+        plural_set("Parks, CH Pärke") == {"parks", "pärke"},
+        parse_entries(SAMPLE_TWICE, "Bett")[0]["plural"] == "Betten / selten Bette",
+        _verdict("das Bett", "die Betten", parse_entries(SAMPLE_TWICE, "Bett")) == "OK",
+        _verdict("die Eltern", PLURAL_FORM, []).startswith("OK"),
     ]
     print("selftest:", "all passed" if all(checks) else f"FAILED {checks}")
     return all(checks)
@@ -273,7 +339,7 @@ def run(args, fetcher=fetch_page):
         failures = failures + 1 if status.startswith("ERROR") else 0
         rows.append([card["deck"], card["english"], card["answer"], card["plural"],
                      gender, plural, status])
-        if status != "OK" or args.show_ok:
+        if not status.startswith("OK") or args.show_ok:
             print(f"[{number}/{len(cards)}] {card['answer']:28} {status}  "
                   f"(DWDS: {gender}; plural {plural})")
         if failures >= 5:
@@ -290,7 +356,7 @@ def write_report(rows):
         writer.writerow(["deck", "english", "card", "card_plural", "dwds_gender",
                          "dwds_plural", "status"])
         writer.writerows(rows)
-    problems = sum(1 for row in rows if row[-1] != "OK")
+    problems = sum(1 for row in rows if not row[-1].startswith("OK"))
     print(f"Checked {len(rows)} nouns, {problems} to look at. Report: {REPORT_FILE}")
 
 
@@ -325,7 +391,8 @@ def main():
         print("status:", status)
         if args.debug:
             print("\n".join(page_lines(page)[:80]))
-        print("parsed noun entries:", json.dumps(parse_entries(page), ensure_ascii=False, indent=1))
+        print("parsed noun entries:",
+              json.dumps(parse_entries(page, args.word), ensure_ascii=False, indent=1))
         return
     run(args)
 

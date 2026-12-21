@@ -256,6 +256,122 @@ def test_i_dont_know_counts_as_wrong(app, client):
     assert state["items"][0]["ok"] is False and state["phase"] == engine.RETYPE
 
 
+def test_case_quizzes_are_answered_with_buttons(app, client):
+    """Identify-the-case shows four buttons; a tap is a check, and afterwards the right button
+    is marked and a wrong pick too."""
+    register(client)
+    uid = db_of(app).execute("SELECT id FROM users").fetchone()["id"]
+    start(client, "210_identify_case")
+    page = client.get("/quiz").get_data(as_text=True)
+    assert page.count('name="choice"') == 4 and 'class="answer"' not in page
+    assert "(nom / akk / dat / gen)" not in page  # the buttons replace the abbreviations
+    rnd, _parts = current_answer(app, uid)
+    right = rnd.question["answer"]
+    wrong = next(name for name in ("Nominativ", "Akkusativ") if name != right)
+    post(client, "/quiz", {"choice": wrong, "step": step_of(app, uid)}, page="/quiz")
+    state = repo_of(app).learning.load_round(uid)["engine"]
+    assert state["items"][0]["ok"] is False and state["phase"] == engine.RETYPE
+    post(client, "/quiz", {"choice": right, "step": step_of(app, uid)}, page="/quiz")
+    page = client.get("/quiz").get_data(as_text=True)
+    assert re.search(rf'value="{right}" class="choice ok"', page)
+    assert page.count("disabled data-key") == 4  # nothing more to tap until Next
+
+
+def test_noun_gender_offers_der_die_das(app, client):
+    """A content file can turn its one-blank questions into buttons (choices = der, die, das)."""
+    register(client)
+    uid = db_of(app).execute("SELECT id FROM users").fetchone()["id"]
+    start(client, "125_a1_noun_gender")
+    page = client.get("/quiz").get_data(as_text=True)
+    assert [m for m in re.findall(r'name="choice" value="(\w+)"', page)] == ["der", "die", "das"]
+    assert "Pick the missing word" in page
+    _rnd, parts = current_answer(app, uid)
+    post(client, "/quiz", {"choice": parts[0], "step": step_of(app, uid)}, page="/quiz")
+    state = repo_of(app).learning.load_round(uid)["engine"]
+    assert state["items"][0]["ok"] is True and state["phase"] == engine.NEXT
+
+
+def test_word_order_offers_pieces_to_tap(app, client):
+    """Word order lists the shown pieces as buttons; the answer box stays for typing."""
+    register(client)
+    uid = db_of(app).execute("SELECT id FROM users").fetchone()["id"]
+    start(client, "115_a1_a2_word_order")
+    page = client.get("/quiz").get_data(as_text=True)
+    rnd, parts = current_answer(app, uid)
+    pieces = re.findall(r'class="piece">([^<]+)<', page)
+    assert sorted(pieces) == sorted(chunk.strip(".,;:!?") for chunk in rnd.question["chunks"])
+    assert 'class="answer"' in page and "data-tap=" in page
+    post(client, "/quiz", answer_form(parts, step=step_of(app, uid)), page="/quiz")
+    assert 'class="piece"' not in client.get("/quiz").get_data(as_text=True)
+
+
+def test_last_question_says_next_when_misses_come_back(app):
+    """The last scored question leads to the second-chance questions, so it is not 'Finish'."""
+    cat = app.extensions["catalog"]
+    rnd = engine.Round.begin(cat.load("200_cases_mixed"), cat.cfg)
+    for _ in range(rnd.main_len - 1):
+        rnd.grade(["zzz"])
+        rnd.skip_retype()
+        rnd.advance()
+    rnd.grade(["zzz"])
+    rnd.skip_retype()
+    assert rnd.next_label() == ("Next" if cat.cfg.second_chance else "Finish")
+
+
+def test_listening_keeps_the_sentence_off_the_page(app, client):
+    """A dictation page never contains the sentence; /quiz/say hands it to the play button."""
+    register(client)
+    uid = db_of(app).execute("SELECT id FROM users").fetchone()["id"]
+    assert client.get("/quiz/say").status_code == 404  # no round
+    start(client, "145_a1_listening")
+    rnd, parts = current_answer(app, uid)
+    sentence = rnd.question["answer"].split(" / ")[0]
+    page = client.get("/quiz").get_data(as_text=True)
+    assert sentence not in page and 'data-say="/quiz/say"' in page
+    assert client.get("/quiz/say").get_json() == {"text": sentence}
+    typed = sentence.lower().rstrip(".?!")  # punctuation and capitals are not checked
+    post(client, "/quiz", answer_form([typed], step=step_of(app, uid)), page="/quiz")
+    assert repo_of(app).learning.load_round(uid)["engine"]["items"][0]["ok"] is True
+    assert parts  # (current_answer works for every quiz type)
+
+
+def test_say_is_only_for_listening_questions(client):
+    """Other quizzes have nothing to read aloud."""
+    register(client)
+    start(client, "200_cases_mixed")
+    assert client.get("/quiz/say").status_code == 404
+
+
+def test_matching_pairs_board_and_letters(app, client):
+    """The pairs board lists the words and meanings; the letters in the boxes are checked."""
+    register(client)
+    uid = db_of(app).execute("SELECT id FROM users").fetchone()["id"]
+    start(client, "540_pairs_a1_basics")
+    rnd, parts = current_answer(app, uid)
+    page = client.get("/quiz").get_data(as_text=True)
+    assert page.count('class="pw"') == len(rnd.question["words"]) == len(parts)
+    assert page.count('class="pm"') == len(parts)
+    post(client, "/quiz", answer_form(parts, step=step_of(app, uid)), page="/quiz")
+    assert repo_of(app).learning.load_round(uid)["engine"]["items"][0]["ok"] is True
+
+
+def test_reading_asks_about_whole_texts_with_buttons(app, client):
+    """A reading round takes whole texts, questions in order; the options are buttons."""
+    register(client)
+    uid = db_of(app).execute("SELECT id FROM users").fetchone()["id"]
+    start(client, "150_a1_reading")
+    rnd, _parts = current_answer(app, uid)
+    texts = [rnd.quiz.questions[idx]["text"] for idx in rnd.order]
+    runs = [key for idx, key in enumerate(texts) if idx == 0 or texts[idx - 1] != key]
+    assert len(runs) == len(set(runs)) == 3  # three texts, each asked in one go
+    page = client.get("/quiz").get_data(as_text=True)
+    for option in rnd.question["options"]:
+        assert f'value="{option}"' in page
+    post(client, "/quiz", {"choice": rnd.question["answer"], "step": step_of(app, uid)},
+         page="/quiz")
+    assert repo_of(app).learning.load_round(uid)["engine"]["items"][0]["ok"] is True
+
+
 def test_exit_discards_the_round(app, client):
     """Leaving a round saves nothing."""
     register(client)
@@ -409,6 +525,16 @@ def test_start_page_links_into_the_site(client):
     assert "/static/index.png" in html and "<script" not in html
     assert client.get("/static/index.png").status_code == 200
     assert client.get("/quizzes").headers["Location"].startswith("/login")
+
+
+def test_start_page_offers_small_pictures_to_phones(client):
+    """The start picture comes in several widths and formats; every one listed exists."""
+    html = client.get("/").get_data(as_text=True)
+    assert 'type="image/avif"' in html and 'type="image/webp"' in html and "sizes=" in html
+    for width in (640, 960, 1280, 1737, 2153):
+        for kind in ("avif", "webp"):
+            assert f"/static/landing-{width}.{kind}" in html
+            assert client.get(f"/static/landing-{width}.{kind}").status_code == 200
 
 
 def test_static_and_palette_addresses_carry_a_content_hash(client):

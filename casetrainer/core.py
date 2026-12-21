@@ -96,6 +96,7 @@ class Quiz:  # pylint: disable=too-many-instance-attributes
     default_fields = "prompt,answer,note"
     entry_width = 14  # width of the answer box(es); wide quizzes (full sentences) raise this
     prompt_big = True  # False = show the prompt in the normal font (long texts)
+    web_only = False  # True = needs the website (for example a voice); the desktop skips it
 
     def __init__(self, path, cfg):
         """Load quiz definition from the given INI file."""
@@ -113,6 +114,10 @@ class Quiz:  # pylint: disable=too-many-instance-attributes
         ]
         # Optional quiz-level CEFR tag (level = A1/A2/B1 under [quiz]); a per-question
         # `level` column wins. The level becomes a KPI tag and shows in the menu.
+        # Optional ``choices = der, die, das`` under [quiz]: one-blank questions are then
+        # answered by tapping one of these (website), instead of typing.
+        self.choice_list = [item.strip() for item in meta.get("choices", "").split(",")
+                            if item.strip()]
         self.level = meta.get("level", "").strip()
         if self.level:
             for question in self.questions:
@@ -154,6 +159,24 @@ class Quiz:  # pylint: disable=too-many-instance-attributes
     def entry_width_for(self, _question):
         """Width of the answer boxes for a question."""
         return self.entry_width
+
+    def choices(self, question):
+        """Answers offered as buttons, [(value, label), ...], or None to type the answer."""
+        if self.choice_list and self.n_inputs(question) == 1:
+            return [(item, item) for item in self.choice_list]
+        return None
+
+    def tiles(self, _question, _shown):
+        """Pieces the learner may tap to build the answer, in the order shown, or None."""
+        return None
+
+    def pairs(self, _question):
+        """(words, [(letter, meaning), ...]) to match by tapping, or None."""
+        return None
+
+    def spoken(self, _question):
+        """Text the website reads aloud for this question, or None."""
+        return None
 
     def record(self, history, lang, items):
         """Store a finished round (mixed quizzes also credit their source quizzes)."""

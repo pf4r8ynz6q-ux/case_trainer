@@ -15,3 +15,11 @@ package.json
 package-lock.json
 docs
 backups/
+# Not needed by the website container (the desktop app, its build files and the picture source)
+media/
+landing/
+desktop/
+packaging/
+scripts/
+tools/
+dist/

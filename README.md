@@ -254,7 +254,7 @@ The sentences and word lists were written and proof-read by an AI model, not a n
 | `cloze.py` | `cloze` | One paragraph with 5-6 numbered blanks; at most 3 paragraphs per round; never used in mixes | topic, level |
 | `daily_mix.py` | `mix` | Mixed round built from all quizzes: your weak spots first, then practised and untried quizzes (`size`, `max_per_quiz`, `exclude_types` options) | source quiz tags |
 
-Quiz files can carry a CEFR tag with `level = A1` under `[quiz]` (or a `level` column per question). It decides where the quiz sits in the menu and becomes a KPI row, so every quiz reports accuracy by level. Vocabulary lines are `english | german | plural | theme | level | note`; write nouns with their article and use `-` for "no plural". Box state is rebuilt from `history.json`, so clearing history resets it.
+Quiz files can carry a CEFR tag with `level = A1` under `[quiz]` (or a `level` column per question). It decides where the quiz sits in the menu and becomes a KPI row, so every quiz reports accuracy by level. Vocabulary lines are `english | german | plural | theme | level | note`; write nouns with their article and use `-` for "no plural", `~` for "hardly ever plural" and `pl` for a word entered in the plural (see "Checking Vocabulary Against DWDS"). Box state is rebuilt from `history.json`, so clearing history resets it.
 
 ### Vocabulary decks (small to large)
 
@@ -314,6 +314,8 @@ The guide was written by an AI model and is a study aid, not a textbook. Check a
 
 ## Checking Vocabulary Against DWDS (`tools/check_vocab_dwds.py`)
 
+**Last DWDS check:** 21.12.26. All 296 nouns were checked; every finding was fixed or marked as reviewed (see below). Update this date after each full run.
+
 Run it on your own computer (it needs internet access and only the Python standard library). It compares the article and plural of every noun card with the entry on dwds.de:
 
 ```
@@ -323,7 +325,16 @@ python tools/check_vocab_dwds.py --limit 30           # first 30 nouns only
 python tools/check_vocab_dwds.py                      # everything (about 1 request per second)
 ```
 
-Results go to `tools/dwds_report.csv`; answers are cached in `tools/dwds_cache.json`. Statuses: `OK`, `GENDER_DIFFERS`, `PLURAL_DIFFERS`, `PLURAL_LISTED_BY_DWDS`, `NOT_FOUND`, `NO_NOUN_ENTRY`, `ERROR`. Please respect the DWDS terms of use and keep the delay. The page parser was written without access to the live site, so test it on one word first.
+Results go to `tools/dwds_report.csv`; answers are cached in `tools/dwds_cache.json` (results from an older version of the parser are fetched again automatically). Statuses: `OK`, `GENDER_DIFFERS`, `PLURAL_DIFFERS`, `PLURAL_LISTED_BY_DWDS`, `NOT_FOUND`, `NO_NOUN_ENTRY`, `ERROR`.
+
+Two markers in the plural column of a vocabulary card tell the check (and the quiz) more than `-`:
+
+| Plural column | Meaning | Shown in the quiz |
+| `-` | no plural | "No plural" |
+| `~` | a plural exists but is hardly ever used (die Milch, das Wetter) | "Hardly ever used in the plural" |
+| `pl` | the card itself is a plural (die Eltern, die Nachrichten); the plural is not compared | the card's note |
+
+Words checked by hand, where a DWDS result is not a mistake on the card, are listed in `REVIEWED` at the top of the script (for example das Praktikum: die Praktika). Please respect the DWDS terms of use and keep the delay. The page parser was written without access to the live site, so test it on one word first.
 
 ---
 
@@ -343,8 +354,8 @@ This compiles `app.py` using PyInstaller into `dist\CaseTrainer.exe` alongside t
 
 Author:             Jason Senecal
 Last Update:        11.12.26
-Version:            1.2
-Latest Change:      Added Leitner SRS due reviews, learning loop (retype & second chance), grammar guide & modeless reference, English hints, and top menu navigation
+Version:            2,0
+Latest Change:      Heavy refactor with Opus to optimize performance, mobile experience, and grammar guide.
 
 ## Website
 

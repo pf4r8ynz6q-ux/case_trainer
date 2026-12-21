@@ -28,6 +28,10 @@ class CaseID(Quiz):
         question["tags"]["case"] = question["answer"]
         return question
 
+    def choices(self, _question):
+        """The four cases as buttons."""
+        return [(name, name) for name, _short in CASE_MAPPINGS]
+
     def n_inputs(self, _question):
         """Return the number of input fields required (always 1 for case ID)."""
         return 1

@@ -1,5 +1,25 @@
 "use strict";
 // Special-character buttons, confirm dialogs and the quiz search. No inline scripts (CSP).
+let lastAnswerBox = null;  // the answer box the umlaut buttons type into
+
+function insertChar(char) {
+  const box = lastAnswerBox && lastAnswerBox.isConnected ? lastAnswerBox
+    : document.querySelector("input.answer:not([disabled])");
+  if (!box) { return; }
+  const start = box.selectionStart ?? box.value.length;
+  const end = box.selectionEnd ?? start;
+  box.setRangeText(char, start, end, "end");
+  box.focus();
+}
+
+// What a freshly shown quiz card needs: the word-order pieces, and which box gets the umlauts.
+function initQuizCard(root) {
+  root.querySelectorAll(".tiles").forEach(initTiles);
+  root.querySelectorAll(".pairs").forEach(initPairs);
+  root.querySelectorAll(".listen").forEach(initListen);
+  lastAnswerBox = root.querySelector("input.answer:not([disabled])");
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   const toggle = document.getElementById("menu-toggle");
   if (toggle) {
@@ -22,29 +42,25 @@ document.addEventListener("DOMContentLoaded", () => {
     row.scrollLeft += event.deltaY;
     event.preventDefault();
   }, { passive: false });
-  let last = document.querySelector("input.answer:not([disabled])");
+  keepButtonsAboveKeyboard();
+  answerKeys();
   document.addEventListener("focusin", (event) => {
-    if (event.target.matches("input.answer")) { last = event.target; }
+    if (event.target.matches("input.answer")) { lastAnswerBox = event.target; }
   });
-  document.querySelectorAll("button.char").forEach((button) => {
-    button.addEventListener("click", () => {
-      if (!last) { return; }
-      const start = last.selectionStart ?? last.value.length;
-      const end = last.selectionEnd ?? start;
-      last.setRangeText(button.dataset.char, start, end, "end");
-      last.focus();
-    });
-  });
-  document.querySelectorAll("button[data-confirm]").forEach((button) => {
-    button.addEventListener("click", (event) => {
-      if (!window.confirm(button.dataset.confirm)) { event.preventDefault(); }
-    });
+  // Delegated, so they keep working after the quiz card is swapped in place (liveQuiz)
+  document.addEventListener("click", (event) => {
+    const char = event.target.closest("button.char");
+    if (char) { insertChar(char.dataset.char); return; }
+    const confirmed = event.target.closest("button[data-confirm]");
+    if (confirmed && !window.confirm(confirmed.dataset.confirm)) { event.preventDefault(); }
   });
   document.querySelectorAll("form[data-confirm]").forEach((form) => {
     form.addEventListener("submit", (event) => {
       if (!window.confirm(form.dataset.confirm)) { event.preventDefault(); }
     });
   });
+  initQuizCard(document);
+  liveQuiz();
   const filter = document.getElementById("filter");
   if (filter) {
     filter.addEventListener("input", () => {
@@ -119,8 +135,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const panel = document.getElementById("ref-panel");
   if (!panel) { return; }
   const open = (url) => loadIntoPanel(panel, url).catch(() => { window.location.href = url; });
-  document.querySelectorAll("a.ref-link").forEach((link) => {
-    link.addEventListener("click", (event) => { event.preventDefault(); open(link.href); });
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest("a.ref-link");
+    if (link) { event.preventDefault(); open(link.href); }
   });
   panel.addEventListener("click", (event) => {
     const link = event.target.closest("a.tab, .topics a");
@@ -132,3 +149,246 @@ document.addEventListener("DOMContentLoaded", () => {
     if (event.key === "Escape" && !panel.hidden) { closePanel(panel); }
   });
 });
+
+// Phones: while the on-screen keyboard is open, the quiz buttons stick just above it, so Check is
+// always one tap away. --kb is how much of the page the keyboard covers (0 where the browser
+// shrinks the page itself, as Android does with interactive-widget=resizes-content).
+let keyboardCheck = () => {};  // re-run after the quiz card changes
+
+function keepButtonsAboveKeyboard() {
+  const view = window.visualViewport;
+  if (!view || !document.querySelector(".quiz form")) { return; }
+  keyboardCheck = () => update();
+  const update = () => {
+    const covered = Math.max(0, window.innerHeight - view.height - view.offsetTop);
+    const typing = document.activeElement && document.activeElement.matches("input.answer");
+    document.documentElement.style.setProperty("--kb", `${Math.round(covered)}px`);
+    document.body.classList.toggle("kb-open", Boolean(typing) && view.height < window.screen.height * 0.75);
+  };
+  view.addEventListener("resize", update);
+  view.addEventListener("scroll", update);
+  document.addEventListener("focusin", update);
+  document.addEventListener("focusout", () => setTimeout(update, 50));
+  update();
+}
+
+// Answer buttons: keys 1 to 9 press them (with a keyboard), as Enter does for typed answers.
+function answerKeys() {
+  document.addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.target.matches("input, textarea")) {
+      return;
+    }
+    const buttons = [...document.querySelectorAll("button.choice:not([disabled])")];
+    const button = buttons[Number(event.key) - 1];
+    if (button) { event.preventDefault(); button.click(); }
+  });
+}
+
+// Word order: tap the pieces in order to build the sentence in the answer box. The box stays a
+// normal text box, so a keyboard works too ("Type instead" brings the phone keyboard back).
+function initTiles(tray) {
+  const box = tray.closest("form").querySelector(`input[name="${tray.dataset.for}"]`);
+  if (!box) { return; }
+  const form = tray.closest("form");
+  const pieces = [...tray.querySelectorAll("button.piece")];
+  const used = [];  // the tapped pieces, in order
+  const show = () => {
+    box.value = used.map((piece) => piece.textContent).join(" ");
+    pieces.forEach((piece) => { piece.disabled = used.includes(piece); });
+    tray.querySelector('[data-tile="undo"]').disabled = !used.length;
+    tray.querySelector('[data-tile="clear"]').disabled = !used.length;
+  };
+  const typing = (on) => {
+    box.inputMode = on ? "text" : "none";  // "none": no phone keyboard while tapping
+    tray.querySelector('[data-tile="keyboard"]').hidden = on;
+    form.classList.toggle("typing", on);
+    if (on) { box.focus(); }
+  };
+  pieces.forEach((piece) => piece.addEventListener("click", () => { used.push(piece); show(); }));
+  tray.querySelector('[data-tile="undo"]').addEventListener("click", () => { used.pop(); show(); });
+  tray.querySelector('[data-tile="clear"]').addEventListener("click", () => {
+    used.length = 0; show();
+  });
+  tray.querySelector('[data-tile="keyboard"]').addEventListener("click", () => typing(true));
+  box.addEventListener("input", (event) => {  // typed by hand: the pieces no longer match
+    if (event.isTrusted) { used.length = 0; pieces.forEach((piece) => { piece.disabled = false; }); }
+  });
+  const note = form.querySelector(".instructions[data-tap]");
+  if (note) { note.textContent = note.dataset.tap; }
+  form.classList.add("tapping");
+  tray.hidden = false;
+  typing(!window.matchMedia("(pointer: coarse)").matches);
+  show();
+}
+
+// Check, Next and the answer buttons without reloading the page: the form is sent in the
+// background and only the quiz card is replaced with the one in the answer. Anything unusual
+// (an error page, a redirect to the results, no network) falls back to a normal page load.
+function liveQuiz() {
+  if (!window.fetch || !window.DOMParser || !document.querySelector("section.quiz form")) {
+    return;
+  }
+  document.addEventListener("submit", async (event) => {
+    const form = event.target;
+    const submitter = event.submitter;
+    if (event.defaultPrevented || !form.matches("section.quiz form")) { return; }
+    if (submitter && submitter.name === "action" && submitter.value === "exit") { return; }
+    event.preventDefault();
+    if (form.getAttribute("aria-busy") === "true") { return; }  // already on its way
+    form.setAttribute("aria-busy", "true");
+    const data = new FormData(form);
+    if (submitter && submitter.name) { data.append(submitter.name, submitter.value); }
+    let response;
+    try {
+      const address = form.getAttribute("action") || window.location.href;  // not form.action:
+      // the buttons are named "action", which hides that property
+      response = await fetch(address, { method: "POST", body: data, credentials: "same-origin" });
+    } catch (error) {
+      plainSubmit(form, submitter);
+      return;
+    }
+    const kind = response.headers.get("Content-Type") || "";
+    if (!response.ok || !kind.includes("text/html")) { plainSubmit(form, submitter); return; }
+    const page = new DOMParser().parseFromString(await response.text(), "text/html");
+    const fresh = page.querySelector("section.quiz");
+    if (!fresh) { window.location.href = response.url; return; }  // the results, or the menu
+    showCard(document.adoptNode(fresh), page.title);
+  });
+}
+
+function plainSubmit(form, submitter) {
+  if (submitter && submitter.name) {
+    const field = document.createElement("input");
+    field.type = "hidden";
+    field.name = submitter.name;
+    field.value = submitter.value;
+    form.appendChild(field);
+  }
+  form.submit();  // does not fire "submit" again
+}
+
+function showCard(card, title) {
+  const old = document.querySelector("section.quiz");
+  const wasTop = old.getBoundingClientRect().top;
+  old.replaceWith(card);
+  document.title = title;
+  initQuizCard(card);
+  keyboardCheck();
+  const feedback = card.querySelector(".feedback");
+  const focus = card.querySelector("[autofocus]:not([disabled])")
+    || card.querySelector("input.answer:not([disabled]), button.choice:not([disabled])");
+  if (focus) { focus.focus({ preventScroll: true }); }
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (feedback) {
+    feedback.classList.add("fresh");
+    feedback.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
+    const ok = feedback.classList.contains("ok");
+    if (!ok && navigator.vibrate && window.matchMedia("(pointer: coarse)").matches) {
+      navigator.vibrate(35);
+    }
+  } else if (wasTop < 0) {
+    card.scrollIntoView({ block: "start" });
+  }
+  const say = document.getElementById("announce");
+  if (say) {  // screen readers: the new card is not announced by itself
+    say.textContent = feedback ? feedback.textContent.replace(/\s+/g, " ").trim()
+      : (card.querySelector(".prompt") || card).textContent.replace(/\s+/g, " ").trim();
+  }
+}
+
+// Matching pairs: tap a word, then its meaning. The meaning's letter goes into the word's box,
+// so Check sends the same form as typing the letters would. Tap a matched word to undo it.
+function initPairs(board) {
+  const form = board.closest("form");
+  const words = [...board.querySelectorAll("button.pw")];
+  const meanings = [...board.querySelectorAll("button.pm")];
+  let picked = null;
+  const boxOf = (word) => form.querySelector(`input[name="${word.dataset.box}"]`);
+  const show = () => {
+    const used = new Map(words.map((word) => [boxOf(word).value, word]));
+    words.forEach((word, idx) => {
+      const letter = boxOf(word).value;
+      word.classList.toggle("picked", word === picked);
+      word.dataset.n = letter ? String(idx + 1) : "";
+      word.setAttribute("aria-pressed", String(word === picked));
+    });
+    meanings.forEach((meaning) => {
+      const owner = used.get(meaning.dataset.letter);
+      meaning.dataset.n = owner ? String(words.indexOf(owner) + 1) : "";
+    });
+  };
+  words.forEach((word) => word.addEventListener("click", () => {
+    boxOf(word).value = "";  // a matched word is freed again
+    picked = word;
+    show();
+  }));
+  meanings.forEach((meaning) => meaning.addEventListener("click", () => {
+    if (!picked) { return; }
+    words.forEach((word) => {  // a meaning belongs to one word only
+      if (boxOf(word).value === meaning.dataset.letter) { boxOf(word).value = ""; }
+    });
+    boxOf(picked).value = meaning.dataset.letter;
+    picked = words.find((word) => !boxOf(word).value) || null;
+    show();
+  }));
+  const note = form.querySelector(".instructions[data-tap]");
+  if (note) { note.textContent = note.dataset.tap; }
+  form.classList.add("matching");
+  board.hidden = false;
+  picked = words.find((word) => !boxOf(word).value) || null;
+  show();
+}
+
+// Listening: the sentence is fetched when Play is pressed and read by the device's German voice.
+const speech = { text: null, voice: null };
+
+function germanVoice() {
+  if (!window.speechSynthesis) { return null; }
+  const voices = window.speechSynthesis.getVoices();
+  return voices.find((voice) => voice.lang === "de-DE")
+    || voices.find((voice) => voice.lang.toLowerCase().startsWith("de")) || null;
+}
+
+async function sentence(box) {
+  if (speech.text === null) {
+    const response = await fetch(box.dataset.say, { credentials: "same-origin" });
+    if (!response.ok) { throw new Error(String(response.status)); }
+    speech.text = (await response.json()).text;
+  }
+  return speech.text;
+}
+
+function initListen(box) {
+  speech.text = null;  // a new question
+  const note = box.querySelector(".listen-note");
+  if (!window.speechSynthesis) {
+    note.textContent = "This browser cannot read text aloud. Use “Show the sentence” instead.";
+  }
+  box.querySelectorAll("button[data-rate]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      if (!window.speechSynthesis) { return; }
+      try {
+        const utterance = new SpeechSynthesisUtterance(await sentence(box));
+        utterance.lang = "de-DE";
+        utterance.rate = Number(button.dataset.rate);
+        const voice = germanVoice();
+        if (voice) { utterance.voice = voice; }
+        else { note.textContent = "No German voice found on this device: the accent may be off."; }
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(utterance);
+      } catch (error) {
+        note.textContent = "The sentence could not be loaded. Try again.";
+      }
+      const answer = box.closest("form").querySelector("input.answer:not([disabled])");
+      if (answer && !window.matchMedia("(pointer: coarse)").matches) { answer.focus(); }
+    });
+  });
+  const reveal = box.querySelector("[data-reveal]");
+  if (reveal) {
+    reveal.addEventListener("click", async () => {
+      try { note.textContent = await sentence(box); } catch (error) {
+        note.textContent = "The sentence could not be loaded. Try again.";
+      }
+    });
+  }
+}

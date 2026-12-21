@@ -21,7 +21,7 @@
 
   <h2>Answers</h2>
   <div class="scroll"><table>
-    <thead><tr><th></th><th>Question</th><th>You typed</th><th>Correct</th></tr></thead>
+    <thead><tr><th></th><th>Question</th><th>Your answer</th><th>Correct</th></tr></thead>
     <tbody>
     {% for item in items %}
     <tr class="{{ '' if item.ok else 'miss' }}">
