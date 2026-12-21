@@ -639,7 +639,9 @@ def test_an_unreachable_check_is_tried_again_with_the_same_key(client, guarded):
     form = {"username": "carol", "password": PASSWORD, "confirm": PASSWORD,
             "cf-turnstile-response": "tok"}
     page = post(client, "/register", form, page="/register").get_data(as_text=True)
-    assert len(asked) == 2 and verdict["keys"][0] == verdict["keys"][1] is not None
+    assert len(asked) == 2
+    assert verdict["keys"][0] is not None
+    assert verdict["keys"][0] == verdict["keys"][1]
     assert "connection problem" in page
     del verdict["raise"]
     verdict["success"] = False
@@ -692,6 +694,14 @@ def test_every_page_reports_its_server_time(client):
     """Server-Timing (browser developer tools) shows how long the site took for a request."""
     timing = client.get("/login").headers["Server-Timing"]
     assert timing.startswith("app;dur=")
+
+
+def test_server_time_says_where_the_container_runs(client, monkeypatch):
+    """Cloudflare's location variables are added, with nothing that could break the header."""
+    monkeypatch.setenv("CLOUDFLARE_LOCATION", 'ord01";x')
+    monkeypatch.setenv("CLOUDFLARE_REGION", "ENAM")
+    timing = client.get("/login").headers["Server-Timing"]
+    assert 'desc="container in ord01x, ENAM"' in timing
 
 
 def test_an_error_is_never_cached_for_a_year(client):
