@@ -20,7 +20,7 @@
   </div>
 
   <h2>Answers</h2>
-  <table>
+  <div class="scroll"><table>
     <thead><tr><th></th><th>Question</th><th>You typed</th><th>Correct</th></tr></thead>
     <tbody>
     {% for item in items %}
@@ -30,16 +30,16 @@
     </tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 
   <h2>KPIs</h2>
-  <table>
+  <div class="scroll"><table>
     <thead><tr><th>KPI</th><th class="num">Correct</th><th class="num">%</th></tr></thead>
     <tbody>
     {% for name, ok, total, pct in kpis %}
     <tr><td>{{ name }}</td><td class="num">{{ ok }}/{{ total }}</td><td class="num">{{ pct }}%</td></tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 </section>
 {% endblock %}

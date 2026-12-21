@@ -14,12 +14,12 @@ PATH = f"/accounts/{ACCOUNT}/d1/database/{DATABASE}/query"
 
 class _CountingServer(ThreadingHTTPServer):
     """Counts the connections it accepts."""
-    connections = 0
+    owner = None
     daemon_threads = True
 
     def get_request(self):
         """Accept a connection and count it."""
-        self.connections += 1
+        self.owner.connections += 1
         return super().get_request()
 
 
@@ -30,6 +30,7 @@ class FakeD1:
         """Serve the SQLite file at ``db_path`` on a free local port."""
         self.db_path = db_path
         self.failures = []  # HTTP statuses to answer with first, one per request
+        self.echo_id = True  # answer "id" like the Worker bridge does (tests switch it off)
         self.requests = []  # (path, authorization header, body) of every request
         self.connections = 0  # TCP connections accepted
         handler = self._handler()
@@ -93,9 +94,11 @@ class FakeD1:
                     rows = [dict(row) for row in cursor.fetchall()]
                     conn.commit()
                     meta = {"changes": max(cursor.rowcount, 0), "last_row_id": cursor.lastrowid}
-                    self._reply(200, {"success": True, "errors": [], "messages": [],
-                                      "result": [{"success": True, "results": rows,
-                                                  "meta": meta}]})
+                    answer = {"success": True, "errors": [], "messages": [],
+                              "result": [{"success": True, "results": rows, "meta": meta}]}
+                    if "id" in body and fake.echo_id:  # like the Worker's D1 bridge
+                        answer["id"] = body["id"]
+                    self._reply(200, answer)
                 except sqlite3.Error as error:
                     self._reply(400, {"success": False, "result": [], "errors": [
                         {"code": 7500, "message": f"{type(error).__name__}: {error}"}]})

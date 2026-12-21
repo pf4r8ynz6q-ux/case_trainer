@@ -5,29 +5,64 @@
   "name": "case-trainer",
   "main": "worker/index.js",
   "compatibility_date": "2026-12-17",
-  "containers": [
-    { "class_name": "CaseTrainerContainer", "image": "./Dockerfile", "max_instances": 1 }
+  "containers":
+  [
+    { 
+      "class_name": "CaseTrainerContainer",
+      "image": "./Dockerfile",
+      "max_instances": 1
+    }
   ],
-  "durable_objects": {
-    "bindings": [{ "name": "CASE_TRAINER", "class_name": "CaseTrainerContainer" }]
+  "durable_objects":
+  {
+    "bindings":
+    [
+      {
+        "name": "CASE_TRAINER",
+        "class_name": "CaseTrainerContainer"
+      }
+    ]
   },
   // D1 reached through the Worker (fast) instead of the REST API: needs the binding "DB" below
   // and "CT_D1_API": "http://d1.worker" in vars. Use the same database_id as CT_D1_DATABASE_ID.
-  "d1_databases": [
-    { "binding": "DB", "database_name": "case-trainer",
-      "database_id": "c0382858-b132-4a2b-b16b-b23bf523271c" }
+  "d1_databases":
+  [
+    {
+      "binding": "DB",
+      "database_name": "sinnuckle_db",
+      "database_id": "c0382858-b132-4a2b-b16b-b23bf523271c"
+    }
   ],
   // CSS, JavaScript and images are served by the Worker itself (worker/static.js), not the container
-  "assets": { "directory": "./web/static", "binding": "ASSETS", "run_worker_first": true },
+  "assets":
+  {
+    "directory": "./web/static",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
   // Logs and request traces in the dashboard (Observability). Sampled so that a flood of requests
   // cannot also become a large logging bill; set head_sampling_rate to 1 while debugging.
-  "observability": { "enabled": true, "head_sampling_rate": 0.25 },
+  "observability":
+  {
+    "enabled": true,
+    "head_sampling_rate": 0.25 
+  },
   // Housekeeping every day at 07:17 UTC (worker/cleanup.js)
-  "triggers": { "crons": ["17 7 * * *"] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CaseTrainerContainer"] }],
+  "triggers":
+  {
+    "crons": ["17 7 * * *"]
+  },
+  "migrations":
+  [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["CaseTrainerContainer"]
+    }
+  ],
   // Optional: your own domain instead of the *.workers.dev address
   // "routes": [{ "pattern": "trainer.example.org", "custom_domain": true }],
-  "vars": {
+  "vars":
+  {
     "CT_BASE_URL": "https://sinknuckle.org",
     "CT_D1_ACCOUNT_ID": "50408559017d83679539b9a52b0b80fd",
     "CT_D1_API": "http://d1.worker",
@@ -39,19 +74,46 @@
     "CT_SMTP_USER": "api_token",
     "CT_TURNSTILE_SITE_KEY": "0x4AAAAAAG2n_jlBcnS2xp3N"
   },
-  "previews": {
+  "previews":
+  {
+    "containers":
+    [
+      {
+        "class_name": "CaseTrainerContainer",
+        "image": "./Dockerfile",
+        "max_instances": 1
+      }
+  ],
+  "durable_objects":
+  {
+    "bindings":
+    [
+      {
+        "name": "CASE_TRAINER",
+        "class_name": "CaseTrainerContainer"
+      }
+    ]
+  },
+  "d1_databases":
+  [
+    {
+      "binding": "DB",
+      "database_name": "sinnuckle_dev",
+      "database_id": "3252e86a-3190-458a-ab5d-b24ad6c6faca"
+    }
+  ],
     // ...
-    "vars": {
-      "CT_BASE_URL": "https://sinknuckle.org",
+    "vars":
+    {
+      "CT_BASE_URL": "https://case-trainer.z9sb5s97y6.workers.dev",
       "CT_D1_ACCOUNT_ID": "50408559017d83679539b9a52b0b80fd",
       "CT_D1_API": "http://d1.worker",
-      "CT_D1_DATABASE_ID": "276e5da1-a0d3-4492-9977-007b6c9886de",
+      "CT_D1_DATABASE_ID": "3252e86a-3190-458a-ab5d-b24ad6c6faca",
       "CT_MAIL_FROM": "noreply@admin.sinknuckle.org",
       "CT_PROXY": "1",
       "CT_SMTP_HOST": "smtp.mx.cloudflare.net",
       "CT_SMTP_PORT": "465",
-      "CT_SMTP_USER": "api_token",
-      "CT_TURNSTILE_SITE_KEY": "0x4AAAAAAG2n_jlBcnS2xp3N"
+      "CT_SMTP_USER": "api_token"
     }
   }
 }

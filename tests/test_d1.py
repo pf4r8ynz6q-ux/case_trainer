@@ -162,9 +162,9 @@ def test_one_connection_serves_many_queries(fake):
 def test_a_dead_connection_is_replaced_for_reads_but_a_write_is_not_repeated(fake):
     """A stale kept connection costs a read one retry; a write reports the failure."""
     fake.client.query("CREATE TABLE t (a INTEGER)")
-    fake.client._local.held[0].sock.close()  # pylint: disable=protected-access
+    fake.client._local.held.conn.sock.close()  # pylint: disable=protected-access
     assert fake.client.query("SELECT count(*) AS n FROM t")[0]["n"] == 0
-    fake.client._local.held[0].sock.close()  # pylint: disable=protected-access
+    fake.client._local.held.conn.sock.close()  # pylint: disable=protected-access
     with pytest.raises(d1.D1Error):
         fake.client.query("INSERT INTO t VALUES (1)")
     assert fake.client.query("SELECT count(*) AS n FROM t")[0]["n"] == 0
@@ -200,3 +200,14 @@ def test_the_workers_d1_binding_address_is_accepted():
     assert client.parts.netloc == "d1.worker" and client.parts.scheme == "http"
     with pytest.raises(ValueError):
         d1.D1Client("a", "b", "t", "http://example.org")
+
+
+def test_bridge_replies_must_match_their_request(fake):
+    """Through the Worker bridge every reply carries the request's id; a mismatch is an error."""
+    client = d1.D1Client(**fake.settings)
+    client.inside = True  # as if CT_D1_API were http://d1.worker (the fake stands in for it)
+    assert client.query("SELECT 1 AS one") == [{"one": 1}]
+    assert "id" in fake.requests[-1][2]
+    fake.echo_id = False
+    with pytest.raises(d1.D1Error, match="different request"):
+        client.query("SELECT 1 AS one")

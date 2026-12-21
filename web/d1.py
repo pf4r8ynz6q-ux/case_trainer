@@ -14,6 +14,8 @@ import os
 import threading
 import time
 import urllib.parse
+import uuid
+from typing import NamedTuple
 
 API = "https://api.cloudflare.com/client/v4"
 INSIDE = "http://d1.worker"  # the Worker's D1 binding, as seen from the container (worker/)
@@ -21,6 +23,13 @@ TIMEOUT = 20  # seconds per request
 TRIES = 3  # reads are tried this often when D1 or the network hiccups
 READ_WORDS = ("select", "pragma", "with")
 IDLE_LIMIT = 4  # seconds; a connection idle for longer is dropped (the server may have closed it)
+
+
+class Held(NamedTuple):
+    """An open connection kept for the next query, and when it was last used."""
+
+    conn: http.client.HTTPConnection
+    stamp: float
 
 
 class D1Error(RuntimeError):
@@ -91,13 +100,19 @@ class D1Client:
         self.url = url
         self.parts = urllib.parse.urlsplit(url)
         self.token = token
+        self.inside = api == INSIDE  # the Worker binding: every reply is matched to its request
         self._local = threading.local()  # one open connection per thread
 
     def query(self, sql, params=()):
         """Run one statement and return its rows as a list of ``Row``."""
-        body = json.dumps({"sql": sql, "params": list(params)}).encode()
+        message = {"sql": sql, "params": list(params)}
+        if self.inside:
+            message["id"] = uuid.uuid4().hex
+        body = json.dumps(message).encode()
         read_only = sql.lstrip().lower().startswith(READ_WORDS)
         payload = self._send(body, read_only)
+        if self.inside and payload.get("id") != message["id"]:
+            raise D1Error("The Worker's D1 bridge answered a different request")
         results = payload.get("result") or [{}]
         return [Row(row) for row in results[0].get("results") or []]
 
@@ -109,8 +124,8 @@ class D1Client:
     def _connection(self):
         """This thread's open connection to the API, or a new one (kept for the next query)."""
         held = getattr(self._local, "held", None)
-        if held and time.monotonic() - held[1] <= IDLE_LIMIT:
-            return held[0], True
+        if held is not None and time.monotonic() - held.stamp <= IDLE_LIMIT:
+            return held.conn, True
         self._drop()
         connect = (http.client.HTTPSConnection if self.parts.scheme == "https"
                    else http.client.HTTPConnection)
@@ -120,12 +135,14 @@ class D1Client:
         """Close this thread's connection."""
         held = getattr(self._local, "held", None)
         self._local.held = None
-        if held:
-            held[0].close()
+        if held is not None:
+            held.conn.close()
 
     def _post(self, body, read_only):
         """One POST; (status, bytes). A stale reused connection is retried once, reads only."""
         headers = {"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"}
+        if self.inside:
+            headers["Connection"] = "close"  # new connection each time
         for fresh_try in (False, True):
             conn, reused = self._connection()
             try:
@@ -141,7 +158,7 @@ class D1Client:
                 conn.close()
                 self._local.held = None
             else:
-                self._local.held = (conn, time.monotonic())
+                self._local.held = Held(conn, time.monotonic())
             return reply.status, data
         raise OSError("not reached")  # keeps the function total
 
