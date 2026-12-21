@@ -4,7 +4,8 @@ Run:  python tools/make_landing_images.py      (needs Pillow 11.2 or newer for A
 Reads the full-size drawing media/index.png and writes into home/public/images/:
   landing-<width>.avif / .webp   chosen by the browser from <picture> (home/public/index.html)
   index.png                      the fallback for very old browsers, 1158 pixels wide, 16 greys
-The drawing is black ink on white, so it is saved in grey; that keeps the files small.
+The drawing is black ink on white. WebP and PNG are saved in grey (smaller files); AVIF is
+saved in colour (RGB, 4:2:0), because Safari on iPhone does not show grey-only AVIF files.
 """
 import sys
 from pathlib import Path
@@ -36,7 +37,10 @@ def main():
         small = resized(image, width)
         for kind, quality in QUALITY.items():
             target = OUT / f"landing-{width}.{kind.lower()}"
-            small.save(target, kind, quality=quality)
+            if kind == "AVIF":  # colour, see above
+                small.convert("RGB").save(target, kind, quality=quality, subsampling="4:2:0")
+            else:
+                small.save(target, kind, quality=quality)
             print(f"{target.name}: {target.stat().st_size // 1024} KB")
     fallback = OUT / "index.png"
     resized(image, FALLBACK_WIDTH).quantize(16).save(fallback, optimize=True)
