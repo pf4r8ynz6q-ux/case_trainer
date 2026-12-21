@@ -62,6 +62,15 @@ async function cachedPalette(request, ctx) {
   };
 }
 
+// Server-Timing: the whole trip to the container as the Worker saw it (the site adds its own
+// app and db times). "retries" counts reconnects while the container was waking up.
+function withTiming(response, millis, retries) {
+  const timed = new Response(response.body, response);
+  const note = retries ? `;desc="after ${retries} reconnects"` : "";
+  timed.headers.append("Server-Timing", `container;dur=${millis}${note}`);
+  return timed;
+}
+
 export default {
   // Daily housekeeping (cron trigger in wrangler.jsonc): D1 only, the container stays asleep.
   async scheduled(event, env, ctx) {
@@ -93,9 +102,10 @@ export default {
       // browser on the old address with the new page.
       new Request(request.url, { method: request.method, headers, body, redirect: "manual" }));
     let failure;
+    const began = Date.now();
     for (let attempt = 0; attempt <= RETRIES; attempt += 1) {
       try {
-        return await cached.store(await send());
+        return withTiming(await cached.store(await send()), Date.now() - began, attempt);
       } catch (error) {
         failure = error;
         if (!NOT_CONNECTED.test(String((error && error.message) || error))) break;

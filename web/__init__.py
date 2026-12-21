@@ -14,7 +14,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 from casetrainer import core
 from web import (account, auth, d1, db, mailer, mailing, quiz, recover, reference, pwa, security,
-                 turnstile, twofactor)
+                 timing, turnstile, twofactor)
 from web.catalog import Catalog
 
 
@@ -115,6 +115,7 @@ def create_app(overrides=None):
     app.teardown_appcontext(db.close_db)
     security.init_security(app)
     app.before_request(auth.load_user)
+    timing.init_timing(app)
     for blueprint in (auth.bp, quiz.bp, account.bp, reference.bp, recover.bp,
                       twofactor.bp):
         app.register_blueprint(blueprint)

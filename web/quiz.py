@@ -3,8 +3,8 @@ import json
 import re
 from datetime import datetime
 
-from flask import (Blueprint, abort, current_app, flash, g, redirect, render_template, request,
-                   url_for)
+from flask import (Blueprint, abort, current_app, flash, g, make_response, redirect,
+                   render_template, request, url_for)
 
 from casetrainer import engine
 from casetrainer.engine import Round
@@ -15,6 +15,7 @@ from web.db import get_repo
 bp = Blueprint("quiz", __name__)
 MAX_ANSWER_LENGTH = 200
 # the retype request; the older wording may still sit in a round saved before an update
+LIVE_HEADER = "X-Quiz-Card"  # sent by app.js: answer with the quiz card only (see _page, _go)
 RETYPE_NOTES = (engine.RETYPE_NOTE, "Now type the correct answer to lock it in.")
 ABBREVIATIONS = re.compile(r"\s*\([^)]*/[^)]*\)\s*$")  # "(akk / dat / gen)" after a question
 TYPE_WORD = re.compile(r"^((?:\[[^\]]*\]\s+)?)Type\b")  # "Type the missing word" -> "Pick ..."
@@ -164,12 +165,28 @@ def _choice_marks(rnd, view, ui):
     return marks
 
 
+def _live():
+    """True when the page's own script sent the form (it swaps in the quiz card itself)."""
+    return request.headers.get(LIVE_HEADER) == "1"
+
+
+def _go(target):
+    """Send the browser to ``target``: a redirect, or for the page's script a 200 with X-Go
+    (a followed redirect would render the next page once for nothing)."""
+    if not _live():
+        return redirect(target)
+    response = make_response("", 200)
+    response.headers["X-Go"] = target
+    return response
+
+
 def _page(rnd, ui, step):
-    """The question page for a round in this state."""
+    """The question page for a round in this state (only its quiz card for the script)."""
     question, view = rnd.question, rnd.view()
     if view["choices"]:  # buttons say it all: drop "(akk / dat / gen)" from the instructions
         view["instructions"] = TYPE_WORD.sub(r"\1Pick", ABBREVIATIONS.sub("", view["instructions"]))
-    return render_template("question.html", view=view, phase=rnd.phase, ui=ui, step=step,
+    template = "_quiz_card.html" if _live() else "question.html"
+    return render_template(template, view=view, phase=rnd.phase, ui=ui, step=step,
                            next_label=rnd.next_label(), special=catalog().cfg.special,
                            choices=_choice_marks(rnd, view, ui),
                            source=question.get("_quiz", rnd.quiz), question=question)
@@ -219,7 +236,7 @@ def answer():
     """Handle Check / I don't know / Next / Exit; stale or repeated submits are ignored."""
     resumed = _resume()
     if resumed is None:
-        return redirect(url_for("quiz.menu"))
+        return _go(url_for("quiz.menu"))
     rnd, ui, step = resumed
     action = request.form.get("action") or ("check" if "choice" in request.form else "")
     if action == "exit":
@@ -227,7 +244,7 @@ def answer():
         flash("Round abandoned. Nothing was saved.", "info")
         return redirect(url_for("quiz.menu"))
     if request.form.get("step", type=int) != step:
-        return redirect(url_for("quiz.play"))
+        return _page(rnd, ui, step) if _live() else redirect(url_for("quiz.play"))
     count = rnd.quiz.n_inputs(rnd.question)
     if action in ("check", "skip") and rnd.phase != engine.NEXT:
         ui = _apply_check(rnd, ui, count, skipped=action == "skip")
@@ -247,7 +264,7 @@ def _finish(rnd):
     history = user_history()
     rnd.record(history)
     get_repo().learning.drop_round(g.user["id"])
-    return redirect(url_for("quiz.results", run_id=history.inserted[0]))
+    return _go(url_for("quiz.results", run_id=history.inserted[0]))
 
 
 # ---------- results and statistics ----------

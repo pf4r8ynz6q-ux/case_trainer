@@ -32,6 +32,19 @@ class Held(NamedTuple):
     stamp: float
 
 
+_WATCH = threading.local()  # time spent in D1 by this thread's current request (timing.py)
+
+
+def reset_stopwatch():
+    """Start counting D1 statements and their time for a new request."""
+    _WATCH.count, _WATCH.spent = 0, 0.0
+
+
+def stopwatch():
+    """(statements, seconds) since the last reset on this thread."""
+    return getattr(_WATCH, "count", 0), getattr(_WATCH, "spent", 0.0)
+
+
 class D1Error(RuntimeError):
     """A request to D1 failed (the message never contains the API token)."""
 
@@ -110,7 +123,12 @@ class D1Client:
             message["id"] = uuid.uuid4().hex
         body = json.dumps(message).encode()
         read_only = sql.lstrip().lower().startswith(READ_WORDS)
-        payload = self._send(body, read_only)
+        started = time.perf_counter()
+        try:
+            payload = self._send(body, read_only)
+        finally:
+            _WATCH.count = getattr(_WATCH, "count", 0) + 1
+            _WATCH.spent = getattr(_WATCH, "spent", 0.0) + time.perf_counter() - started
         if self.inside and payload.get("id") != message["id"]:
             raise D1Error("The Worker's D1 bridge answered a different request")
         results = payload.get("result") or [{}]

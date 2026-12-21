@@ -150,9 +150,14 @@ use Workers Builds with the GitHub repository).
 
 Notes: one container serves everybody (`max_instances` is 1) and goes to sleep after 20 minutes
 without requests, so the first visit after a pause is slow. All data is in D1, so stopping or
-replacing the container loses nothing. The container's size is Cloudflare's default; if the
-site runs out of memory, set `instance_type` in `wrangler.jsonc` (names in Cloudflare's
-documentation). The Dockerfile starts gunicorn with one worker and four threads to keep memory
+replacing the container loses nothing. The container size is `instance_type` in `wrangler.jsonc`:
+`basic` (1/4 vCPU, 1 GiB). Cloudflare's default, `lite`, has 1/16 vCPU, which makes every answer
+and every wake-up about four times slower; memory is billed only while the container runs.
+
+Speed: each response carries a `Server-Timing` header (browser developer tools, Network, a
+request, Timing): `container` is the whole trip from the Worker, `app` the site's own time and
+`db` the D1 statements. A Check from the quiz page gets only the quiz card back (`X-Quiz-Card`),
+quizzes are parsed once per process, and mixed practice reuses the parsed decks. The Dockerfile starts gunicorn with one worker and four threads to keep memory
 low.
 
 ## Start page and the home site

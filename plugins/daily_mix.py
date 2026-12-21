@@ -50,8 +50,8 @@ class DailyMix(Quiz):  # pylint: disable=too-many-instance-attributes
 
     # --- drawing a round ---
     def _sources(self):
-        """Return {label: quiz} for every deck this mix may draw from."""
-        quizzes, _errors = core.discover(self.cfg)
+        """Return {label: quiz} for every deck this mix may draw from (read-only, shared)."""
+        quizzes, _errors = core.shared_quizzes(self.cfg)
         quizzes = [quiz for quiz in quizzes if quiz.type_id not in self.excluded
                    and (not self.levels or quiz.level in self.levels)]
         quizzes.sort(key=lambda quiz: len(quiz.questions))  # small decks before "complete" decks

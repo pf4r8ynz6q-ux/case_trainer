@@ -165,6 +165,34 @@ function keepButtonsAboveKeyboard() {
     document.documentElement.style.setProperty("--kb", `${Math.round(covered)}px`);
     document.body.classList.toggle("kb-open", Boolean(typing) && view.height < window.screen.height * 0.75);
   };
+  // Tapping Check (or an umlaut) while typing: keep the focus, and so the keyboard, where it
+  // is. Otherwise iOS closes the keyboard on touch-down, the bar drops back into the page and
+  // the button slides away from under the finger, so the tap is lost and needs repeating.
+  // The tap is acted on when the finger lifts (a touch stays with the button it started on,
+  // even if the page moves), and the browser's own click that may follow is ignored.
+  let pressed = null;
+  let swallowUntil = 0;
+  document.addEventListener("pointerdown", (event) => {
+    pressed = null;
+    if (!document.body.classList.contains("kb-open")) { return; }
+    pressed = event.target.closest(".quiz .buttons button, .quiz button.char");
+    if (pressed) { event.preventDefault(); }
+  });
+  document.addEventListener("pointerup", (event) => {
+    const button = pressed;
+    pressed = null;
+    if (!button || event.pointerType === "mouse") { return; }
+    event.preventDefault();
+    swallowUntil = Date.now() + 600;
+    if (button.matches("button.char")) { insertChar(button.dataset.char); return; }
+    if (button.form.requestSubmit) { button.form.requestSubmit(button); } else { button.click(); }
+  });
+  document.addEventListener("click", (event) => {
+    if (Date.now() < swallowUntil && event.target.closest(".quiz .buttons button, .quiz button.char")) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
   view.addEventListener("resize", update);
   view.addEventListener("scroll", update);
   document.addEventListener("focusin", update);
@@ -236,23 +264,29 @@ function liveQuiz() {
     event.preventDefault();
     if (form.getAttribute("aria-busy") === "true") { return; }  // already on its way
     form.setAttribute("aria-busy", "true");
+    if (submitter && submitter.name === "action" && submitter.value === "check") {
+      submitter.textContent = "Checking…";  // shown until the answer arrives
+    }
     const data = new FormData(form);
     if (submitter && submitter.name) { data.append(submitter.name, submitter.value); }
     let response;
     try {
       const address = form.getAttribute("action") || window.location.href;  // not form.action:
       // the buttons are named "action", which hides that property
-      response = await fetch(address, { method: "POST", body: data, credentials: "same-origin" });
+      response = await fetch(address, { method: "POST", body: data, credentials: "same-origin",
+        headers: { "X-Quiz-Card": "1" } });  // the site then sends only the quiz card
     } catch (error) {
       plainSubmit(form, submitter);
       return;
     }
+    const next = response.headers.get("X-Go");  // the round is over: the results (or the menu)
+    if (response.ok && next) { window.location.href = next; return; }
     const kind = response.headers.get("Content-Type") || "";
     if (!response.ok || !kind.includes("text/html")) { plainSubmit(form, submitter); return; }
     const page = new DOMParser().parseFromString(await response.text(), "text/html");
     const fresh = page.querySelector("section.quiz");
-    if (!fresh) { window.location.href = response.url; return; }  // the results, or the menu
-    showCard(document.adoptNode(fresh), page.title);
+    if (!fresh) { window.location.href = response.url; return; }  // an unexpected page
+    showCard(document.adoptNode(fresh), fresh.dataset.title || page.title);
   });
 }
 

@@ -372,6 +372,35 @@ def test_reading_asks_about_whole_texts_with_buttons(app, client):
     assert repo_of(app).learning.load_round(uid)["engine"]["items"][0]["ok"] is True
 
 
+def test_the_page_script_gets_only_the_quiz_card(app, client):
+    """With X-Quiz-Card (sent by app.js) a check answers with the card alone, a stale form gets
+    the current card, and the end of the round says where to go instead of redirecting."""
+    register(client)
+    uid = db_of(app).execute("SELECT id FROM users").fetchone()["id"]
+    start(client, "210_identify_case")
+    live = {"X-Quiz-Card": "1"}
+    form = {"choice": "Nominativ", "step": step_of(app, uid)}
+    card = post(client, "/quiz", form, page="/quiz", headers=live).get_data(as_text=True)
+    assert '<section class="quiz" data-title="' in card and "<html" not in card
+    again = post(client, "/quiz", form, page="/quiz", headers=live)  # the same form again
+    assert again.status_code == 200 and "<section class=\"quiz\"" in again.get_data(as_text=True)
+    state = repo_of(app).learning.load_round(uid)["engine"]
+    assert len(state["items"]) == 1  # the repeat was not scored
+    reply = None
+    for _ in range(200):  # 12 questions and their second chance, three steps each at most
+        step = step_of(app, uid)
+        rnd, _parts = current_answer(app, uid)
+        if rnd.phase == engine.NEXT:
+            reply = post(client, "/quiz", {"action": "next", "step": step}, page="/quiz",
+                         headers=live)
+            if reply.headers.get("X-Go"):
+                break
+        else:
+            post(client, "/quiz", {"action": "skip", "step": step}, page="/quiz", headers=live)
+    assert reply.status_code == 200 and reply.headers.get("X-Go", "").startswith("/results/")
+    assert reply.get_data(as_text=True) == ""
+
+
 def test_exit_discards_the_round(app, client):
     """Leaving a round saves nothing."""
     register(client)
@@ -657,6 +686,12 @@ def test_static_files_and_palette_do_not_touch_the_database(client, monkeypatch)
     assert client.get("/palette.css").status_code == 200
     assert not asked
     assert client.get("/quizzes").status_code == 200 and asked  # pages still look the user up
+
+
+def test_every_page_reports_its_server_time(client):
+    """Server-Timing (browser developer tools) shows how long the site took for a request."""
+    timing = client.get("/login").headers["Server-Timing"]
+    assert timing.startswith("app;dur=")
 
 
 def test_an_error_is_never_cached_for_a_year(client):

@@ -10,6 +10,9 @@
     { 
       "class_name": "CaseTrainerContainer",
       "image": "./Dockerfile",
+      // 1/4 vCPU and 1 GiB. Without this line Cloudflare uses "lite" (1/16 vCPU), on which
+      // Python takes about four times as long for every answer and every wake-up.
+      "instance_type": "basic",
       "max_instances": 1
     }
   ],

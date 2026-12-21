@@ -514,6 +514,25 @@ def load_plugins():
             spec.loader.exec_module(module)
 
 
+_SHARED = {}  # content folder -> (signature, cfg, discover() result)
+
+
+def shared_quizzes(cfg):
+    """``discover(cfg)``, remembered while the content files stay unchanged.
+
+    For read-only use (mixed practice draws its questions from these): parsing every content
+    file again for each answer was the slowest part of a mixed round. The signature is the
+    names and change times of the files, so an edited or added file is picked up.
+    """
+    folder = BASE / cfg.content_dir / cfg.lang
+    signature = tuple((path.name, path.stat().st_mtime_ns) for path in sorted(folder.glob("*.ini")))
+    cached = _SHARED.get(folder)
+    if cached is None or cached[0] != signature or cached[1] is not cfg:
+        cached = (signature, cfg, discover(cfg))
+        _SHARED[folder] = cached
+    return cached[2]
+
+
 def discover(cfg):
     """Discover and instantiate all quiz files available for the configured language."""
     found, errors = [], []

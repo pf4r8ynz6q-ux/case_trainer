@@ -211,3 +211,14 @@ def test_bridge_replies_must_match_their_request(fake):
     fake.echo_id = False
     with pytest.raises(d1.D1Error, match="different request"):
         client.query("SELECT 1 AS one")
+
+
+def test_the_stopwatch_counts_statements_and_time(fake):
+    """timing.py reports how many D1 statements a request ran and how long they took."""
+    d1.reset_stopwatch()
+    fake.client.query("CREATE TABLE t (x INTEGER)")
+    fake.client.query("SELECT * FROM t")
+    count, spent = d1.stopwatch()
+    assert count == 2 and spent > 0
+    d1.reset_stopwatch()
+    assert d1.stopwatch() == (0, 0.0)
