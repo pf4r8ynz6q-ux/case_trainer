@@ -660,8 +660,8 @@ ul.devices li { display: flex; justify-content: space-between; align-items: cent
   padding: .45rem 0; border-bottom: 1px solid var(--edge); }
 
 /* ---- accessibility settings (web/access.py; set on the Accessibility page) ---- */
-html.a11y-large { font-size: 118.75%; }
-html.a11y-largest { font-size: 137.5%; }
+html.a11y-large { font-size: 125%; }
+html.a11y-largest { font-size: 150%; }
 html.a11y-reading body { font-family: Verdana, Tahoma, Arial, sans-serif; letter-spacing: .04em;
   word-spacing: .12em; line-height: 1.75; }
 html.a11y-targets button, html.a11y-targets .button, html.a11y-targets a,
@@ -674,3 +674,8 @@ html.a11y-focus :is(a, button, input, select, textarea, [tabindex]):focus { outl
 .access fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
 .access legend { font-weight: 700; margin-bottom: .4rem; }
 .access .quiet { margin-left: .5rem; }
+
+/* the choice rows on the Accessibility page: radios and checkboxes sit beside their text */
+.access label { display: flex; align-items: center; gap: .7rem; margin: .7rem 0; }
+.access input[type=radio], .access input[type=checkbox] { flex: none; width: 1.35rem; height: 1.35rem;
+  min-height: 0; margin: 0; padding: 0; accent-color: var(--accent); cursor: pointer; }

@@ -49,7 +49,7 @@ def page():
 
 @bp.post("/")
 def save():
-    """Save the settings in a cookie for this device ("Back to normal" resets them)."""
+    """Save the settings in a cookie for this device (the reset button restores the defaults)."""
     form = request.form
     if form.get("reset"):
         prefs = dict(DEFAULTS)
@@ -62,6 +62,6 @@ def save():
     response = redirect(url_for("access.page"))
     response.set_cookie(COOKIE, value, max_age=YEAR, samesite="Lax", httponly=True,
                         secure=current_app.config["BASE_URL"].startswith("https://"))
-    flash("Back to normal." if form.get("reset") else
+    flash("Reset to the default settings." if form.get("reset") else
           "Saved. These settings apply on this device.", "info")
     return response
