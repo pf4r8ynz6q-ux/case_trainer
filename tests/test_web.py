@@ -737,3 +737,32 @@ def test_icons_are_square_png_of_the_stated_sizes():
         header = (folder / name).read_bytes()[:24]
         assert header[:8] == b"\x89PNG\r\n\x1a\n", name
         assert struct.unpack(">II", header[16:24]) == (size, size), name
+
+
+def test_sign_in_and_security_sections_live_on_their_own_page(app):
+    """Password, Face ID and two-factor login sit on the security page, not the account page."""
+    client = app.test_client()
+    register(client)
+    account = client.get("/account/").get_data(as_text=True)
+    assert "/account/security" in account
+    assert "Change password" not in account and "Sign in with Face ID" not in account
+    security = client.get("/account/security").get_data(as_text=True)
+    assert "Change password" in security and "Sign in with Face ID" in security
+    assert "Two-factor login" in security
+
+
+def test_accessibility_settings_work_before_login(app):
+    """The settings are saved in a cookie, so a visitor can set them without an account."""
+    client = app.test_client()
+    assert "a11y-large" not in client.get("/login").get_data(as_text=True)
+    saved = post(client, "/access/", {"size": "large", "reading": "1", "announce": "1"},
+                 page="/access/")
+    assert saved.status_code == 302 and "ct_access=" in saved.headers["Set-Cookie"]
+    login = client.get("/login").get_data(as_text=True)
+    assert "a11y-large" in login and "a11y-reading" in login and "a11y-targets" not in login
+    client.set_cookie("ct_access", "size=huge,focus=2")  # unknown values fall back to defaults
+    assert "a11y-large" not in client.get("/login").get_data(as_text=True)
+    assert "a11y-focus" not in client.get("/login").get_data(as_text=True)
+    post(client, "/access/", {"reset": "1"}, page="/access/")
+    html_tag = client.get("/login").get_data(as_text=True).split("<html")[1].split(">")[0]
+    assert 'class=""' in html_tag

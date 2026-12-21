@@ -1,4 +1,4 @@
-"""Account page: password, e-mail, theme, colours, login alerts, data export and deletion."""
+"""Account pages: profile and e-mail, the sign-in and security page, data and deletion."""
 import json
 from datetime import datetime
 
@@ -17,7 +17,14 @@ bp = Blueprint("account", __name__, url_prefix="/account")
 @login_required
 def page():
     """Show the account forms."""
-    return render_template("account.html", passkeys=get_repo().passkeys.for_user(g.user["id"]))
+    return render_template("account.html")
+
+
+@bp.get("/security")
+@login_required
+def security():
+    """Sign-in and security: password, Face ID and two-factor login."""
+    return render_template("security.html", passkeys=get_repo().passkeys.for_user(g.user["id"]))
 
 
 @bp.post("/theme")
@@ -65,7 +72,7 @@ def password():
         mailing.notify(user, "your password was changed", ["The password of your account was "
                                                            "just changed."])
         flash("Password changed.", "info")
-    return redirect(url_for("account.page"))
+    return redirect(url_for("account.security"))
 
 
 @bp.post("/email")

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Sign-in and security{% endblock %}
+{% block body %}
+<section class="panel narrow">
+  <h1 tabindex="-1" autofocus>Sign-in and security</h1>
+  <p class="muted"><a href="{{ url_for('account.page') }}">Back to your account</a></p>
+
+  <h2>Change password</h2>
+  <form method="post" action="{{ url_for('account.password') }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>Current password <input name="current" type="password" autocomplete="current-password" required></label>
+    <label>New password <input name="new" type="password" autocomplete="new-password" required minlength="10"></label>
+    <label>Repeat new password <input name="confirm" type="password" autocomplete="new-password" required></label>
+    <button class="primary">Change password</button>
+  </form>
+
+  <h2>Sign in with Face ID</h2>
+  <p class="muted">Sign in on a device you add here with Face ID or a fingerprint instead of your
+    password. The password keeps working.</p>
+  {% if passkeys %}
+  <ul class="devices">
+    {% for key in passkeys %}
+    <li><span>{{ key['name'] }}</span>
+      <form method="post" action="{{ url_for('passkey.remove', key_id=key['id']) }}" class="inline"
+            data-confirm="Remove Face ID sign-in from that device?">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button class="quiet" aria-label="Remove Face ID from {{ key['name'] }}">Remove</button>
+      </form></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted">No device set up yet.</p>{% endif %}
+  <div data-passkey-add hidden>
+    <label>Current password <input type="password" name="current" autocomplete="current-password" data-passkey-current></label>
+    <button type="button" class="primary" data-passkey-add-go>Add Face ID on this device</button>
+    <p class="muted small" data-passkey-note role="status"></p>
+  </div>
+
+  <h2>Two-factor login</h2>
+  <p>{{ 'On' if g.user['totp_enabled'] else 'Off' }}. <a href="{{ url_for('twofactor.page') }}">{{ 'Manage' if g.user['totp_enabled'] else 'Set up' }}</a></p>
+
+</section>
+<script src="{{ url_for('static', filename='passkey.js') }}" defer></script>
+{% endblock %}

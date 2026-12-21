@@ -13,6 +13,7 @@ from flask import Flask, redirect, render_template, url_for
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from casetrainer import core
+from web import access
 from web import (account, auth, d1, db, mailer, mailing, passkey, quiz, recover, reference, pwa,
                  security, timing, turnstile, twofactor)
 from web.catalog import Catalog
@@ -111,15 +112,19 @@ def create_app(overrides=None):
     if smtp_on and not app.config["BASE_URL"].startswith("https://"):
         raise RuntimeError("Set CT_BASE_URL to the site's https:// address: e-mailed links use it")
     app.jinja_env.globals["mail_on"] = mailing.mail_on
+    app.jinja_env.globals["access_classes"] = access.classes
+    app.jinja_env.globals["announce_on"] = access.announce_on
     app.jinja_env.globals["turnstile"] = turnstile.widget
     app.teardown_appcontext(db.close_db)
     security.init_security(app)
     app.before_request(auth.load_user)
+    app.before_request(access.load)
     timing.init_timing(app)
     for blueprint in (auth.bp, quiz.bp, account.bp, reference.bp, recover.bp,
                       twofactor.bp, passkey.bp):
         app.register_blueprint(blueprint)
 
+    app.register_blueprint(access.bp)
     app.add_url_rule("/palette.css", "palette_css", reference.palette_css)
     app.add_url_rule("/manifest.webmanifest", "manifest", pwa.manifest)
     _version_addresses(app)

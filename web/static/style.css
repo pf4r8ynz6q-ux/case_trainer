@@ -658,3 +658,19 @@ main:focus { outline: none; }
 ul.devices { list-style: none; margin: .4rem 0 .8rem; padding: 0; }
 ul.devices li { display: flex; justify-content: space-between; align-items: center; gap: .6rem;
   padding: .45rem 0; border-bottom: 1px solid var(--edge); }
+
+/* ---- accessibility settings (web/access.py; set on the Accessibility page) ---- */
+html.a11y-large { font-size: 118.75%; }
+html.a11y-largest { font-size: 137.5%; }
+html.a11y-reading body { font-family: Verdana, Tahoma, Arial, sans-serif; letter-spacing: .04em;
+  word-spacing: .12em; line-height: 1.75; }
+html.a11y-targets button, html.a11y-targets .button, html.a11y-targets a,
+html.a11y-targets input:not([type=radio]):not([type=checkbox]):not([type=hidden]),
+html.a11y-targets select { min-height: 44px; min-width: 44px; box-sizing: border-box; }
+html.a11y-targets label { min-height: 44px; display: flex; align-items: center; gap: .5rem; }
+html.a11y-focus :is(a, button, input, select, textarea, [tabindex]):focus { outline: 4px solid var(--fg);
+  outline-offset: 3px; }
+.a11y-link { font-size: .95rem; margin-left: auto; color: var(--accent); }
+.access fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
+.access legend { font-weight: 700; margin-bottom: .4rem; }
+.access .quiet { margin-left: .5rem; }

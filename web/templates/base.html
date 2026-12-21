@@ -1,6 +1,6 @@
 <!doctype html>
 {% set dark = g.user and g.user['theme'] == 'dark' %}
-<html lang="en"{% if g.user %} data-theme="{{ g.user['theme'] }}"{% if g.user['colorblind'] %} data-cb="1"{% endif %}{% endif %}>
+<html lang="en" class="{{ access_classes() }}"{% if g.user %} data-theme="{{ g.user['theme'] }}"{% if g.user['colorblind'] %} data-cb="1"{% endif %}{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -37,6 +37,7 @@
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="top">
   <a class="brand" href="{{ url_for('quiz.menu') if g.user else url_for('home') }}"><span class="logo" aria-hidden="true">Ä</span>Case Trainer</a>
+  {% if not g.user %}<a class="a11y-link" href="{{ url_for('access.page') }}">Accessibility</a>{% endif %}
   {% if g.user %}
   <button id="menu-toggle" class="hamburger" type="button" aria-label="Menu" aria-expanded="false"
           aria-controls="site-menu"><span></span><span></span><span></span></button>
@@ -47,7 +48,7 @@
       {{ link(['quiz.stats'], url_for('quiz.stats'), 'stats', 'Statistics', 'Stats') }}
       {{ link(['ref.index', 'ref.show_tab'], url_for('ref.index'), 'ref', 'Reference') }}
       {{ link(['ref.guide'], url_for('ref.guide'), 'guide', 'Guide') }}
-      {{ link(['account.page', 'twofactor.page'], url_for('account.page'), 'account', g.user['username'], 'Account') }}
+      {{ link(['account.page', 'account.security', 'twofactor.page'], url_for('account.page'), 'account', g.user['username'], 'Account') }}
     </nav>
     <div class="tools">
       <form method="post" action="{{ url_for('account.theme') }}" class="inline">
@@ -65,7 +66,7 @@
 <div id="menu-backdrop" class="menu-backdrop"></div>
 <main id="main" tabindex="-1" class="{% block main_class %}{% endblock %}">
   {% for category, text in get_flashed_messages(with_categories=true) %}
-  <p class="flash {{ category }}" role="status">{{ text }}</p>
+  <p class="flash {{ category }}"{% if announce_on() %} role="status"{% endif %}>{{ text }}</p>
   {% endfor %}
   {% block body %}{% endblock %}
 </main>

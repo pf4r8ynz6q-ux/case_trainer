@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Accessibility{% endblock %}
+{% block body %}
+<section class="panel narrow">
+  <h1 tabindex="-1" autofocus>Accessibility</h1>
+  <p class="muted">These settings are saved in this browser, so you can change them before you log
+    in. They do not follow your account to other devices.</p>
+  <form method="post" action="{{ url_for('access.save') }}" class="access">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <fieldset>
+      <legend>Text size</legend>
+      <label><input type="radio" name="size" value="normal" {% if p.size == 'normal' %}checked{% endif %}> Normal</label>
+      <label><input type="radio" name="size" value="large" {% if p.size == 'large' %}checked{% endif %}> Large</label>
+      <label><input type="radio" name="size" value="largest" {% if p.size == 'largest' %}checked{% endif %}> Largest</label>
+    </fieldset>
+    <label><input type="checkbox" name="reading" value="1" {% if p.reading %}checked{% endif %}>
+      Easier-to-read text: plainer font and wider spacing</label>
+    <label><input type="checkbox" name="targets" value="1" {% if p.targets %}checked{% endif %}>
+      Bigger buttons and links, at least 44 pixels to tap</label>
+    <label><input type="checkbox" name="focus" value="1" {% if p.focus %}checked{% endif %}>
+      Thicker outline around the item you are on, for keyboard use</label>
+    <label><input type="checkbox" name="announce" value="1" {% if p.announce %}checked{% endif %}>
+      Read out messages such as "Saved." with a screen reader</label>
+    <button class="primary">Save</button>
+    <button name="reset" value="1" class="quiet">Back to normal</button>
+  </form>
+</section>
+{% endblock %}
