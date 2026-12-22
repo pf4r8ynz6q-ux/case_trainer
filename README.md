@@ -369,7 +369,7 @@ This compiles `app.py` using PyInstaller into `dist\CaseTrainer.exe` alongside t
 
 Author:             Jason Senecal
 Last Update:        11.12.26
-Version:            2.9
+Version:            2.10
 Latest Change:      Heavy refactor with Opus to optimize performance, mobile experience, and grammar guide.
 
 ## Website

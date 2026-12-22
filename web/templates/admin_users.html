@@ -3,7 +3,10 @@
 {% block title %}Users{% endblock %}
 {% block body %}
 <section class="panel settings">
-  <h1>Users</h1>
+  <div class="row between">
+    <h1>Users</h1>
+    {% if g.user['role'] == 'super' %}<a class="button" href="{{ url_for('invites.invite') }}">Invite an admin</a>{% endif %}
+  </div>
   {{ a.tabs('users') }}
   <form method="get" action="{{ url_for('panel.users') }}" class="admin-search" role="search">
     <input name="q" type="search" value="{{ text }}" placeholder="Name or e-mail" aria-label="Name or e-mail" autocomplete="off" {{ no_login }}>

@@ -97,6 +97,13 @@ CREATE TABLE IF NOT EXISTS notices (
     created REAL NOT NULL,
     ends REAL NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS invites (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires REAL NOT NULL
+);
 """
 
 # Columns added after the first release: (name, definition) for databases made by older versions

@@ -365,6 +365,7 @@ the `CT_BASE_URL` address, so a change of domain means the devices must be added
 | Make a user an admin, or remove the rights | no | yes |
 | Clear the learning data of one user or of everyone | no | yes |
 | Delete an account (it must be disabled first) | no | yes |
+| Invite a new admin by e-mail | no | yes |
 | Lock the site for maintenance | no | yes |
 
 - **First super user:** the role is given outside the site, so no page can hand it out. Deploy,
@@ -379,6 +380,14 @@ the `CT_BASE_URL` address, so a change of domain means the devices must be added
   authenticator code. An admin who used only the password is asked to log out and sign in again,
   and cannot add or remove passkeys until then. An admin who lost the device can
   be helped with `python -m web.admin disable-2fa NAME`.
+- **Inviting an admin:** *Users*, *Invite an admin* e-mails a link that works once and for ten
+  minutes (`TTL` in `web/mailing.py`), also while registrations are off. Whoever opens it creates an
+  account that is an admin from the start; its address counts as confirmed. The new admin is led to
+  the Security tab, because the admin pages open only with a passkey or an authenticator app. The
+  page lists the open links and can cancel them. A link also ends when a newer one goes to the same
+  address, or when its sender is no longer a super user. Only the hash of a link is stored
+  (table `invites`), every step is in the log, and a sender with a confirmed address gets a note
+  when the link was used. Without e-mail, let the person register and use *Make admin*.
 - **Disabled accounts** are logged out on their next request, and password, passkey and reset links
   stop working for them. Their data stays until a super user deletes the account.
 - **Notifications** reach every user on the site itself (no e-mail, no push). Each one has a title, an

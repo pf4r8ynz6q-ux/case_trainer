@@ -205,9 +205,14 @@ def register():
 def _registration_error(form):
     """What is wrong with a registration form, or None when the account can be made."""
     config = current_app.config
-    username, password = form.get("username", "").strip(), form.get("password", "")
     if config["INVITE_CODE"] and form.get("invite", "").strip() != config["INVITE_CODE"]:
         return "That invite code is not right."
+    return account_problem(form) or email_problem(form.get("email", "").strip())
+
+
+def account_problem(form):
+    """What is wrong with the name and the passwords for a new account, or None."""
+    username, password = form.get("username", "").strip(), form.get("password", "")
     if not USERNAME_RE.match(username):
         return "Usernames have 3-30 letters, digits, dots, dashes or underscores."
     if password != form.get("confirm", ""):
@@ -217,7 +222,7 @@ def _registration_error(form):
         return problem
     if get_repo().users.by_name(username):
         return "That username is taken."
-    return email_problem(form.get("email", "").strip())
+    return None
 
 
 def email_problem(email, own_id=None):

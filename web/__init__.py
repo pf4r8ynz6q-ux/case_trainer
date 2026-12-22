@@ -14,9 +14,9 @@ from markupsafe import Markup
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from casetrainer import core
-from web import (access, account, auth, d1, db, looks, mailer, mailing, notices,
-                 panel, passkey, pwa, quiz, recover, reference, security, switches, timing,
-                 turnstile, twofactor, welcome)
+from web import (access, account, auth, d1, db, invites, looks, mailer, mailing,
+                 notices, panel, passkey, pwa, quiz, recover, reference, security, switches,
+                 timing, turnstile, twofactor, welcome)
 from web.catalog import Catalog
 
 
@@ -137,7 +137,8 @@ def create_app(overrides=None):
     app.before_request(switches.gate)
     timing.init_timing(app)
     for blueprint in (auth.bp, quiz.bp, account.bp, reference.bp, recover.bp,
-                      twofactor.bp, passkey.bp, access.bp, panel.bp, notices.bp, welcome.bp):
+                      twofactor.bp, passkey.bp, access.bp, panel.bp, notices.bp, welcome.bp,
+                      invites.bp):
         app.register_blueprint(blueprint)
 
     app.add_url_rule("/palette.css", "palette_css", looks.palette_css)

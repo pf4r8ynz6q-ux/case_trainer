@@ -5,7 +5,8 @@ Two roles besides the ordinary user (column ``users.role``):
 * ``admin``: switches registration and logins on or off, disables and enables ordinary users,
   writes the notifications (web/notices.py).
 * ``super``: all of that, also for admins, and in addition: makes and removes admins, deletes
-  disabled accounts, clears learning data and locks the site. Nobody can change a super user here;
+  disabled accounts, clears learning data, locks the site and invites admins by e-mail
+  (web/invites.py). Nobody can change a super user here;
   the role is given and taken with ``python -m web.admin`` (web/admin.py).
 
 The pages need Face ID or an authenticator code at sign-in, not only the password. To everyone
@@ -61,7 +62,7 @@ def staff_only(*roles):
     return decorate
 
 
-def _log(action, target=""):
+def write_log(action, target=""):
     """Write the action down under the name of the admin who is logged in."""
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     get_repo().admin.add_log(now, g.user["username"], action, target)
@@ -117,7 +118,7 @@ def _back(user_id):
 def _result(done, action, target, message):
     """Log a change that worked; say so if the account changed in the meantime."""
     if done:
-        _log(action, target["username"])
+        write_log(action, target["username"])
         flash(message, "info")
     else:
         flash("The account changed in the meantime. Please look again.", "error")
@@ -144,7 +145,7 @@ def switch(name):
     if name == "locked":
         switches.change("note", request.form.get("note", "").strip())
     switches.change(name, turn_on)
-    _log(said_on if turn_on else said_off)
+    write_log(said_on if turn_on else said_off)
     said = said_on if turn_on else said_off
     flash(f"Done: you {said}.", "info")
     return redirect(url_for("panel.home"))
@@ -237,7 +238,7 @@ def clear_everyone():
     """Delete the learning data of every account, the admin's own included."""
     if _confirmed("clear everyone"):
         get_repo().admin.clear_learning()
-        _log("cleared the learning data of everyone")
+        write_log("cleared the learning data of everyone")
         flash("The learning data of all accounts was deleted.", "info")
     return redirect(url_for("panel.home"))
 
@@ -274,7 +275,7 @@ def _notice(notice_id):
 def _notice_done(action, title, message):
     """After a change: use it at once, write it down, back to the list."""
     switches.forget()
-    _log(action, title)
+    write_log(action, title)
     flash(message, "info")
     return redirect(url_for("panel.notifications"))
 

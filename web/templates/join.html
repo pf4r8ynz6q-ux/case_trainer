@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Create your admin account{% endblock %}
+{% block body %}
+<section class="panel narrow">
+  <h1>Create your admin account</h1>
+  <p>{{ invite['sender'] }} invites you to help run this site. The link works until {{ ui.moment(invite['expires']) }}.</p>
+  {% if g.user %}<p class="flash">You are logged in as {{ g.user['username'] }}. When you create the new account, this browser changes to it.</p>{% endif %}
+  <form method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <p class="long">E-mail address<br><strong>{{ invite['email'] }}</strong></p>
+    <label>Username <input name="username" value="{{ username }}" autocomplete="username" required autofocus
+           pattern="[A-Za-z0-9_.\-]{3,30}"></label>
+    <p class="muted small">3-30 letters, digits, dots, dashes or underscores.</p>
+    <label>Password <input name="password" type="password" autocomplete="new-password" required minlength="10"></label>
+    <p class="muted small">At least 10 characters. A few words in a row is easier to remember than a short mix of symbols.</p>
+    <label>Repeat password <input name="confirm" type="password" autocomplete="new-password" required></label>
+    <button class="primary">Create admin account</button>
+  </form>
+  <p class="muted small">After this you turn on a passkey or two-factor login. The admin pages need one of them.</p>
+</section>
+{% endblock %}

@@ -464,8 +464,50 @@ class NoticeStore:
         return [row["notice_marks"] for row in rows if row["notice_marks"]], len(rows)
 
 
+class InviteStore:
+    """Links that let somebody create an admin account (only the hash of a link is kept)."""
+
+    def __init__(self, conn):
+        """Use an open SQLite connection."""
+        self.conn = conn
+
+    def _change(self, sql, params):
+        """Run a change that returns the rows it touched; True if there were any."""
+        rows = self.conn.execute(sql, params).fetchall()
+        self.conn.commit()
+        return bool(rows)
+
+    def add(self, invite, now):
+        """Store an invitation (dict with email, token_hash, sender_id and expires). An older one
+        for the same address stops working; the ones that have run out go as well."""
+        self.conn.execute("DELETE FROM invites WHERE expires <= ? OR lower(email) = lower(?)",
+                          (now, invite["email"]))
+        self._change("INSERT INTO invites (email, token_hash, sender_id, expires) "
+                     "VALUES (?, ?, ?, ?) RETURNING id",
+                     tuple(invite[name] for name in ("email", "token_hash", "sender_id",
+                                                     "expires")))
+
+    def waiting(self, now):
+        """The invitations that can still be used, newest first."""
+        return self.conn.execute("SELECT id, email, expires FROM invites WHERE expires > ? "
+                                 "ORDER BY id DESC", (now,)).fetchall()
+
+    def find(self, token_hash, now):
+        """The invitation behind a link, with the name of its ``sender``, or None. It counts only
+        as long as the sender is a super user whose account is not disabled."""
+        return self.conn.execute(
+            "SELECT invites.id, invites.email, invites.expires, invites.sender_id, "
+            "users.username AS sender FROM invites JOIN users ON users.id = invites.sender_id "
+            "WHERE invites.token_hash = ? AND invites.expires > ? AND users.role = 'super' "
+            "AND users.disabled = 0", (token_hash, now)).fetchone()
+
+    def take(self, invite_id):
+        """Use an invitation up, or cancel it: True once, then never again."""
+        return self._change("DELETE FROM invites WHERE id = ? RETURNING id", (invite_id,))
+
+
 def open_repo(conn):
     """The data objects for one open SQLite connection."""
     return SimpleNamespace(users=UserStore(conn), guard=Guard(conn), learning=Learning(conn),
                            passkeys=PasskeyStore(conn), admin=AdminStore(conn),
-                           notices=NoticeStore(conn))
+                           notices=NoticeStore(conn), invites=InviteStore(conn))

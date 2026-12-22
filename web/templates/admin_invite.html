@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% import "_admin.html" as a with context %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Invite an admin{% endblock %}
+{% block body %}
+<section class="panel settings">
+  <h1>Invite an admin</h1>
+  {{ a.tabs('users') }}
+  {% if mail_on() %}
+  <p>We e-mail a link to this address. Whoever opens it can create an admin account, also while new registrations are off. The link works once, for {{ minutes }} minutes.</p>
+  <form method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>E-mail address <input name="email" type="email" value="{{ address }}" maxlength="254" autocomplete="off" {{ no_login }} required></label>
+    <button class="primary">Send the link</button>
+  </form>
+  <p class="muted small">An admin can switch registration and logins on or off, disable ordinary users and write notifications. Somebody who already has an account does not need a link: open the account under Users and choose “Make admin”.</p>
+
+  <h2>Open links</h2>
+  <ul class="admin-log">
+    {% for row in rows %}
+    <li><span><strong>{{ row['email'] }}</strong><br><span class="muted small">works until {{ ui.moment(row['expires']) }}</span></span>
+      <form method="post" action="{{ url_for('invites.cancel', invite_id=row['id']) }}" class="inline">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button class="quiet" aria-label="Cancel the link for {{ row['email'] }}">Cancel</button>
+      </form></li>
+    {% else %}
+    <li class="muted">None at the moment.</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>This site cannot send e-mail, so it cannot send a link either. Ask the person to create an ordinary account, then open it under Users and choose “Make admin”.</p>
+  {% endif %}
+  <p><a href="{{ url_for('panel.users') }}">Back to all users</a></p>
+</section>
+{% endblock %}

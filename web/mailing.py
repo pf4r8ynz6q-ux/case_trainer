@@ -10,7 +10,9 @@ from flask import current_app, request
 from web.db import get_repo
 from web.repo import Token
 
-TTL = {"verify": 24 * 3600, "reset": 30 * 60, "login": 10 * 60}  # seconds a link or code works
+TTL = {  # seconds a link or code works
+    "verify": 24 * 3600, "reset": 30 * 60, "login": 10 * 60, "invite": 10 * 60}
+NOT_YOU = "If this was not you, reset your password now and contact the site owner."
 
 
 def mail_on():
@@ -103,11 +105,22 @@ def accept_login_code(user, code):
     return found is not None
 
 
-def notify(user, subject, lines):
+def send_invite(address, sender, token):
+    """E-mail the link for creating an admin account (web/invites.py)."""
+    _send(address, "you are invited as an admin", [
+        "Hello,", "",
+        f"{sender} invites you to help run {current_app.config['SITE_NAME']} as an admin. Open "
+        f"this link and create your account within {TTL['invite'] // 60} minutes:", "",
+        f"{base_url()}/join/{token}", "",
+        f"The link works once. If it has run out, ask {sender} for a new one.", "",
+        "If you did not expect this message, ignore it. Nothing happens unless the link is "
+        "used."])
+
+
+def notify(user, subject, lines, ending=NOT_YOU):
     """A short notice to a verified address (password changed, e-mail changed ...)."""
     if can_mail(user):
-        _send(user["email"], subject, [f"Hello {user['username']},", ""] + lines + [
-            "", "If this was not you, reset your password now and contact the site owner."])
+        _send(user["email"], subject, [f"Hello {user['username']},", ""] + lines + ["", ending])
 
 
 def _network(address):
