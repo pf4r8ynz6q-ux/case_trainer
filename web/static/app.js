@@ -62,17 +62,43 @@ document.addEventListener("DOMContentLoaded", () => {
   initQuizCard(document);
   liveQuiz();
   liveSettings();
-  const filter = document.getElementById("filter");
-  if (filter) {
-    filter.addEventListener("input", () => {
-      const query = filter.value.trim().toLowerCase();
-      document.querySelectorAll(".quiz-item").forEach((row) => {
-        row.hidden = query !== "" && !row.dataset.search.includes(query);
-      });
-      if (query) { document.querySelectorAll("details").forEach((d) => { d.open = true; }); }
-    });
-  }
+  initMenu(document.getElementById("filter"));
 });
+
+// The quiz menu: the search box, and the open and closed sections. A search opens every section
+// and closes them again afterwards; only what the user opens or closes is remembered (with the
+// account, so it is the same on every device).
+function initMenu(filter) {
+  if (!filter) { return; }
+  const parts = [...document.querySelectorAll("details[data-key]")];
+  const openOnes = () => parts.filter((part) => part.open).map((part) => part.dataset.key);
+  let known = openOnes();  // what the site has saved
+  let sending = false;
+  const save = async (last) => {
+    const now = openOnes();
+    if (filter.value.trim() || now.join() === known.join() || (sending && !last)) { return; }
+    known = now;
+    sending = true;
+    const data = new FormData();
+    data.append("_csrf", document.querySelector("input[name=_csrf]").value);
+    now.forEach((key) => data.append("open", key));
+    try {  // keepalive: it still arrives when the tap after it opens a quiz
+      await fetch(filter.dataset.save, { method: "POST", body: data, credentials: "same-origin",
+        keepalive: true });
+    } catch (error) { /* offline: the next change sends everything again */ }
+    sending = false;
+    save();  // something else may have been opened or closed meanwhile
+  };
+  document.addEventListener("toggle", () => save(), true);
+  window.addEventListener("pagehide", () => save(true));
+  filter.addEventListener("input", () => {
+    const query = filter.value.trim().toLowerCase();
+    document.querySelectorAll(".quiz-item").forEach((row) => {
+      row.hidden = query !== "" && !row.dataset.search.includes(query);
+    });
+    parts.forEach((part) => { part.open = query !== "" || known.includes(part.dataset.key); });
+  });
+}
 
 // Bring the chosen section and the chosen guide topic into view in the bars that slide.
 function showCurrentTab(root) {
@@ -286,6 +312,10 @@ function liveQuiz() {
     event.preventDefault();
     if (form.getAttribute("aria-busy") === "true") { return; }  // already on its way
     form.setAttribute("aria-busy", "true");
+    if (submitter && submitter.name === "action" && submitter.value === "hint") {
+      takeHint(form, submitter);
+      return;
+    }
     if (submitter && submitter.name === "action" && submitter.value === "check") {
       submitter.textContent = "Checking…";  // shown until the answer arrives
     }
@@ -310,6 +340,36 @@ function liveQuiz() {
     if (!fresh) { window.location.href = response.url; return; }  // an unexpected page
     showCard(document.adoptNode(fresh), fresh.dataset.title || page.title);
   });
+}
+
+// Hint: only the text is added to the card, so what was typed or tapped so far stays as it is,
+// and on a phone the keyboard stays open.
+async function takeHint(form, button) {
+  const data = new FormData(form);
+  data.append("action", "hint");
+  let fresh = null;
+  try {
+    const response = await fetch(form.getAttribute("action"), { method: "POST", body: data,
+      credentials: "same-origin", headers: { "X-Quiz-Card": "1" } });
+    if (response.ok) {
+      const page = new DOMParser().parseFromString(await response.text(), "text/html");
+      const card = page.querySelector("section.quiz");  // answered in another tab meanwhile
+      if (card) { showCard(document.adoptNode(card), card.dataset.title); return; }
+      fresh = page.querySelector(".hints");
+    }
+  } catch (error) { fresh = null; }
+  if (!fresh) { plainSubmit(form, button); return; }
+  form.removeAttribute("aria-busy");
+  const box = form.querySelector(".hints");
+  box.innerHTML = fresh.innerHTML;  // server-rendered, escaped HTML of our own site
+  button.textContent = "More help";
+  if (fresh.dataset.more === "0") {
+    const next = form.querySelector("input.answer, button.choice, button[value='skip']");
+    if (document.activeElement === button && next) { next.focus({ preventScroll: true }); }
+    button.hidden = true;
+  }
+  if (document.body.classList.contains("kb-open")) { box.scrollTop = box.scrollHeight; }
+  else { box.scrollIntoView({ block: "nearest" }); }
 }
 
 // Switches and choices on the settings pages (form[data-live]) without a page load: the form is

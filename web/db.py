@@ -24,7 +24,8 @@ CREATE TABLE IF NOT EXISTS users (
     role TEXT NOT NULL DEFAULT 'user',
     disabled INTEGER NOT NULL DEFAULT 0,
     access TEXT NOT NULL DEFAULT '',
-    mix_vocab INTEGER NOT NULL DEFAULT 0
+    mix_vocab INTEGER NOT NULL DEFAULT 0,
+    menu_open TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS runs (
     id INTEGER PRIMARY KEY,
@@ -100,6 +101,7 @@ NEW_USER_COLUMNS = (
     ("disabled", "INTEGER NOT NULL DEFAULT 0"),
     ("access", "TEXT NOT NULL DEFAULT ''"),  # accessibility settings (web/access.py)
     ("mix_vocab", "INTEGER NOT NULL DEFAULT 0"),  # vocabulary in the daily mix (web/account.py)
+    ("menu_open", "TEXT NOT NULL DEFAULT ''"),  # open and closed menu sections (web/quiz.py)
 )
 INDEXES = "CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users (lower(email));"
 

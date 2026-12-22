@@ -216,7 +216,8 @@ class DailyMix(Quiz):  # pylint: disable=too-many-instance-attributes
         for item in items:
             label = item["tags"].get("source")
             if label in self.sources:
-                plain = dict(item, tags={k: v for k, v in item["tags"].items() if k != "source"})
+                tags = {k: v for k, v in item["tags"].items() if k != "source"}
+                plain = dict(item, tags=tags, mix=True)  # not a round on that quiz itself
                 grouped.setdefault(label, []).append(plain)
         for label, group in grouped.items():
             history.add(self.sources[label], lang, group)

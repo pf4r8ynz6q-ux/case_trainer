@@ -32,13 +32,31 @@ def user_history():
 
 
 # ---------- menu ----------
-def _quiz_row(quiz, history, lang):
-    """One line of the menu: counts, best and average score, and whether weak spots exist."""
-    runs = history.runs(quiz.id, lang)
+def _status_text(info):
+    """'12 of 31 seen · 75% right', or what is missing to complete the quiz."""
+    status = engine.quiz_status(info)
+    if status == engine.NEW:
+        return f"{info['total']} questions"
+    right = f"{100 * info['right'] // info['seen']}% right"
+    if status == engine.DONE:
+        return f"✓ Completed · {right}"
+    if info["seen"] == info["total"]:
+        return f"All seen · {right}, {engine.DONE_PERCENT}% needed"
+    return f"{info['seen']} of {info['total']} seen · {right}"
+
+
+def _quiz_row(quiz, history, info):
+    """One tile of the menu: status, best and average score, and whether weak spots exist.
+    ``info`` is the quiz's row of ``History.progress`` (None for a mix)."""
+    lang = quiz.cfg.lang
+    runs = history.rounds(quiz.id, lang)
     pct = [100 * run["score"] / run["total"] for run in runs if run["total"]]
     return {
+        "status": engine.quiz_status(info) if info else "",
+        "status_text": _status_text(info) if info else "",
+        "info": info, "rank": engine.status_rank(info) if info else (0, 0),
         "id": quiz.id, "title": quiz.title, "description": quiz.description,
-        "n": len(quiz.questions), "tries": len(runs),
+        "tries": len(runs),
         "best": f"{max(pct):.0f}%" if pct else "-",
         "avg": f"{sum(pct) / len(pct):.0f}%" if pct else "-",
         "weak": bool(history.weak(quiz.id, lang)),
@@ -56,19 +74,45 @@ def _level_caption(level, cover):
     return {"name": engine.LEVEL_NAMES.get(level, level), "seen": seen, "right": right}
 
 
-def build_shelves(cat, history):
-    """Menu structure: levels (Daily practice first), each with its kinds of quiz."""
+def _section(level, kind=""):
+    """Name of a part of the menu that opens and closes: 'a1', 'a1/vocabulary'."""
+    return "/".join(part.lower().replace(" ", "-") for part in (level, kind) if part)
+
+
+def _sections(cat):
+    """Every such part of the menu and whether it is open until the user changes it."""
+    found = {}
+    for level, kind in {engine.menu_group(quiz) for quiz in cat.quizzes}:
+        found[_section(level)] = True
+        if kind:
+            found[_section(level, kind)] = kind != "Vocabulary"
+    return found
+
+
+def _open_sections(cat, saved):
+    """The parts of the menu as this user left them (``saved`` = users.menu_open)."""
+    changed = json.loads(saved or "{}")
+    return {name: bool(changed.get(name, is_open)) for name, is_open in _sections(cat).items()}
+
+
+def build_shelves(cat, history, saved=""):
+    """Menu structure: levels (Daily practice first), each with its kinds of quiz. Inside a kind
+    the quizzes to work on come first and the completed ones last."""
     lang = cat.cfg.lang
-    cover = history.coverage(lang, cat.quizzes)
-    grouped = {}
+    cover, progress = history.coverage(lang, cat.quizzes), history.progress(lang, cat.quizzes)
+    is_open, grouped = _open_sections(cat, saved), {}
     for quiz in cat.quizzes:
         level, kind = engine.menu_group(quiz)
-        grouped.setdefault(level, {}).setdefault(kind, []).append(_quiz_row(quiz, history, lang))
+        grouped.setdefault(level, {}).setdefault(kind, []).append(
+            _quiz_row(quiz, history, progress.get(quiz.id)))
     shelves = []
     for level in sorted(grouped, key=engine.level_rank):
-        kinds = [{"name": kind, "rows": rows, "open": kind != "Vocabulary"}
+        kinds = [{"name": kind, "rows": sorted(rows, key=lambda row: row["rank"]),
+                  "done": sum(row["status"] == engine.DONE for row in rows),
+                  "key": _section(level, kind), "open": is_open[_section(level, kind)]}
                  for kind, rows in sorted(grouped[level].items())]
-        shelves.append({"level": level, "kinds": kinds, **_level_caption(level, cover)})
+        shelves.append({"level": level, "kinds": kinds, "key": _section(level),
+                        "open": is_open[_section(level)], **_level_caption(level, cover)})
     return shelves
 
 
@@ -79,8 +123,20 @@ def menu():
     cat, history = catalog(), user_history()
     review = cat.review_quiz()
     due = engine.due_count(cat.quizzes, history, cat.cfg.lang)
-    return render_template("menu.html", shelves=build_shelves(cat, history), due=due,
-                           review=review, daily=engine.DAILY)
+    return render_template("menu.html", shelves=build_shelves(cat, history, g.user["menu_open"]),
+                           due=due, review=review, daily=engine.DAILY)
+
+
+@bp.post("/quizzes/open")
+@login_required
+def save_open():
+    """Remember which parts of the menu are open. The page's script sends the names of all open
+    ones; only what differs from the start is stored, so new parts keep their own default."""
+    now_open = set(request.form.getlist("open"))
+    changed = {name: int(name in now_open) for name, is_open in _sections(catalog()).items()
+               if (name in now_open) != is_open}
+    get_repo().users.set_menu_open(g.user["id"], json.dumps(changed) if changed else "")
+    return "", 204
 
 
 # ---------- starting and playing a round ----------
@@ -229,13 +285,23 @@ def _apply_check(rnd, ui, count, skipped):
             return {**ui, "detail": feedback.detail}
     shown = given if feedback.phase == engine.NEXT else []
     return {"given": shown, "ok": feedback.ok, "headline": feedback.headline,
-            "detail": feedback.detail}
+            "why": feedback.why, "detail": feedback.detail}
+
+
+def _hint(rnd, ui, step, count):
+    """Show the next hint and keep what was typed so far. The step number stays the same: the
+    question is not answered yet. The page's script gets only the hints, not a new card."""
+    rnd.take_hint()
+    if "choice" not in request.form:
+        ui = {**ui, "given": _given(count)}
+    _save(rnd, ui, step)
+    return render_template("_hints.html", view=rnd.view()) if _live() else _page(rnd, ui, step)
 
 
 @bp.post("/quiz")
 @login_required
 def answer():
-    """Handle Check / I don't know / Next / Exit; stale or repeated submits are ignored."""
+    """Handle Check / Hint / I don't know / Next / Exit; stale submits are ignored."""
     resumed = _resume()
     if resumed is None:
         return _go(url_for("quiz.menu"))
@@ -248,6 +314,8 @@ def answer():
     if request.form.get("step", type=int) != step:
         return _page(rnd, ui, step) if _live() else redirect(url_for("quiz.play"))
     count = rnd.quiz.n_inputs(rnd.question)
+    if action == "hint" and rnd.phase == engine.ANSWER:
+        return _hint(rnd, ui, step, count)
     if action in ("check", "skip") and rnd.phase != engine.NEXT:
         ui = _apply_check(rnd, ui, count, skipped=action == "skip")
     elif action == "next" and rnd.phase == engine.NEXT:

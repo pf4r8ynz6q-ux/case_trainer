@@ -127,6 +127,70 @@ def test_plugins_use_the_history_they_are_given(env, tmp_path):
     assert states[prompt][0] == 2
 
 
+def answered(quiz, right, wrong=0, mix=False):
+    """A stored round on the first questions of ``quiz``: some right, then some wrong ones."""
+    items = [{"q": question["prompt"], "ok": idx < right, "tags": {}, **({"mix": True} if mix
+                                                                         else {})}
+             for idx, question in enumerate(quiz.questions[:right + wrong])]
+    return {"quiz": quiz.id, "lang": "de", "ts": "2026-12-01T10:00:00", "score": right,
+            "total": right + wrong, "items": items}
+
+
+def test_status_of_a_quiz(env, tmp_path):
+    """Completed: every question seen and at least 80% right the last time."""
+    cfg, quizzes = env
+    quiz = quizzes["200_cases_mixed"]
+    total = len(quiz.questions)
+    needed = -(-80 * total // 100)
+    history = core.History(tmp_path / "h.json")
+
+    def status(*runs):
+        history.data = list(runs)
+        return engine.quiz_status(history.progress(cfg.lang, [quiz])[quiz.id])
+
+    assert status() == engine.NEW
+    assert status(answered(quiz, 1)) == engine.STARTED
+    assert status(answered(quiz, total - 1)) == engine.STARTED  # one was never asked
+    assert status(answered(quiz, needed, total - needed)) == engine.DONE
+    assert status(answered(quiz, needed - 1, total - needed + 1)) == engine.STARTED
+    assert status(answered(quiz, total), answered(quiz, 0, total)) == engine.STARTED  # last counts
+
+
+def test_the_menu_puts_work_first_and_completed_last():
+    """Started (weakest on top), new in course order, completed (best at the bottom)."""
+    rows = {"new": (30, 0, 0), "best": (30, 30, 30), "strong": (30, 10, 9), "weak": (30, 10, 2),
+            "done": (30, 30, 24), "new too": (12, 0, 0)}
+    order = sorted(rows, key=lambda name: engine.status_rank(
+        dict(zip(("total", "seen", "right"), rows[name]))))
+    assert order == ["weak", "strong", "new", "new too", "done", "best"]
+
+
+def test_words_count_in_every_deck(env, tmp_path):
+    """A word learned in a starter deck is seen in the bigger deck that has it too."""
+    cfg, quizzes = env
+    small = quizzes["502_vocab_starter_people"]
+    big = next(quiz for quiz in quizzes.values() if getattr(quiz, "cumulative", False)
+               and {q["prompt"] for q in small.questions} <= {q["prompt"] for q in quiz.questions})
+    history = core.History(tmp_path / "h.json")
+    history.data = [answered(small, len(small.questions))]
+    progress = history.progress(cfg.lang, list(quizzes.values()))
+    assert engine.quiz_status(progress[small.id]) == engine.DONE
+    assert progress[big.id]["seen"] == len(small.questions) < progress[big.id]["total"]
+
+
+def test_questions_of_a_mix_are_no_round_of_their_quiz(env, tmp_path):
+    """They count as seen, but one right answer in the daily mix is not 'best 100%'."""
+    cfg, quizzes = env
+    history = core.History(tmp_path / "h.json")
+    mix = next(quiz for quiz in quizzes.values() if quiz.type_id == "mix" and not quiz.due_only)
+    play(Round.begin(mix, cfg, history), lambda i: "ok").record(history)
+    used = {run["quiz"] for run in history.data} - {mix.id}
+    assert used and history.rounds(mix.id, cfg.lang)
+    for name in used:
+        assert not history.rounds(name, cfg.lang) and history.runs(name, cfg.lang)
+        assert history.progress(cfg.lang, [quizzes[name]])[name]["seen"] > 0
+
+
 def test_due_count_and_weak_indices(env, tmp_path):
     """Helpers shared by the menus."""
     cfg, quizzes = env

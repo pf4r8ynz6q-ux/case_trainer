@@ -20,6 +20,20 @@ BOX_DAYS = {1: 0, 2: 1, 3: 3, 4: 7, 5: 14}  # days until a question is due again
 MAX_BOX = 5
 
 
+def next_box(box, item):
+    """Leitner box of a question after this answer: one up when right, 1 when wrong. Right with
+    a hint is right, but the question stays in (or drops to) the first two boxes, so that it
+    comes back soon."""
+    if not item["ok"]:
+        return 1
+    return min(box, 2) if item.get("hint") else min(box + 1, MAX_BOX)
+
+
+def days_to_wait(box, item):
+    """Days until the question is due again; after a right answer never on the same day."""
+    return max(BOX_DAYS[box], int(bool(item["ok"])))
+
+
 def register(cls):
     """Register a Quiz subclass in the global plugin registry."""
     REGISTRY[cls.type_id] = cls
@@ -97,6 +111,7 @@ class Quiz:  # pylint: disable=too-many-instance-attributes
     instructions = ""
     default_fields = "prompt,answer,note"
     entry_width = 14  # width of the answer box(es); wide quizzes (full sentences) raise this
+    hint_label = "English"  # in front of the line under the question (the `hint` column)
     prompt_big = True  # False = show the prompt in the normal font (long texts)
     web_only = False  # True = needs the website (for example a voice); the desktop skips it
 
@@ -358,6 +373,29 @@ class History:
             if entry["quiz"] == quiz_id and entry["lang"] == lang
         ]
 
+    def rounds(self, quiz_id, lang):
+        """The rounds played on this quiz itself, without the few questions a mix asked."""
+        return [run for run in self.runs(quiz_id, lang)
+                if not all(item.get("mix") for item in run["items"])]
+
+    def progress(self, lang, quizzes):
+        """{quiz id: {"total", "seen", "right"}}: questions, how many were answered at all, and
+        how many were right the last time. Words count in every vocabulary deck that has them."""
+        decks = {quiz.id for quiz in quizzes if quiz.type_id == "vocab"}
+        last = {}
+        for run, item in self._answers(lang):
+            last["vocab" if run["quiz"] in decks else run["quiz"], item["q"]] = bool(item["ok"])
+        found = {}
+        for quiz in quizzes:
+            if quiz.type_id == "mix":
+                continue
+            key = "vocab" if quiz.id in decks else quiz.id
+            results = [last[key, question["prompt"]] for question in quiz.questions
+                       if (key, question["prompt"]) in last]
+            found[quiz.id] = {"total": len(quiz.questions), "seen": len(results),
+                              "right": sum(results)}
+        return found
+
     def tag_stats(self, lang, min_answers=3, recent=20):
         """Accuracy per tag (like 'case: Dativ') over all attempts, weakest first.
 
@@ -402,15 +440,15 @@ class History:
 
         A right answer moves the question up one box (due later), a wrong one sends it
         back to box 1 (due again at once). Boxes: 1 now, 2 one day, 3 three days,
-        4 a week, 5 two weeks.
+        4 a week, 5 two weeks. A right answer with a hint is due the next day.
         """
         state = {}
         for run, item in self._answers(lang):
             entry = state.setdefault((run["quiz"], item["q"]), {"box": 1})
-            entry["box"] = min(entry["box"] + 1, MAX_BOX) if item["ok"] else 1
+            entry["box"] = next_box(entry["box"], item)
             entry["last_ok"] = bool(item["ok"])
             entry["due"] = datetime.fromisoformat(run["ts"]).date() + timedelta(
-                days=BOX_DAYS[entry["box"]]
+                days=days_to_wait(entry["box"], item)
             )
         return state
 

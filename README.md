@@ -10,13 +10,16 @@ A lightweight, desktop-based language trainer built with Python and Tkinter, des
 - **Configurable Practice Rounds:** Select question limits, shuffle questions, and toggle case-sensitivity or lenient spelling (e.g., accepting `ae` for `ä`).
 - **Targeted Weak-Spot Review:** Quickly drill questions that were missed in recent rounds.
 - **Detailed KPIs:** Track performance grouped by grammatical dimensions (case, gender, tense).
-- **English Hints & Guidance:** Display English guidance to clarify ambiguous pronouns, determiners (*"this"*, *"my"*, *"our"*), and syntactic roles.
+- **English line:** Every question shows its meaning in English, to clarify ambiguous pronouns, determiners (*"this"*, *"my"*, *"our"*), and syntactic roles.
+- **Hints in two steps:** The *Hint* button first points to the rule, a second press gives a stronger hint (case and gender, the first letters, or fewer choices), never the answer. Solved with a hint counts as correct, but the question comes back the next day.
+- **Answers that explain:** A wrong answer is compared with the right one (*"den is the Akkusativ. This sentence needs the Dativ."*). A typo, a missing umlaut or a wrong article of the right word says *Almost!*.
 - **Interactive Case Reference Table:** Modeless grammar overview covering articles, personal pronouns, possessive pronouns, and governing prepositions that can stay open side-by-side during quizzes.
 - **Accented / Special Character Bar:** Clickable on-screen buttons for characters not easily accessible on standard keyboards.
 - **Menu Bar Navigation & Safe Exit:** Top menu bar with File operations (reload quizzes, clear history), Review options (weak spots, stats), and an in-round Back button with confirmation.
 - **Spaced repetition for every quiz:** each answered question has a Leitner box (1-5). Wrong answers come back at once, right ones after 1, 3, 7 and 14 days. The menu shows how many are due today, and *Due for review* plays only those.
 - **Learning loop on the question screen:** *I don't know* (counts as wrong, no guessing), retype the correct answer after a miss, a scored-free *second chance* for missed questions at the end of the round, and *See in reference* to jump to the matching row of the case reference.
 - **Find and organise quizzes:** grouped by level (A1/A2/B1) with progress per level, search box, level check boxes, sortable columns, right-click menu (take, weak spots, stats), and the app remembers your choices between runs.
+- **Where you stand (website):** every tile shows its status: *new*, *in progress* with a bar, or *✓ Completed* (every question seen and at least 80% right the last time; `DONE_PERCENT` in `casetrainer/engine.py`). In each section the quizzes to work on come first, the weakest on top, then the new ones in course order, then the completed ones. Open and closed sections are remembered with the account.
 - **Insight:** common-mistakes lists (what you typed instead of what was right), trend charts per quiz and over the last 30 days, and the readiness heat-map.
 - **Settings and dark mode:** File > Settings edits `cfg.ini`; View > Dark mode switches the look.
 - **Plugin Architecture:** Extend with custom quiz formats and evaluation logic by dropping `.py` files into `plugins/`.
@@ -93,8 +96,8 @@ Adjust settings without modifying source code:
 | `Shuffle` | Randomize question order each round | `true` |
 | `Case_Sensitive` | Distinguish lowercase and uppercase answers | `false` |
 | `Lenient_Umlauts` | Accept replacements like `ae` for `ä` | `true` |
-| `Show_Note` | Display explanation note after submitting answer | `true` |
-| `Show_Hint` | Display English translation/hint if available | `true` |
+| `Show_Note` | Show the explanations after an answer | `true` |
+| `Show_Hint` | Show the English line under a question (the *Hint* button is always there) | `true` |
 | `Special_Chars` | Quick-insert buttons under input field | `äöüß` |
 | `Window_Size` | Default Tkinter window dimensions | `820x620` |
 | `Font_Size` | Base font size for GUI labels and inputs | `13` |
@@ -125,10 +128,19 @@ fields = prompt,answer,hint,case,gender,note
 2 = Das Geschenk ist für ___ Schwester. | meine | my | Akkusativ | feminine | für + Akkusativ
 ```
 
-Hints can also be placed inline in question prompts using `[en: ...]` or `(hint: ...)` without altering the `fields` schema:
+The English line can also be placed inline in question prompts using `[en: ...]` or `(hint: ...)` without altering the `fields` schema:
 ```ini
 1 = Das Geschenk ist für ___ Schwester. [en: my] | meine | Akkusativ | feminine | für + Akkusativ
 ```
+
+---
+
+## Hints and Explanations
+
+- **First hint:** texts in `content/<Lang_Code>/hints.ini`, one section per quiz file. `tag` names a column of the quiz, and every line below is the text for one value of that column (`*` = all others). A new quiz without a section still gets the second hint, and with a `case` column also the general texts under `[case]`.
+- **Second hint:** worked out from the answer by `casetrainer/hints.py`.
+- **Explanations:** `casetrainer/coach.py` has the rules, `casetrainer/german.py` the tables behind them (articles, endings, pronouns, verb forms). When no rule is certain, only the note of the question is shown. Other languages get the messages about spelling, order and missing words.
+- `tests/test_help.py` checks that every question has hints, that no hint contains the answer, and that every text in `hints.ini` is used.
 
 ---
 
@@ -314,7 +326,7 @@ The guide was written by an AI model and is a study aid, not a textbook. Check a
 
 ## Checking Vocabulary Against DWDS (`tools/check_vocab_dwds.py`)
 
-**Last DWDS check:** 21.12.26. All 296 nouns were checked; every finding was fixed or marked as reviewed (see below). Update this date after each full run.
+**Last DWDS check:** 22.12.26. All 380 nouns were checked; every finding was fixed or marked as reviewed (see below). Update this date after each full run.
 
 Run it on your own computer (it needs internet access and only the Python standard library). It compares the article and plural of every noun card with the entry on dwds.de:
 

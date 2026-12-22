@@ -1,0 +1,5 @@
+{# The hints taken so far. The box is always there (empty at first), so that screen readers
+   notice a new hint; app.js puts in the texts without touching the rest of the card. #}
+<div class="hints" role="status" data-more="{{ 1 if view.more_hints else 0 }}">
+  {%- for text in view.hints %}<p><strong class="n">Hint{{ ' ' ~ loop.index if loop.length > 1 }}:</strong> {{ text|bold }}</p>{% endfor -%}
+</div>

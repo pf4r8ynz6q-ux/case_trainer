@@ -7,7 +7,7 @@ from desktop.theme import apply_theme
 
 CHECKS = (
     ("shuffle", "Shuffle questions", "Shuffle"),
-    ("show_hint", "Show hints", "Show_Hint"),
+    ("show_hint", "Show the English line under a question", "Show_Hint"),
     ("show_note", "Show the explanation after each answer", "Show_Note"),
     ("lenient", "Accept ae / oe / ue / ss for umlauts", "Lenient_Umlauts"),
     ("case_sensitive", "Capital letters must match", "Case_Sensitive"),

@@ -201,6 +201,10 @@ button.tile::after { content: ""; position: absolute; right: 2.6rem; bottom: -3.
 .t-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   overflow: hidden; font-size: .84rem; opacity: .88; margin-top: .25rem; line-height: 1.35; }
 .t-meta { display: block; font-size: .78rem; opacity: .8; margin-top: .35rem; font-weight: 600; }
+.t-main progress { height: .4rem; margin: .4rem 0 0; background: var(--tile-chip); }
+.t-main progress::-webkit-progress-bar { background: var(--tile-chip); }
+.t-main progress::-webkit-progress-value { background: var(--tile-fg); }
+.t-main progress::-moz-progress-bar { background: var(--tile-fg); }
 .t-stat { text-align: right; white-space: nowrap; }
 .t-best { display: block; font-size: 1.75rem; font-weight: 800; line-height: 1; }
 .t-label { display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em;
@@ -215,6 +219,17 @@ button.tile-weak { position: absolute; z-index: 2; left: 1.15rem; bottom: .8rem;
 button.tile-weak:hover { background: var(--tile-chip); filter: brightness(1.15); }
 button.tile:focus-visible, button.tile-weak:focus-visible { outline: 3px solid var(--accent);
   outline-offset: 2px; }
+
+/* completed: a calm tile on the page's own surface, with only an edge in the level's colour */
+.tile-wrap.done button.tile { background: var(--card); color: var(--fg); box-shadow: none;
+  border: 1px solid var(--edge); padding-left: 1.55rem; }
+.tile-wrap.done button.tile::before { inset: 0 auto 0 0; width: .45rem; height: auto;
+  border-radius: 0; background: var(--tile-bg); }
+.tile-wrap.done button.tile::after { display: none; }
+.tile-wrap.done .t-meta { color: var(--ok-fg); opacity: 1; font-size: .84rem; }
+.tile-wrap.done button.tile-weak { left: 1.55rem; background: var(--button); color: var(--fg); }
+[data-cb="contrast"] .tile-wrap.done button.tile { border-width: 2px; }
+[data-cb="contrast"] .tile-wrap.done button.tile::before { background: var(--fg); }
 
 /* ---- quiz question ---- */
 .prompt { font-size: 1.75rem; line-height: 1.3; margin: .8rem 0; letter-spacing: -.01em; }
@@ -232,6 +247,10 @@ button.char { min-width: 2.75rem; min-height: 2.75rem; padding: .2rem .7rem; fon
 .feedback.bad { background: var(--bad-bg); color: var(--bad-fg); border-left: 5px solid currentColor; }
 .feedback .headline { font-size: 1.25rem; font-weight: 700; margin: 0; overflow-wrap: anywhere; }
 .feedback .detail { margin: .35rem 0 0; white-space: pre-line; color: var(--fg); }
+.feedback .why { margin: .3rem 0 0; white-space: pre-line; color: var(--fg); }
+.hints p { margin: .7rem 0 0; padding: .55rem .9rem; border-radius: 10px;
+  background: var(--accent-soft); border-left: 4px solid var(--accent); overflow-wrap: anywhere; }
+.hints .n { color: var(--accent); }
 
 /* answer buttons (case quizzes, der/die/das): two columns, large enough for a thumb */
 .choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem;
@@ -464,6 +483,7 @@ table.guide-table tbody tr:nth-child(odd):not([class*="case-"]) { background: no
   .quiz .answers { margin-top: .7rem; }
   .quiz .chars { margin-top: .4rem; }
   .quiz .feedback { margin-top: .8rem; padding: .65rem .85rem; }
+  .quiz .hints p { margin-top: .55rem; padding: .45rem .75rem; font-size: .95rem; }
   .quiz .buttons { margin-top: .8rem; gap: .5rem; }
 }
 @media (pointer: coarse) { .kbd-hint { display: none; } }
@@ -550,7 +570,10 @@ body.kb-open .quiz form { flex: 1 1 0; min-height: 0; display: grid; margin: 0; 
 body.kb-open .quiz .q-text { grid-area: text; }
 body.kb-open .quiz .tiles { grid-area: pieces; margin-top: .3rem; }
 body.kb-open .quiz .feedback { grid-area: result; margin: .4rem 0 0; padding: .45rem .8rem; }
-body.kb-open .quiz .q-text, body.kb-open .quiz .tiles, body.kb-open .quiz .feedback {
+body.kb-open .quiz .hints { grid-area: result; }  /* never together with the feedback */
+body.kb-open .quiz .hints p { margin: .3rem 0 0; padding: .3rem .7rem; }
+body.kb-open .quiz .q-text, body.kb-open .quiz .tiles, body.kb-open .quiz .feedback,
+body.kb-open .quiz .hints {
   min-height: 0; overflow-y: auto; overscroll-behavior: contain;
   touch-action: pan-y pinch-zoom; }
 body.kb-open .quiz .q-text > p { margin: .2rem 0; }

@@ -5,8 +5,6 @@ from datetime import datetime, timedelta
 from casetrainer import core
 from casetrainer.core import Quiz, register
 
-# Days to wait before a word comes up again, by Leitner box (1 = new or just missed)
-BOX_INTERVAL_DAYS = {1: 0, 2: 1, 3: 3, 4: 7, 5: 14}
 ARTICLE_GENDER = {"der": "masculine", "die": "feminine", "das": "neuter"}
 RARE_PLURAL = "~"  # plural column: a plural exists (DWDS lists one) but is hardly ever used
 PLURAL_FORM = "pl"  # plural column: the card itself is a plural (die Eltern, die Nachrichten)
@@ -84,7 +82,7 @@ class VocabularyQuiz(Quiz):
                 or self.norm(given[0]) in {self.norm(word) for word in question["also"]})
 
     def _states(self, history=None):
-        """Replay the history (all vocab decks) into {prompt: (Leitner box, last seen)}."""
+        """Replay the history (all vocab decks) into {prompt: (Leitner box, due again)}."""
         if history is None:
             history = core.History(core.BASE / self.cfg.history_file)
         state = {}
@@ -93,8 +91,8 @@ class VocabularyQuiz(Quiz):
                 continue
             seen = datetime.fromisoformat(run["ts"])
             for item in run["items"]:
-                box = state.get(item["q"], (1, seen))[0]
-                state[item["q"]] = (min(5, box + 1) if item["ok"] else 1, seen)
+                box = core.next_box(state.get(item["q"], (1, seen))[0], item)
+                state[item["q"]] = (box, seen + timedelta(days=core.days_to_wait(box, item)))
         return state
 
     def pick(self, only=None, history=None):
@@ -106,10 +104,10 @@ class VocabularyQuiz(Quiz):
 
         def rank(idx):
             # Tier 0: seen before and due again; tier 1: never seen; tier 2: not due yet
-            box, seen = state.get(self.questions[idx]["prompt"], (1, None))
-            if seen is None:
+            box, due = state.get(self.questions[idx]["prompt"], (1, None))
+            if due is None:
                 tier = 1
-            elif now - seen >= timedelta(days=BOX_INTERVAL_DAYS[box]):
+            elif now >= due:
                 tier = 0
             else:
                 tier = 2

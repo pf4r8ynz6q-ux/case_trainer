@@ -26,7 +26,7 @@
     {% for item in items %}
     <tr class="{{ '' if item.ok else 'miss' }}">
       <td>{{ 'OK' if item.ok else 'X' }}</td><td>{{ item.q }}</td>
-      <td>{{ item.given }}</td><td>{{ item.a }}</td>
+      <td>{{ item.given }}{% if item.hint %} <span class="muted small">(with a hint)</span>{% endif %}</td><td>{{ item.a }}</td>
     </tr>
     {% endfor %}
     </tbody>

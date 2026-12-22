@@ -13,11 +13,11 @@
   {% else %}
   <span class="muted">Nothing is due for review today.</span>
   {% endif %}
-  <input id="filter" type="search" placeholder="Search quizzes" aria-label="Search quizzes" enterkeyhint="search" autocomplete="off" {{ no_login }}>
+  <input id="filter" type="search" data-save="{{ url_for('quiz.save_open') }}" placeholder="Search quizzes" aria-label="Search quizzes" enterkeyhint="search" autocomplete="off" {{ no_login }}>
 </section>
 
 {% for shelf in shelves %}
-<details class="shelf" data-level="{{ shelf.level|lower|replace(' ', '-') }}" open>
+<details class="shelf" data-level="{{ shelf.key }}" data-key="{{ shelf.key }}"{% if shelf.open %} open{% endif %}>
   <summary>
     <span class="level-name">{{ shelf.name }}</span>
     {% if shelf.seen is not none %}
@@ -26,26 +26,27 @@
     {% endif %}
   </summary>
   {% for kind in shelf.kinds %}
-  {% if kind.name %}<details class="kind" {% if kind.open %}open{% endif %}>
-    <summary>{{ kind.name }} ({{ kind.rows|length }})</summary>{% else %}<div class="kind">{% endif %}
+  {% if kind.name %}<details class="kind" data-key="{{ kind.key }}"{% if kind.open %} open{% endif %}>
+    <summary>{{ kind.name }} ({{ kind.rows|length }}){% if kind.done %} &middot; {{ kind.done }} completed{% endif %}</summary>{% else %}<div class="kind">{% endif %}
     <ul class="quiz-list">
       {% for row in kind.rows %}
       <li class="quiz-item" data-search="{{ (row.title ~ ' ' ~ shelf.level ~ ' ' ~ row.description)|lower }}">
         <form method="post" action="{{ url_for('quiz.start', quiz_id=row.id) }}"
-              class="tile-wrap{% if not row.is_mix and row.weak %} has-weak{% endif %}">
+              class="tile-wrap{% if not row.is_mix and row.weak %} has-weak{% endif %}{% if row.status == 'done' %} done{% endif %}">
           <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
           <button class="tile">
             <span class="t-main">
               <span class="t-title">{{ row.title }}</span>
               {% if row.description %}<span class="t-desc">{{ row.description }}</span>{% endif %}
-              {% if row.n %}<span class="t-meta">{{ row.n }} questions</span>{% endif %}
+              {% if row.status_text %}<span class="t-meta">{{ row.status_text }}</span>{% endif %}
+              {% if row.status == 'started' %}<progress max="{{ row.info.total }}" value="{{ row.info.seen }}" aria-hidden="true"></progress>{% endif %}
             </span>
             <span class="t-stat">
               {% if row.tries %}
               <span class="t-best">{{ row.best }}</span><span class="t-label">best</span>
               <span class="t-sub">{{ row.tries }} {{ 'try' if row.tries == 1 else 'tries' }} &middot; avg {{ row.avg }}</span>
               {% elif row.is_mix %}<span class="t-go" aria-hidden="true">&#8250;</span>
-              {% else %}<span class="t-new">New</span>{% endif %}
+              {% elif row.status == 'new' %}<span class="t-new">New</span>{% endif %}
             </span>
           </button>
           {% if not row.is_mix and row.weak %}<button class="tile-weak" name="mode" value="review">Weak spots</button>{% endif %}

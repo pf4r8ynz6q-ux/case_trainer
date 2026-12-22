@@ -192,6 +192,47 @@ def test_menu_lists_levels_and_all_quizzes(app, client):
         assert f"/start/{quiz.id}" in html
 
 
+def test_menu_shows_where_you_stand(app, client):
+    """In progress: a bar and how much was seen; completed: a check mark, at the end."""
+    register(client)
+    quiz = app.extensions["catalog"].load("102_a1_articles_accusative")
+    items = [{"q": question["prompt"], "ok": True, "given": "", "a": "", "tags": {}}
+             for question in quiz.questions]
+
+    def tiles():
+        html = client.get("/quizzes").get_data(as_text=True)
+        part = html.split('data-key="a1/grammar-and-practice"')[1].split("</details>")[0]
+        return part, re.findall(r"/start/(\w+)", part)
+
+    learning = repo_of(app).learning
+    run = {"quiz": quiz.id, "lang": "de", "ts": "2026-12-01T10:00:00"}
+    learning.add_run(1, {**run, "score": 5, "total": 5, "items": items[:5]}, False)
+    part, order = tiles()
+    assert order[0] == quiz.id and f"5 of {len(items)} seen" in part and "completed" not in part
+    learning.add_run(1, {**run, "score": len(items), "total": len(items), "items": items}, False)
+    part, order = tiles()
+    assert order[-1] == quiz.id and "✓ Completed" in part and "1 completed" in part
+
+
+def test_open_and_closed_sections_follow_the_account(app, client):
+    """Only what differs from the start is stored; unknown names are dropped."""
+    register(client)
+
+    def is_open(browser, key):
+        html = browser.get("/quizzes").get_data(as_text=True)
+        return re.search(rf'data-key="{key}"( open)?>', html).group(1) is not None
+
+    assert is_open(client, "a1") and not is_open(client, "a1/vocabulary")
+    names = re.findall(r'data-key="([^"]+)" open', client.get("/quizzes").get_data(as_text=True))
+    names = [name for name in names if name != "b1"] + ["a1/vocabulary", "<script>"]
+    assert post(client, "/quizzes/open", {"open": names}, page="/quizzes").status_code == 204
+    stored = json.loads(repo_of(app).users.by_id(1)["menu_open"])
+    assert stored == {"b1": 0, "a1/vocabulary": 1}
+    other = app.test_client()
+    post(other, "/login", {"username": "alice", "password": PASSWORD})
+    assert is_open(other, "a1/vocabulary") and not is_open(other, "b1") and is_open(other, "a2")
+
+
 def test_full_round_over_http(app, client):
     """Play a round with misses: retype, second chance, results, stats, stored history."""
     register(client)
@@ -399,6 +440,61 @@ def test_the_page_script_gets_only_the_quiz_card(app, client):
             post(client, "/quiz", {"action": "skip", "step": step}, page="/quiz", headers=live)
     assert reply.status_code == 200 and reply.headers.get("X-Go", "").startswith("/results/")
     assert reply.get_data(as_text=True) == ""
+
+
+def hint(client, given="", live=False, step=0):
+    """Press the Hint button with something typed already."""
+    return post(client, "/quiz", {"action": "hint", "step": step, "a0": given}, page="/quizzes",
+                headers={"X-Quiz-Card": "1"} if live else {})
+
+
+def test_hints_come_in_two_steps_and_count_as_correct(app, client):
+    """The typed text stays, the answer is never on the page, the results say 'with a hint'."""
+    register(client)
+    post(client, "/start/200_cases_mixed", page="/quizzes")
+    html = client.get("/quiz").get_data(as_text=True)
+    assert 'value="hint"' in html and "Hint:</strong>" not in html
+    first = hint(client, "abc").get_data(as_text=True)
+    assert "Hint:</strong>" in first and 'value="abc"' in first and "More help" in first
+    second = hint(client, "abc").get_data(as_text=True)
+    assert "Hint 1:</strong>" in second and "Hint 2:</strong>" in second
+    assert 'value="hint"' not in second  # nothing left to say
+    assert "Hint 2:</strong>" in client.get("/quiz").get_data(as_text=True)  # kept with the round
+    _rnd, parts = current_answer(app, 1)
+    page = post(client, "/quiz", answer_form(parts), page="/quizzes").get_data(as_text=True)
+    assert "Correct, with a hint" in page and "Hint 2:</strong>" not in page
+    item = repo_of(app).learning.load_round(1)["engine"]["items"][0]
+    assert item["ok"] and item["hint"] == 2
+
+
+def test_the_page_script_gets_only_the_hints(app, client):
+    """Nothing else of the card is replaced: typed text and tapped pieces stay as they are."""
+    register(client)
+    post(client, "/start/310_word_order", page="/quizzes")
+    html = hint(client, live=True).get_data(as_text=True)
+    assert html.count("<p>") == 1 and "<form" not in html and 'data-more="1"' in html
+    html = hint(client, live=True).get_data(as_text=True)
+    assert html.count("<p>") == 2 and 'data-more="0"' in html
+    _rnd, parts = current_answer(app, 1)
+    post(client, "/quiz", answer_form(parts), page="/quizzes")
+    late = hint(client, live=True, step=0).get_data(as_text=True)  # sent before the answer
+    assert "<form" in late and "with a hint" in late  # the card as it is now
+
+
+def test_a_wrong_answer_is_explained(app, client):
+    """The reason stands under the right answer; what was typed is escaped."""
+    register(client)
+    post(client, "/start/500_vocab_a1_basics", page="/quizzes")
+    rnd, _parts = current_answer(app, 1)
+    typed = rnd.question["answer"] + "x"
+    page = post(client, "/quiz", answer_form([typed]), page="/quizzes").get_data(as_text=True)
+    assert "Almost!" in page and 'class="why"' in page and "<strong>" in page
+    post(client, "/quiz", {"action": "exit"}, page="/quizzes")
+    post(client, "/start/115_a1_a2_word_order", page="/quizzes")
+    _rnd, parts = current_answer(app, 1)
+    page = post(client, "/quiz", answer_form([parts[0] + " <b>x</b>"]),
+                page="/quizzes").get_data(as_text=True)
+    assert "is too much" in page and "<b>x" not in page
 
 
 def test_exit_discards_the_round(app, client):

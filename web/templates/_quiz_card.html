@@ -17,7 +17,7 @@
       {%- elif view.pairs and phase != 2 %} data-tap="Tap a word, then its meaning:"{% endif %}>
       {{- view.instructions }}</p>{% endif %}
     <p class="prompt {{ '' if view.prompt_big else 'small-prompt' }}">{{ view.prompt }}</p>
-    {% if view.hint %}<p class="muted hint">Hint: {{ view.hint }}</p>{% endif %}
+    {% if view.hint %}<p class="muted hint">{{ view.hint_label }}: {{ view.hint }}</p>{% endif %}
 
     {% if view.listen %}
     <div class="listen" data-say="{{ url_for('quiz.say') }}">
@@ -85,13 +85,17 @@
     {% if ui.headline or ui.detail %}
     <div class="feedback {{ 'ok' if ui.ok else 'bad' }}" role="status">
       {% if ui.headline %}<p class="headline">{{ ui.headline }}</p>{% endif %}
+      {% if ui.why %}<p class="why">{{ ui.why|bold }}</p>{% endif %}
       {% if ui.detail %}<p class="detail">{{ ui.detail }}</p>{% endif %}
     </div>
     {% endif %}
 
+    {% if phase == 0 %}{% include "_hints.html" %}{% endif %}
+
     <div class="buttons">
       {% if phase == 0 %}
         {% if not choices %}<button class="primary" name="action" value="check">Check</button>{% endif %}
+        {% if view.more_hints %}<button name="action" value="hint" class="hint-btn" formnovalidate>{{ 'More help' if view.hints else 'Hint' }}</button>{% endif %}
         <button name="action" value="skip" formnovalidate>I don't know</button>
       {% elif phase == 1 %}
         {% if not choices %}<button class="primary" name="action" value="check">Check again</button>{% endif %}

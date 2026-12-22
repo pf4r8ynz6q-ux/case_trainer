@@ -40,6 +40,7 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
         self.last = None
         self.feedback_label = None
         self.btn = None
+        self.hint_btn = None
         self.skip_btn = None
         self.ref_btn = None
         self.bold_font = None
@@ -233,7 +234,7 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
         """One record per quiz with the numbers the menu shows and sorts by."""
         rows = []
         for quiz in self.quizzes:
-            runs = self.hist.runs(quiz.id, self.cfg.lang)
+            runs = self.hist.rounds(quiz.id, self.cfg.lang)
             pct = [100 * run["score"] / run["total"] for run in runs if run["total"]]
             rows.append({
                 "quiz": quiz, "tries": len(runs), "n": len(quiz.questions),
@@ -486,7 +487,7 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
         )
 
     def _question_card(self, quiz, question):
-        """White card with the instruction, the prompt and the hint; returns its inner frame."""
+        """White card with instruction, prompt and English line; returns its inner frame."""
         card = tk.Frame(self.box, bg=self.pal["card"], highlightthickness=1,
                         highlightbackground=self.pal["edge"])
         card.pack(fill="x")
@@ -502,8 +503,9 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
             anchor="w", pady=(10, 4)
         )
         if self.cfg.show_hint and question.get("hint"):
+            label = question.get("_quiz", quiz).hint_label
             self._card_label(
-                inner, f"Hint:  {question['hint']}", muted=True, font=self.hint_font
+                inner, f"{label}:  {question['hint']}", muted=True, font=self.hint_font
             ).pack(anchor="w")
         return inner
 
@@ -580,6 +582,9 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
         buttons.pack(fill="x", pady=(12, 0))
         self.btn = ttk.Button(buttons, text="Check", command=self.advance)
         self.btn.pack(side="left", padx=(0, 8))
+        self.hint_btn = ttk.Button(buttons, text="Hint", command=self.hint,
+                                   state="normal" if self.round.more_hints else "disabled")
+        self.hint_btn.pack(side="left", padx=(0, 8))
         self.skip_btn = ttk.Button(buttons, text="I don't know", command=self.skip)
         self.skip_btn.pack(side="left", padx=(0, 8))
         self.ref_btn = ttk.Button(
@@ -616,7 +621,15 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
         self.feedback_label.config(
             text=feedback.headline, fg=self.pal["ok_fg"] if feedback.ok else self.pal["bad_fg"]
         )
-        self.note_label.config(text=feedback.detail)
+        parts = [part for part in (feedback.why, feedback.detail) if part]
+        self.note_label.config(text="\n".join(parts).replace("**", ""))  # no bold in a label
+
+    def hint(self):
+        """Show the next hint where the feedback will appear; the typed text stays."""
+        shown = self.round.take_hint()
+        self.note_label.config(text="\n".join(shown).replace("**", ""))
+        self.hint_btn.config(text="More help", state="normal" if self.round.more_hints
+                             else "disabled")
 
     def _current(self):
         """The question being shown (from the quiz, or from the mix's source quiz)."""
@@ -643,6 +656,7 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
     def _grade(self, given, skipped=False):
         """Score the first attempt, show the feedback, then ask for a retype after a miss."""
         feedback = self.round.grade(given, skipped)
+        self.hint_btn.config(state="disabled")
         question = self._current()
         self._show_feedback(feedback)
         source = question.get("_quiz", self.quiz)

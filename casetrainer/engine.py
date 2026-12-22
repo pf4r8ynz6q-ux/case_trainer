@@ -9,6 +9,8 @@ website needs between two requests.
 import random
 from dataclasses import dataclass
 
+from casetrainer import coach, hints
+
 # Round phases
 ANSWER, RETYPE, NEXT = 0, 1, 2  # answering, retyping a missed answer, ready for the next one
 
@@ -21,6 +23,29 @@ DAILY = "Daily practice"
 KINDS = {"vocab": "Vocabulary", "pairs": "Vocabulary", "dictation": "Listening and reading",
          "reading": "Listening and reading"}  # menu sections; everything else is grammar
 OTHER = "Other"
+
+
+# Where the learner stands with a quiz (the menu shows and sorts by it)
+NEW, STARTED, DONE = "new", "started", "done"
+DONE_PERCENT = 80  # completed: every question seen, and this many right the last time
+
+
+def quiz_status(info):
+    """NEW, STARTED or DONE from one row of ``History.progress``."""
+    if not info["seen"]:
+        return NEW
+    done = (info["seen"] == info["total"]
+            and 100 * info["right"] >= DONE_PERCENT * info["total"])
+    return DONE if done else STARTED
+
+
+def status_rank(info):
+    """Sort key inside a section: started quizzes first (the weakest on top), then new ones in
+    course order, then completed ones (the best at the bottom)."""
+    status = quiz_status(info)
+    if status == NEW:
+        return 1, 0
+    return (2 if status == DONE else 0), info["right"] / info["seen"]
 
 
 def level_rank(level):
@@ -38,12 +63,15 @@ class Feedback:
 
     ``headline`` is None when the old headline should stay (a failed retype);
     ``ok`` is True/False for right/wrong, ``detail`` is the small text under the headline.
+    ``why`` says what is wrong with this very answer ('' = nothing certain to say); words in
+    ``**`` are bold.
     """
 
     ok: bool
     headline: str
     detail: str
     phase: int
+    why: str = ""
 
 
 class Round:  # pylint: disable=too-many-instance-attributes
@@ -60,6 +88,7 @@ class Round:  # pylint: disable=too-many-instance-attributes
         self.missed = []
         self.phase = ANSWER
         self.seed = random.randrange(1_000_000)  # the order of shuffled answer buttons
+        self.hints = 0  # hints taken for the question on screen
 
     @classmethod
     def begin(cls, quiz, cfg, history=None, only=None):
@@ -109,6 +138,7 @@ class Round:  # pylint: disable=too-many-instance-attributes
         """Everything a page needs to show the question; never contains the answer."""
         quiz, question = self.quiz, self.question
         prompt = quiz.display(question)
+        steps = self._hint_steps()
         return {
             "title": quiz.title,
             "description": quiz.description,
@@ -123,24 +153,58 @@ class Round:  # pylint: disable=too-many-instance-attributes
             "pairs": quiz.pairs(question),  # words and meanings to match, or None
             "listen": quiz.spoken(question) is not None,  # a play button (dictation)
             "prompt_big": quiz.prompt_big,
-            "hint": question.get("hint", "") if self.cfg.show_hint else "",
+            "hint": question.get("hint", "") if self.cfg.show_hint else "",  # in English
+            "hint_label": question.get("_quiz", quiz).hint_label,
+            "hints": steps[:self.hints],  # the ones taken with the Hint button
+            "more_hints": len(steps) > self.hints,
             "inputs": quiz.n_inputs(question),
             "width": quiz.entry_width_for(question),
         }
 
+    def _hint_steps(self):
+        """All hints for the question on screen; none once it is answered."""
+        return hints.steps(self.quiz, self.question) if self.phase == ANSWER else []
+
+    @property
+    def more_hints(self):
+        """True while the Hint button has something left to say."""
+        return len(self._hint_steps()) > self.hints
+
+    def take_hint(self):
+        """Show one more hint; returns the texts shown so far."""
+        steps = self._hint_steps()
+        self.hints = min(self.hints + 1, len(steps))
+        return steps[:self.hints]
+
     # --- answering ---
+    def _why(self, given):
+        """What is wrong with this answer, as a coach.Reason, or None."""
+        source = self.question.get("_quiz", self.quiz)  # a mix: where the question came from
+        return coach.why(source, self.question, given)
+
+    def _headline(self, is_ok, close):
+        """The line in large print after a check."""
+        if is_ok:
+            return "✓  Correct, with a hint" if self.hints else "✓  Correct!"
+        word = "Almost!  Answer:" if close else "Answer:"
+        return f"✗  {word}  {self.quiz.answer_text(self.question)}"
+
     def grade(self, given, skipped=False):
         """Score the first attempt; after a miss the learner has to retype the answer."""
         quiz, question = self.quiz, self.question
         is_ok = False if skipped else quiz.check(question, given)
+        reason = None if is_ok or skipped else self._why(given)
         if not self.second_chance:
-            self.items.append({
+            item = {
                 "q": question["prompt"],
                 "ok": is_ok,
                 "given": ", ".join(given),
                 "a": quiz.answer_text(question),
                 "tags": question["tags"],
-            })
+            }
+            if self.hints:
+                item["hint"] = self.hints  # right, but due again sooner (core.next_box)
+            self.items.append(item)
             if not is_ok:
                 self.missed.append(self.order[self.pos])
         details = []
@@ -148,13 +212,14 @@ class Round:  # pylint: disable=too-many-instance-attributes
             details.append(f"Your answer:  {', '.join(given).strip(', ') or '(nothing)'}")
         if self.cfg.show_note and question["note"]:
             details.append(question["note"])
-        headline = "✓  Correct!" if is_ok else f"✗  Answer:  {quiz.answer_text(question)}"
+        headline = self._headline(is_ok, bool(reason and reason.close))
         if is_ok or not self.cfg.retype:
             self.phase = NEXT
         else:
             self.phase = RETYPE
             details.append(RETYPE_NOTE)
-        return Feedback(is_ok, headline, "\n".join(details), self.phase)
+        why = reason.text if reason and self.cfg.show_note else ""
+        return Feedback(is_ok, headline, "\n".join(details), self.phase, why)
 
     def grade_retype(self, given):
         """After a miss the retyped answer must be right before moving on."""
@@ -180,6 +245,7 @@ class Round:  # pylint: disable=too-many-instance-attributes
     def advance(self):
         """Move to the next question; True while there is one, False when the round is over."""
         self.pos += 1
+        self.hints = 0
         if self.pos == self.main_len and self.cfg.second_chance and self.missed:
             self.order += list(dict.fromkeys(self.missed))
         self.phase = ANSWER
@@ -201,6 +267,7 @@ class Round:  # pylint: disable=too-many-instance-attributes
             "quiz": self.quiz.id, "order": self.order, "pos": self.pos,
             "main_len": self.main_len, "missed": self.missed, "phase": self.phase,
             "items": self.items, "extra": self.quiz.round_state(), "seed": self.seed,
+            "hints": self.hints,
         }
 
     @classmethod
@@ -214,6 +281,7 @@ class Round:  # pylint: disable=too-many-instance-attributes
         new.pos, new.main_len = state["pos"], state["main_len"]
         new.missed, new.phase, new.items = state["missed"], state["phase"], state["items"]
         new.seed = state.get("seed", 0)  # rounds saved before the options were shuffled
+        new.hints = state.get("hints", 0)
         return None if new.finished else new
 
 
