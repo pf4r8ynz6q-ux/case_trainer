@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon %}
+{% block title %}{{ 'Welcome' if is_new else 'How the app works' }}{% endblock %}
+{% block body %}
+<section class="panel tour">
+  <h1>{{ 'Welcome, ' ~ g.user['username'] if is_new else 'How the app works' }}</h1>
+  <p>{{ text.intro|bold }}</p>
+  <ul>
+    {% for card in text.cards %}
+    <li>
+      <span class="tour-icon">{{ icon(card.icon) }}</span>
+      <div>
+        <h2>{% if card.page %}<a href="{{ url_for(card.page) }}">{{ card.title }}</a>{% else %}{{ card.title }}{% endif %}</h2>
+        <p>{{ card.text|bold }}{% if card.no_mail and mail_on() and not g.user['email'] %} {{ card.no_mail|bold }}{% endif %}</p>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  <p><a class="button primary" href="{{ url_for('quiz.menu') }}">{{ 'Start with a quiz' if is_new else 'To the quizzes' }}</a></p>
+  {% if is_new %}<p class="muted small">You can read this again at any time: Settings, “How the app works”.</p>{% endif %}
+</section>
+{% endblock %}

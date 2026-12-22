@@ -16,7 +16,7 @@ MAX_LOG = 1000  # admin actions kept
 
 # Yes/no settings of a user: e-mails about new logins, vocabulary in the daily mix, answers read
 # aloud
-SWITCHES = ("login_alerts", "mix_vocab", "speak_auto")
+SWITCHES = ("login_alerts", "mix_vocab", "speak_auto", "welcomed")
 
 
 class UserStore:
@@ -57,8 +57,9 @@ class UserStore:
         return self._row("SELECT * FROM users WHERE lower(email) = lower(?)", email)
 
     def create(self, username, pw_hash, created, email=None):
-        """Insert a user and return the row."""
-        self._update("INSERT INTO users (username, pw_hash, created, email) VALUES (?, ?, ?, ?)",
+        """Insert a user, who still has to get the welcome message, and return the row."""
+        self._update("INSERT INTO users (username, pw_hash, created, email, welcomed) "
+                     "VALUES (?, ?, ?, ?, 0)",
                      (username, pw_hash, created, email or None))
         return self.by_name(username)
 

@@ -16,7 +16,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from casetrainer import core
 from web import (access, account, auth, d1, db, looks, mailer, mailing, notices,
                  panel, passkey, pwa, quiz, recover, reference, security, switches, timing,
-                 turnstile, twofactor)
+                 turnstile, twofactor, welcome)
 from web.catalog import Catalog
 
 
@@ -113,6 +113,7 @@ def create_app(overrides=None):
     db.init_backend(app.config)
     app.extensions["catalog"] = Catalog(core.Config(app.config["CFG_PATH"]))
     app.extensions["reference"] = reference.ReferenceData(app.extensions["catalog"].cfg)
+    app.extensions["welcome"] = welcome.load(app.config["SITE_NAME"])
     app.extensions["mailer"] = app.config["MAILER"] or mailer.from_environment()
     smtp_on = app.extensions["mailer"].mode == "smtp"
     if smtp_on and not app.config["BASE_URL"].startswith("https://"):
@@ -136,7 +137,7 @@ def create_app(overrides=None):
     app.before_request(switches.gate)
     timing.init_timing(app)
     for blueprint in (auth.bp, quiz.bp, account.bp, reference.bp, recover.bp,
-                      twofactor.bp, passkey.bp, access.bp, panel.bp, notices.bp):
+                      twofactor.bp, passkey.bp, access.bp, panel.bp, notices.bp, welcome.bp):
         app.register_blueprint(blueprint)
 
     app.add_url_rule("/palette.css", "palette_css", looks.palette_css)

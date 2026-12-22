@@ -20,8 +20,9 @@ bp = Blueprint("notices", __name__, url_prefix="/notifications")
 READ, DELETED = "read", "deleted"
 KINDS = (("news", "News"), ("important", "Important"))
 KEEP_MARKS = 60  # marks per user: enough for all notifications that are shown at the same time
-# No window here: during a round it would be in the way, and the list shows everything itself
-QUIET = ("quiz.play", "quiz.answer", "notices.inbox")
+# No window here: during a round and on the welcome page it would be in the way, and the list shows
+# everything itself
+QUIET = ("quiz.play", "quiz.answer", "notices.inbox", "welcome.page")
 ACTIONS = {"read": READ, "unread": None, "delete": DELETED}
 
 

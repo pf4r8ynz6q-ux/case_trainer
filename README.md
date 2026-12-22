@@ -21,6 +21,7 @@ A lightweight, desktop-based language trainer built with Python and Tkinter, des
 - **Find and organise quizzes:** grouped by level (A1/A2/B1) with progress per level, search box, level check boxes, sortable columns, right-click menu (take, weak spots, stats), and the app remembers your choices between runs.
 - **Hear it (website):** a speaker button reads the whole German sentence once a question is answered, also in the results, the reference and the guide. Settings has a switch to hear every answer without a tap.
 - **Notifications (website):** admins can write news or an important message for all users, with a time limit. It shows at the top of the page until it is closed; the bell keeps the list, with *mark as read*, *mark as unread* and *delete*.
+- **Welcome message (website):** new users get a short tour of the pages once: as an e-mail when their address is confirmed, else as a page before the first quiz. It stays under Settings, *How the app works*. The text is in `web/welcome.ini`.
 - **Where you stand (website):** every tile shows its status: *new*, *in progress* with a bar, or *✓ Completed* (every question seen and at least 80% right the last time; `DONE_PERCENT` in `casetrainer/engine.py`). In each section the quizzes to work on come first, the weakest on top, then the new ones in course order, then the completed ones. Open and closed sections are remembered with the account.
 - **Insight:** common-mistakes lists (what you typed instead of what was right), trend charts per quiz and over the last 30 days, and the readiness heat-map.
 - **Settings and dark mode:** File > Settings edits `cfg.ini`; View > Dark mode switches the look.
@@ -368,7 +369,7 @@ This compiles `app.py` using PyInstaller into `dist\CaseTrainer.exe` alongside t
 
 Author:             Jason Senecal
 Last Update:        11.12.26
-Version:            2.8
+Version:            2.9
 Latest Change:      Heavy refactor with Opus to optimize performance, mobile experience, and grammar guide.
 
 ## Website

@@ -8,7 +8,7 @@ from flask import (Blueprint, abort, current_app, flash, g, make_response, redir
 
 from casetrainer import engine
 from casetrainer.engine import Round
-from web import store
+from web import store, welcome
 from web.auth import login_required
 from web.db import get_repo
 
@@ -120,6 +120,8 @@ def build_shelves(cat, history, saved=""):
 @login_required
 def menu():
     """The quiz list, grouped by level, with the 'due for review' banner."""
+    if welcome.due(g.user):
+        return redirect(url_for("welcome.page"))
     cat, history = catalog(), user_history()
     review = cat.review_quiz()
     due = engine.due_count(cat.quizzes, history, cat.cfg.lang)

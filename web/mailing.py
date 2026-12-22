@@ -55,6 +55,11 @@ def send_verification(user):
         "The link works for 24 hours. If you did not create this account, ignore this message."])
 
 
+def send_welcome(user, subject, lines):
+    """E-mail the welcome message (web/welcome.py)."""
+    _send(user["email"], subject, [f"Hello {user['username']},", ""] + lines)
+
+
 def send_reset(user):
     """E-mail the link for choosing a new password (valid for 30 minutes, usable once)."""
     token = issue_token(user, "reset", user["email"].lower())

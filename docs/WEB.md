@@ -72,6 +72,12 @@ With `CT_MAIL` / `CT_SMTP_*` set, the site
 - asks for an optional e-mail address at registration and sends a confirmation link
   (valid 24 hours); the address can be changed on the account page (password needed, the old
   address is told, the new one is confirmed again);
+- sends new users a short **welcome message** about the pages of the app once the address is
+  confirmed. Users without an address, and those who have not confirmed theirs after 24 hours, see
+  the same text as a page before the quiz menu opens (also when the site sends no e-mail). Each new
+  user gets it once, accounts from before this feature not at all; anyone can read it under
+  Settings, Account, *How the app works*. The text for all three is `web/welcome.ini`, the rules
+  are in `web/welcome.py`;
 - offers **Forgot your password?** on the login page: a link valid 30 minutes that works once.
   It only goes to confirmed addresses, the page answers the same for known and unknown
   addresses, at most three requests per address per 15 minutes, and finishing a reset logs

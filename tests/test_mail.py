@@ -297,7 +297,7 @@ def test_alert_needs_confirmed_address_and_can_be_switched_off(app, client, outb
     post(client, "/account/alerts", page="/account/")
     logout(client)
     login(client, agent="C/1")
-    assert len(outbox) == 1
+    assert len(outbox) == 2  # and the welcome message, which came with the confirmation
 
 
 # ---------- two-factor login ----------

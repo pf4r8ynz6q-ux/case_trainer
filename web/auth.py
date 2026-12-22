@@ -194,6 +194,9 @@ def register():
             mailing.send_verification(user)
             mailing.login_alert(user)  # records this browser; the first one sends nothing
             log_in(user)
+            if user["email"] and mailing.mail_on():
+                flash("We have sent you an e-mail. Open the link in it to confirm your address, "
+                      "and we will send you a short introduction to the app.", "info")
             return redirect(url_for("quiz.menu"))
         flash(error, "error")
     return render_template("register.html", needs_code=bool(config["INVITE_CODE"]))

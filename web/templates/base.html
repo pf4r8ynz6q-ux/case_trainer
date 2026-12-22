@@ -19,16 +19,7 @@
   <script src="{{ url_for('static', filename='js-class.js') }}"></script>
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>
 </head>
-{% macro icon(name) -%}
-<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
-  {%- if name == 'quiz' %}<path d="M8 12l3 3 5-6"/><rect x="3.5" y="3.5" width="17" height="17" rx="4"/>
-  {%- elif name == 'stats' %}<path d="M5 20V11M12 20V4M19 20v-6"/>
-  {%- elif name == 'ref' %}<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 10h17M9.5 10v9.5"/>
-  {%- elif name == 'guide' %}<path d="M5 4.5h10a3 3 0 013 3V20H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h10"/>
-  {%- elif name == 'admin' %}<path d="M12 3.5l7 2.8v5.2c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6.3z"/><path d="M9 12l2.2 2.2L15.2 10"/>
-  {%- else %}<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0115 0"/>{% endif -%}
-</svg>
-{%- endmacro %}
+{% from "_ui.html" import icon %}
 {% macro link(endpoints, target, name, label, short=None) -%}
 <a href="{{ target }}"{% if request.endpoint in endpoints %} aria-current="page"{% endif %}>
   {{ icon(name) }}<span{% if short %} class="lbl-user"{% endif %}>{{ label }}</span>
@@ -42,7 +33,7 @@
   {% if g.user %}
   {% set unread = unread_notices() %}
   <a class="bell" href="{{ url_for('notices.inbox') }}" aria-label="Notifications{{ ', ' ~ unread ~ ' unread' if unread }}"{% if request.endpoint == 'notices.inbox' %} aria-current="page"{% endif %}>
-    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 10a5.5 5.5 0 0111 0c0 5 2 6.5 2 6.5h-15s2-1.5 2-6.5zM10 19.5a2.2 2.2 0 004 0"/></svg>
+    {{ icon('bell') }}
     <span class="count" aria-hidden="true"{% if not unread %} hidden{% endif %}>{{ unread }}</span></a>
   <button id="menu-toggle" class="hamburger" type="button" aria-label="Menu" aria-expanded="false"
           aria-controls="site-menu"><span></span><span></span><span></span></button>

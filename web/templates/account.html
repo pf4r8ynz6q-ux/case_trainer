@@ -35,5 +35,11 @@
                'The daily mix also asks words from the vocabulary decks.', live=True) }}
   {{ ui.switch('speak', url_for('account.speak'), g.user['speak_auto'], 'Read answers aloud',
                'After each answer you hear the German sentence or word, in the voice of your device. Without this, tap the speaker next to the answer.', live=True) }}
+
+  <h2>Help</h2>
+  <div class="switch-row">
+    <div><strong>How the app works</strong><p class="muted small">What each page is for, and how to use the site like an app.</p></div>
+    <a class="button" href="{{ url_for('welcome.page') }}" aria-label="Read how the app works">Read</a>
+  </div>
 </section>
 {% endblock %}

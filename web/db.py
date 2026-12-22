@@ -27,7 +27,8 @@ CREATE TABLE IF NOT EXISTS users (
     mix_vocab INTEGER NOT NULL DEFAULT 0,
     menu_open TEXT NOT NULL DEFAULT '',
     speak_auto INTEGER NOT NULL DEFAULT 0,
-    notice_marks TEXT NOT NULL DEFAULT ''
+    notice_marks TEXT NOT NULL DEFAULT '',
+    welcomed INTEGER NOT NULL DEFAULT 1
 );
 CREATE TABLE IF NOT EXISTS runs (
     id INTEGER PRIMARY KEY,
@@ -114,6 +115,7 @@ NEW_USER_COLUMNS = (
     ("menu_open", "TEXT NOT NULL DEFAULT ''"),  # open and closed menu sections (web/quiz.py)
     ("speak_auto", "INTEGER NOT NULL DEFAULT 0"),  # read every answer aloud (web/account.py)
     ("notice_marks", "TEXT NOT NULL DEFAULT ''"),  # notifications read or deleted (web/notices.py)
+    ("welcomed", "INTEGER NOT NULL DEFAULT 1"),  # 0 = a new user, see web/welcome.py
 )
 INDEXES = "CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users (lower(email));"
 

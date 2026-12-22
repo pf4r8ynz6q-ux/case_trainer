@@ -1,4 +1,18 @@
-{# Pieces the settings and admin pages share: the tabs and the on/off switch. #}
+{# Pieces several pages share: the icons, the tabs and the on/off switch. #}
+{% macro icon(name) -%}
+<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+  {%- if name == 'quiz' %}<path d="M8 12l3 3 5-6"/><rect x="3.5" y="3.5" width="17" height="17" rx="4"/>
+  {%- elif name == 'stats' %}<path d="M5 20V11M12 20V4M19 20v-6"/>
+  {%- elif name == 'ref' %}<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 10h17M9.5 10v9.5"/>
+  {%- elif name == 'guide' %}<path d="M5 4.5h10a3 3 0 013 3V20H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h10"/>
+  {%- elif name == 'admin' %}<path d="M12 3.5l7 2.8v5.2c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6.3z"/><path d="M9 12l2.2 2.2L15.2 10"/>
+  {%- elif name == 'bell' %}<path d="M6.5 10a5.5 5.5 0 0111 0c0 5 2 6.5 2 6.5h-15s2-1.5 2-6.5zM10 19.5a2.2 2.2 0 004 0"/>
+  {%- elif name == 'daily' %}<path d="M19.5 12a7.5 7.5 0 11-2.4-5.5M19.5 3.5v4h-4M12 8v4.3l2.8 1.7"/>
+  {%- elif name == 'phone' %}<rect x="6.5" y="3" width="11" height="18" rx="2.6"/><path d="M10.8 17.8h2.4"/>
+  {%- else %}<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0115 0"/>{% endif -%}
+</svg>
+{%- endmacro %}
+
 {% macro tabs(items, here, label) %}
 <nav class="seg-tabs" aria-label="{{ label }}">
   {% for name, target, text in items %}

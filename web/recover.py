@@ -4,7 +4,7 @@ import time
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
-from web import mailing, turnstile
+from web import mailing, turnstile, welcome
 from web.auth import hash_password, password_problem, record_attempt, throttled
 from web.db import get_repo
 
@@ -94,6 +94,7 @@ def verify(token):
     if user is None or (user["email"] or "").lower() != found.data:
         return _gone()
     get_repo().users.verify_email(user["id"], found.data)
-    return render_template("message.html", title="E-mail address confirmed",
-                           text="Thank you. You can now reset your password by e-mail "
-                                "and receive login alerts.")
+    text = "Thank you. You can now reset your password by e-mail and receive login alerts."
+    if welcome.send(user):
+        text += " We have just sent you a short introduction to the app."
+    return render_template("message.html", title="E-mail address confirmed", text=text)

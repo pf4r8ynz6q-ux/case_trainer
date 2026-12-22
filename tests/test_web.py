@@ -29,9 +29,12 @@ def post(client, path, data=None, page=None, **kwargs):
 
 
 def register(client, name="alice", password=PASSWORD):
-    """Create an account through the form (and so log in)."""
-    return post(client, "/register", {"username": name, "password": password,
-                                      "confirm": password}, page="/register")
+    """Create an account through the form (and so log in), and read the welcome page: until then
+    the quiz menu leads there (tests/test_welcome.py)."""
+    answer = post(client, "/register", {"username": name, "password": password,
+                                        "confirm": password}, page="/register")
+    client.get("/welcome")
+    return answer
 
 
 @pytest.fixture(name="client")
@@ -889,7 +892,7 @@ def test_login_is_refused_without_an_answer_and_counts_no_failure(client, guarde
     register_with = {"username": "bob", "password": PASSWORD, "confirm": PASSWORD,
                      "cf-turnstile-response": "tok"}
     post(client, "/register", register_with, page="/register")
-    post(client, "/logout", page="/quizzes")
+    post(client, "/logout", page="/account/")
     for _ in range(8):
         assert post(client, "/login", {"username": "bob", "password": PASSWORD}).status_code == 400
     assert verdict["success"]
