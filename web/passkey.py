@@ -25,7 +25,8 @@ from webauthn.helpers.structs import (AuthenticatorSelectionCriteria,
 from werkzeug.security import check_password_hash
 
 from web import mailing
-from web.auth import log_in, login_required, safe_next
+from web.auth import (PROVE_FIRST, log_in, login_required, must_prove, refusal,
+                      safe_next)
 from web.db import get_repo
 
 bp = Blueprint("passkey", __name__)
@@ -86,6 +87,8 @@ def add_options():
     the options for a new passkey."""
     if not check_password_hash(g.user["pw_hash"], request.form.get("current", "")):
         return _fail("The password is not right.")
+    if must_prove(g.user):
+        return _fail(PROVE_FIRST, 403)
     existing = get_repo().passkeys.for_user(g.user["id"])
     if len(existing) >= MAX_PASSKEYS:
         return _fail(f"You can add up to {MAX_PASSKEYS} devices. Remove one first.")
@@ -109,6 +112,8 @@ def add():
     challenge = _open_challenge("add")
     if challenge is None:
         return _fail("That took too long. Try again.")
+    if must_prove(g.user):
+        return _fail(PROVE_FIRST, 403)
     rp_id, origin = _site()
     try:
         verified = verify_registration_response(
@@ -123,6 +128,7 @@ def add():
         "public_key": bytes_to_base64url(verified.credential_public_key),
         "sign_count": verified.sign_count, "name": f"Added {now:%d %b %Y}",
         "created": now.isoformat()})
+    session["strong"] = True  # the device just confirmed its owner
     return jsonify(ok=True)
 
 
@@ -156,12 +162,15 @@ def login_verify():
             credential=credential, expected_challenge=challenge, expected_rp_id=rp_id,
             expected_origin=origin, credential_public_key=base64url_to_bytes(row["public_key"]),
             credential_current_sign_count=row["sign_count"], require_user_verification=True)
+        if not counter_moved_on(row["sign_count"], verified.new_sign_count):
+            raise ValueError("the passkey's counter did not move on")
     except REFUSED:
         return _fail(SIGN_IN_FAILED, 401)
-    if not counter_moved_on(row["sign_count"], verified.new_sign_count):
-        return _fail(SIGN_IN_FAILED, 401)
     get_repo().passkeys.set_sign_count(row["id"], verified.new_sign_count)
-    log_in(user)
+    problem = refusal(user)
+    if problem:
+        return _fail(problem, 403)
+    log_in(user, strong=True)
     mailing.login_alert(user)
     return jsonify(next=safe_next(request.args.get("next")))
 
@@ -170,6 +179,9 @@ def login_verify():
 @login_required
 def remove(key_id):
     """Forget one device. The password still signs in, so nobody is locked out."""
-    get_repo().passkeys.delete(g.user["id"], key_id)
-    flash("Face ID sign-in was removed from that device.", "info")
-    return redirect(url_for("account.page"))
+    if must_prove(g.user):
+        flash(PROVE_FIRST, "error")
+    else:
+        get_repo().passkeys.delete(g.user["id"], key_id)
+        flash("Face ID sign-in was removed from that device.", "info")
+    return redirect(url_for("account.security"))

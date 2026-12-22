@@ -1,5 +1,9 @@
 """Admin tool: python -m web.admin create-user | reset-password | set-email | disable-2fa |
-delete-user | list-users."""
+delete-user | list-users | make-super | make-admin | make-user | enable-user | unlock-site.
+
+The last five are the way in when the admin pages (web/panel.py) cannot help: they name the first
+super user, and they undo a lock or a disabled account from outside the site.
+"""
 import argparse
 import getpass
 import sys
@@ -9,7 +13,7 @@ from web import auth, database_path, db, default_settings
 from web.mailer import valid_address
 
 COMMANDS = ["create-user", "reset-password", "set-email", "disable-2fa", "delete-user",
-            "list-users"]
+            "list-users", "make-super", "make-admin", "make-user", "enable-user", "unlock-site"]
 
 
 def _password():
@@ -25,7 +29,9 @@ def _list(users):
     for row in users.list_all():
         email = (row["email"] or "-") + (" (confirmed)" if row["email_verified"] else "")
         print(row["username"], row["created"][:10], email,
-              "2FA" if row["totp_enabled"] else "")
+              "2FA" if row["totp_enabled"] else "",
+              row["role"] if row["role"] != "user" else "",
+              "DISABLED" if row["disabled"] else "")
 
 
 def _set_email(users, user, email):
@@ -55,6 +61,36 @@ def _change_password(users, args):
         users.set_password_by_name(args.username, auth.hash_password(password))
 
 
+def _access(conn, args):
+    """The commands about roles, disabled accounts and the site lock."""
+    if args.command == "unlock-site":
+        conn.execute("DELETE FROM settings WHERE name = 'locked'")
+        done, target = "unlocked the site", ""
+    elif args.command == "enable-user":
+        conn.execute("UPDATE users SET disabled = 0 WHERE username = ?", (args.username,))
+        done, target = "enabled", args.username
+    else:
+        role = args.command.removeprefix("make-")
+        conn.execute("UPDATE users SET role = ? WHERE username = ?", (role, args.username))
+        done, target = f"set the role {role} for", args.username
+    conn.commit()
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    db.open_repo(conn).admin.add_log(now, "command line", done, target)
+    print(f"Done: {done} {target}".rstrip() + ".")
+
+
+def _one_user(users, user, args):
+    """The commands that change one existing account."""
+    if args.command == "delete-user":
+        users.delete_by_name(args.username)
+    elif args.command == "set-email":
+        _set_email(users, user, args.value or "")
+    elif args.command == "disable-2fa":
+        users.set_totp(user["id"], None, False)
+    else:
+        _change_password(users, args)
+
+
 def main(argv=None):
     """Run one admin command against the configured database."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -66,21 +102,22 @@ def main(argv=None):
     if not config["D1"]:
         config["DATABASE"] = database_path()
     db.init_backend(config)
-    users = db.open_repo(db.open_backend(config)).users
+    conn = db.open_backend(config)
+    users = db.open_repo(conn).users
     if args.command == "list-users":
         return _list(users)
+    if args.command == "unlock-site":
+        return _access(conn, args)
     if not args.username:
         sys.exit("Give a username.")
     user = users.by_name(args.username)
-    if args.command == "delete-user":
-        return users.delete_by_name(args.username)
-    if args.command != "create-user" and user is None:
+    if args.command == "create-user":
+        return _change_password(users, args)
+    if user is None:
         sys.exit("No such user.")
-    if args.command == "set-email":
-        return _set_email(users, user, args.value or "")
-    if args.command == "disable-2fa":
-        return users.set_totp(user["id"], None, False)
-    return _change_password(users, args)
+    if args.command.startswith("make-") or args.command == "enable-user":
+        return _access(conn, args)
+    return _one_user(users, user, args)
 
 
 if __name__ == "__main__":

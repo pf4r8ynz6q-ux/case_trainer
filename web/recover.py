@@ -29,11 +29,11 @@ def _request_reset(address):
         return
     record_attempt(guard, key, ip_address)
     user = get_repo().users.by_email(address)
-    if user and user["email_verified"]:
+    if user and user["email_verified"] and not user["disabled"]:
         mailing.send_reset(user)
     else:
         log.info("reset request: %s, nothing sent",
-                 "e-mail not confirmed" if user else "no account with that address")
+                 "not confirmed or disabled" if user else "no account with that address")
 
 
 @bp.route("/forgot", methods=["GET", "POST"])
@@ -56,8 +56,8 @@ def _valid_reset(token):
     """The (token record, user) behind a reset link, or (None, None)."""
     found = get_repo().guard.peek_token("reset", mailing.hash_token(token), time.time())
     user = get_repo().users.by_id(found.user_id) if found else None
-    if user is None or (user["email"] or "").lower() != found.data:
-        return None, None  # the address changed after the link was sent
+    if user is None or user["disabled"] or (user["email"] or "").lower() != found.data:
+        return None, None  # disabled, or the address changed after the link was sent
     return found, user
 
 

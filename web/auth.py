@@ -10,7 +10,7 @@ from flask import (Blueprint, current_app, flash, g, redirect, render_template, 
                    session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from web import mailing, turnstile
+from web import mailing, switches, turnstile
 from web.db import get_repo
 from web.mailer import valid_address
 
@@ -73,9 +73,46 @@ def safe_next(target):
     return target
 
 
-def log_in(user):
-    """Start a fresh session for a user (a new session id and CSRF token every time)."""
+STAFF = ("admin", "super")
+
+
+def refusal(user):
+    """Why this account may not log in right now, or None. Said only after a right password."""
+    now = switches.current()
+    if user["disabled"]:
+        return "This account is disabled. Please contact the site owner."
+    if now["locked"] and user["role"] != "super":
+        return "The site is closed for maintenance. Please try again later."
+    if not now["logins"] and user["role"] not in STAFF:
+        return "Logging in is switched off at the moment. Please try again later."
+    return None
+
+
+def has_second_factor(user):
+    """True when the account has an authenticator app or a Face ID device."""
+    return bool(user["totp_enabled"]) or bool(get_repo().passkeys.for_user(user["id"]))
+
+
+def must_prove(user):
+    """True for an admin who has Face ID or an authenticator app but used only the password.
+
+    Without this check, somebody with a stolen admin password could add a device of their own (or
+    remove the real one) and so get around the stronger sign-in the admin pages ask for.
+    """
+    return (user["role"] in STAFF and not session.get("strong") and has_second_factor(user))
+
+
+PROVE_FIRST = ("Admin accounts can change this only after signing in with Face ID or an "
+               "authenticator code. Log out and sign in that way first.")
+
+
+def log_in(user, strong=False):
+    """Start a fresh session for a user (a new session id and CSRF token every time).
+
+    ``strong`` notes that Face ID or an authenticator code was used, not only the password.
+    """
     session.clear()
+    session["strong"] = bool(strong)
     session["uid"] = user["id"]
     session["sv"] = session_version(user["pw_hash"])
     session.permanent = True
@@ -97,6 +134,10 @@ def load_user():
     if row is None or session.get("sv") != session_version(row["pw_hash"]):
         session.clear()
         return
+    if row["disabled"]:  # ends the sessions that were open when the account was disabled
+        session.clear()
+        flash("This account is disabled. Please contact the site owner.", "error")
+        return
     if quiz_page:
         repo.learning.prefetched(uid, row["round_state"])
     g.user = row
@@ -117,7 +158,7 @@ def login_required(view):
 def register():
     """Create an account (with an invite code if the site asks for one)."""
     config = current_app.config
-    if config["REGISTRATION"] == "closed":
+    if not switches.can_register():
         return render_template("message.html", title="Registration is closed",
                                text="Ask the site owner for an account."), 403
     if request.method == "POST":
@@ -164,11 +205,25 @@ def email_problem(email, own_id=None):
     return None
 
 
-def finish_login(user, target):
+def finish_login(user, target, strong=False):
     """Log the user in for good (after the password and, if set, the authenticator code)."""
-    log_in(user)
+    log_in(user, strong)
     mailing.login_alert(user)
     return redirect(safe_next(target))
+
+
+def _password_accepted(user):
+    """The name and password are right: refuse, ask for the code, or log in."""
+    problem = refusal(user)
+    if problem:
+        flash(problem, "error")
+        return render_template("login.html"), 403
+    target = request.args.get("next")
+    if not user["totp_enabled"]:
+        return finish_login(user, target)
+    session.clear()
+    session["pending"] = {"uid": user["id"], "ts": time.time(), "next": safe_next(target)}
+    return redirect(url_for("twofactor.login_step"))
 
 
 @bp.route("/login", methods=["GET", "POST"])
@@ -188,12 +243,7 @@ def login():
         valid = check_password_hash(user["pw_hash"] if user else DUMMY_HASH,
                                     request.form.get("password", ""))
         if user and valid:
-            if user["totp_enabled"]:
-                session.clear()
-                session["pending"] = {"uid": user["id"], "ts": time.time(),
-                                      "next": safe_next(request.args.get("next"))}
-                return redirect(url_for("twofactor.login_step"))
-            return finish_login(user, request.args.get("next"))
+            return _password_accepted(user)
         record_attempt(guard, username.lower(), ip_address)
         flash("Wrong username or password.", "error")
     return render_template("login.html")

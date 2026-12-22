@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 Token = namedtuple("Token", "user_id kind token_hash data expires")
 MAX_DEVICES = 20  # remembered browsers per user (for new-login alerts)
+MAX_LOG = 1000  # admin actions kept
 
 
 class UserStore:
@@ -302,7 +303,96 @@ class Learning:
         self.known = None
 
 
+class AdminStore:
+    """What the admin pages read and change: switches, roles, disabled accounts and the log.
+
+    Every change names the role the account must still have, so a change that arrives late (the
+    account was promoted in the meantime) does nothing. A super user is never touched from here.
+    """
+
+    CARD = ("SELECT id, username, email, email_verified, created, role, disabled, totp_enabled, "
+            "(SELECT COUNT(*) FROM runs WHERE runs.user_id = users.id) AS runs, "
+            "(SELECT COUNT(*) FROM passkeys WHERE passkeys.user_id = users.id) AS devices, "
+            "(SELECT MAX(seen) FROM devices WHERE devices.user_id = users.id) AS seen FROM users ")
+
+    def __init__(self, conn):
+        """Use an open SQLite connection."""
+        self.conn = conn
+
+    def _change(self, sql, params=()):
+        """Run a change that returns the rows it touched; True if there were any."""
+        rows = self.conn.execute(sql, params).fetchall()
+        self.conn.commit()
+        return bool(rows)
+
+    def settings(self):
+        """The stored switches as a dict of texts."""
+        rows = self.conn.execute("SELECT name, value FROM settings").fetchall()
+        return {row["name"]: row["value"] for row in rows}
+
+    def set_setting(self, name, value):
+        """Store one switch."""
+        self.conn.execute("INSERT INTO settings (name, value) VALUES (?, ?) "
+                          "ON CONFLICT(name) DO UPDATE SET value = excluded.value", (name, value))
+        self.conn.commit()
+
+    def add_log(self, when, actor, action, target=""):
+        """Write down who did what (names, not ids: the account may be gone later)."""
+        self.conn.execute("INSERT INTO admin_log (ts, actor, action, target) "
+                          "VALUES (?, ?, ?, ?)", (when, actor, action, target))
+        self.conn.execute("DELETE FROM admin_log WHERE id <= "
+                          "(SELECT MAX(id) FROM admin_log) - ?", (MAX_LOG,))
+        self.conn.commit()
+
+    def recent_log(self, limit):
+        """The latest actions, newest first."""
+        return self.conn.execute("SELECT * FROM admin_log ORDER BY id DESC LIMIT ?",
+                                 (limit,)).fetchall()
+
+    def counts(self):
+        """How many accounts there are: total, staff and disabled."""
+        return self.conn.execute(
+            "SELECT COUNT(*) AS total, COALESCE(SUM(role != 'user'), 0) AS staff, "
+            "COALESCE(SUM(disabled), 0) AS disabled FROM users").fetchone()
+
+    def find(self, text, limit):
+        """Accounts whose name or address contains a text ('' = all): staff first, then by name."""
+        return self.conn.execute(
+            self.CARD + "WHERE instr(lower(username), lower(?)) > 0 "
+            "OR instr(lower(COALESCE(email, '')), lower(?)) > 0 "
+            "ORDER BY role = 'user', username COLLATE NOCASE LIMIT ?",
+            (text, text, limit)).fetchall()
+
+    def card(self, user_id):
+        """One account as the admin pages show it (no password hash, no secrets), or None."""
+        return self.conn.execute(self.CARD + "WHERE id = ?", (user_id,)).fetchone()
+
+    def set_role(self, user_id, was, role):
+        """Make a user an admin or the other way round; False if the role was not ``was``."""
+        return self._change("UPDATE users SET role = ? WHERE id = ? AND role = ? "
+                            "AND role != 'super' RETURNING id", (role, user_id, was))
+
+    def set_disabled(self, user_id, was, on):
+        """Disable or enable an account whose role is still ``was``."""
+        return self._change("UPDATE users SET disabled = ? WHERE id = ? AND role = ? "
+                            "AND role != 'super' RETURNING id", (int(bool(on)), user_id, was))
+
+    def delete_disabled(self, user_id):
+        """Delete an account and all its data, but only while it is disabled."""
+        return self._change("DELETE FROM users WHERE id = ? AND disabled = 1 "
+                            "AND role != 'super' RETURNING id", (user_id,))
+
+    def clear_learning(self, user_id=None):
+        """Delete finished rounds and the round in progress of one user, or of everyone."""
+        for table in ("runs", "rounds"):
+            if user_id is None:
+                self.conn.execute(f"DELETE FROM {table}")
+            else:
+                self.conn.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
+        self.conn.commit()
+
+
 def open_repo(conn):
-    """The three data objects for one open SQLite connection."""
+    """The data objects for one open SQLite connection."""
     return SimpleNamespace(users=UserStore(conn), guard=Guard(conn), learning=Learning(conn),
-                           passkeys=PasskeyStore(conn))
+                           passkeys=PasskeyStore(conn), admin=AdminStore(conn))

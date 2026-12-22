@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Closed for maintenance{% endblock %}
+{% block body %}
+<section class="panel narrow">
+  <h1>Closed for maintenance</h1>
+  <p>{{ note or 'The site is being worked on. Please come back a little later. Your results are kept.' }}</p>
+</section>
+{% endblock %}

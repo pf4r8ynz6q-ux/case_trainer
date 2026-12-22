@@ -69,10 +69,15 @@ def login_step():
         flash("The login timed out. Please start again.", "error")
         return redirect(url_for("auth.login"))
     user = get_repo().users.by_id(pending["uid"])
+    problem = auth.refusal(user) if user else "Please log in again."
+    if problem:  # disabled, deleted or locked out since the password was checked
+        session.pop("pending", None)
+        flash(problem, "error")
+        return redirect(url_for("auth.login"))
     if request.method == "POST":
         result = _check(user, request.form.get("code", ""))
         if result == "ok":
-            return auth.finish_login(user, pending["next"])
+            return auth.finish_login(user, pending["next"], strong=True)
         if result == "locked":
             flash("Too many wrong codes. Please wait 15 minutes.", "error")
             return render_template("twofactor_login.html"), 429
@@ -95,7 +100,9 @@ def page():
 @auth.login_required
 def start():
     """Create a secret to add to the authenticator app (not active until a code is confirmed)."""
-    if not g.user["totp_enabled"]:
+    if auth.must_prove(g.user):
+        flash(auth.PROVE_FIRST, "error")
+    elif not g.user["totp_enabled"]:
         get_repo().users.set_totp(g.user["id"], totp.new_secret(), False)
     return redirect(url_for("twofactor.page"))
 
@@ -105,7 +112,7 @@ def start():
 def enable():
     """Switch two-factor login on once the app shows a correct code; show recovery codes."""
     user, users = g.user, get_repo().users
-    if not user["totp_secret"] or user["totp_enabled"]:
+    if not user["totp_secret"] or user["totp_enabled"] or auth.must_prove(user):
         return redirect(url_for("twofactor.page"))
     counter = totp.check(user["totp_secret"], request.form.get("code", ""), 0)
     if counter is None:
@@ -116,6 +123,7 @@ def enable():
     users.set_totp(user["id"], user["totp_secret"], True)
     users.accept_totp(user["id"], counter)
     users.set_recovery(user["id"], hashes)
+    session["strong"] = True  # the code was just checked
     mailing.notify(user, "two-factor login was switched on", [
         "Logging in now needs a code from your authenticator app."])
     return render_template("twofactor_codes.html", codes=shown)

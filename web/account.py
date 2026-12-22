@@ -68,7 +68,7 @@ def password():
         users = get_repo().users
         users.set_password(g.user["id"], hash_password(form["new"]))
         user = users.by_id(g.user["id"])
-        log_in(user)
+        log_in(user, session.get("strong", False))
         mailing.notify(user, "your password was changed", ["The password of your account was "
                                                            "just changed."])
         flash("Password changed.", "info")

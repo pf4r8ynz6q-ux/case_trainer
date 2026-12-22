@@ -1,0 +1,33 @@
+{# Pieces the admin pages share: the tabs, a switch, the status labels and the log lines. #}
+{% macro tabs(here) %}
+<nav class="admin-tabs" aria-label="Admin">
+  {% for name, target, label in [('home', 'panel.home', 'Site'), ('users', 'panel.users', 'Users'), ('log', 'panel.log', 'Log')] %}
+  <a href="{{ url_for(target) }}"{% if here == name %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+{% endmacro %}
+
+{% macro switch(name, on, label, note, ask='') %}
+<form method="post" action="{{ url_for('panel.switch', name=name) }}" class="switch-row"{% if ask %} data-confirm="{{ ask }}"{% endif %}>
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <input type="hidden" name="on" value="{{ 0 if on else 1 }}">
+  <div><strong id="label-{{ name }}">{{ label }}</strong><p class="muted small">{{ note }}</p></div>
+  <button class="switch" role="switch" aria-checked="{{ 'true' if on else 'false' }}" aria-labelledby="label-{{ name }}"><span aria-hidden="true">{{ 'On' if on else 'Off' }}</span></button>
+</form>
+{% endmacro %}
+
+{% macro labels(u) %}
+{% if u['role'] != 'user' %}<span class="pill staff">{{ 'Super user' if u['role'] == 'super' else 'Admin' }}</span>{% endif %}
+{% if u['disabled'] %}<span class="pill off">Disabled</span>{% endif %}
+{% endmacro %}
+
+{% macro lines(log, when) %}
+<ul class="admin-log">
+  {% for row in log %}
+  <li><span><strong>{{ row['actor'] }}</strong> {{ row['action'] }}{% if row['target'] %} <strong>{{ row['target'] }}</strong>{% endif %}</span>
+    <span class="muted small">{{ when(row['ts']) }}</span></li>
+  {% else %}
+  <li class="muted">Nothing yet.</li>
+  {% endfor %}
+</ul>
+{% endmacro %}

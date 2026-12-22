@@ -18,6 +18,7 @@ code (below) or close registration and create users with `python -m web.admin cr
 Other admin commands: `reset-password NAME`, `delete-user NAME`, `list-users`,
 `set-email NAME ADDRESS` (the address counts as confirmed), `disable-2fa NAME` (for a user who
 lost both phone and recovery codes). `create-user NAME ADDRESS` also takes an address.
+For roles and the site lock see "Admin pages".
 
 ## Settings (environment variables)
 
@@ -26,7 +27,7 @@ lost both phone and recovery codes). `create-user NAME ADDRESS` also takes an ad
 | `CT_SECRET_KEY` | Signs the login cookies. Set a long random value in production. If unset, one is generated into `instance/secret_key`. |
 | `CT_DB` | Database file. Default `instance/case_trainer.db`. |
 | `CT_INVITE_CODE` | If set, registering needs this code. |
-| `CT_REGISTRATION` | `closed` switches the register page off. |
+| `CT_REGISTRATION` | `closed` switches the register page off. Only the starting value: once someone uses the switch on the admin page, that choice counts. |
 | `CT_PROXY` | `1` when running behind Fly.io / nginx so the real visitor address is used. |
 | `CT_DEV` | `1` allows login cookies over plain http (only for local testing). |
 | `CT_BASE_URL` | The site's public address, for example `https://trainer.example.org`. Links in e-mails are built from it (never from the request), and it must be `https://` when SMTP is on. |
@@ -241,7 +242,7 @@ the in-page menu and "Back to menu". To change the icon, edit `tools/make_icons.
   the D1 binding, so the container stays asleep. Users and history are never touched. The
   result is logged as `cleanup: {...}`. Test: `node --test tests/worker_cleanup.test.mjs`.
 - **Backups:** D1 keeps its own point-in-time history ("Time Travel"; how far back depends on
-  the plan, see `npx wrangler d1 time-travel info case-trainer`). For a copy of your own, run
+  the plan, see `npx wrangler d1 time-travel info sinknuckle_db`). For a copy of your own, run
   `scripts\backup_d1.bat` (needs `npx wrangler login` once). The file has password hashes and
   e-mail addresses: keep it private; `backups/` is in `.gitignore`.
 
@@ -327,3 +328,39 @@ device's public key, in the `passkeys` table; `web/passkey.py` does the checks w
 library from `web/requirements.txt`. A passkey sign-in skips the authenticator code, because the
 device's own check (Face ID, fingerprint or PIN) already proves who is there. Passkeys work only on
 the `CT_BASE_URL` address, so a change of domain means the devices must be added again.
+
+## Admin pages
+
+`/admin/` (a menu entry that only admins see) controls the site while it runs. There are two roles:
+
+| | Admin | Super user |
+|---|---|---|
+| Switch new registrations and logins on or off | yes | yes |
+| Disable and enable ordinary users | yes | yes |
+| See the log of admin actions | yes | yes |
+| Disable and enable admins | no | yes |
+| Make a user an admin, or remove the rights | no | yes |
+| Clear the learning data of one user or of everyone | no | yes |
+| Delete an account (it must be disabled first) | no | yes |
+| Lock the site for maintenance | no | yes |
+
+- **First super user:** the role is given outside the site, so no page can hand it out. Deploy,
+  open the site once (it adds the new columns), then run one of these:
+
+  ```
+  python -m web.admin make-super NAME
+  npx wrangler d1 execute sinknuckle_db --remote --command "UPDATE users SET role='super' WHERE username='NAME'"
+  ```
+
+- **Extra sign-in:** the pages open only for a session that was started with Face ID or an
+  authenticator code. An admin who used only the password is asked to log out and sign in again,
+  and cannot add or remove Face ID devices until then.
+- **Disabled accounts** are logged out on their next request, and password, Face ID and reset links
+  stop working for them. Their data stays until a super user deletes the account.
+- **Maintenance lock:** everyone but super users gets a "closed for maintenance" page (HTTP 503).
+  The login page stays reachable for the super user. Images and styles are still served.
+- **Locked out?** From outside the site: `python -m web.admin unlock-site`, `enable-user NAME`,
+  `make-user NAME` (takes any role away), or with wrangler:
+  `"DELETE FROM settings WHERE name='locked'"`. The site notices within 20 seconds.
+- Clearing data and deleting accounts cannot be undone in the app. They ask for the admin's
+  password and a typed confirmation. D1's own history (see "backups") is the only way back.

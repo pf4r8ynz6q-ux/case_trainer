@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% import "_admin.html" as a with context %}
+{% block title %}Users{% endblock %}
+{% block body %}
+<section class="panel admin">
+  <h1>Users</h1>
+  {{ a.tabs('users') }}
+  <form method="get" action="{{ url_for('panel.users') }}" class="admin-search" role="search">
+    <input name="q" type="search" value="{{ text }}" placeholder="Name or e-mail" aria-label="Name or e-mail" autocomplete="off">
+    <button>Search</button>
+  </form>
+  <ul class="user-list">
+    {% for u in rows %}
+    <li><a href="{{ url_for('panel.user', user_id=u['id']) }}">
+      <span class="who"><strong>{{ u['username'] }}</strong> {{ a.labels(u) }}</span>
+      <span class="muted small">{{ u['runs'] }} round{{ '' if u['runs'] == 1 else 's' }} · last login {{ when(u['seen']) }}</span></a></li>
+    {% else %}
+    <li class="muted none">No account matches.</li>
+    {% endfor %}
+  </ul>
+  {% if more %}<p class="muted">Only the first {{ rows|length }} are shown. Search to narrow the list.</p>{% endif %}
+</section>
+{% endblock %}

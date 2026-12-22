@@ -25,6 +25,7 @@
   {%- elif name == 'stats' %}<path d="M5 20V11M12 20V4M19 20v-6"/>
   {%- elif name == 'ref' %}<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 10h17M9.5 10v9.5"/>
   {%- elif name == 'guide' %}<path d="M5 4.5h10a3 3 0 013 3V20H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h10"/>
+  {%- elif name == 'admin' %}<path d="M12 3.5l7 2.8v5.2c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6.3z"/><path d="M9 12l2.2 2.2L15.2 10"/>
   {%- else %}<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0115 0"/>{% endif -%}
 </svg>
 {%- endmacro %}
@@ -49,6 +50,7 @@
       {{ link(['ref.index', 'ref.show_tab'], url_for('ref.index'), 'ref', 'Reference') }}
       {{ link(['ref.guide'], url_for('ref.guide'), 'guide', 'Guide') }}
       {{ link(['account.page', 'account.security', 'twofactor.page'], url_for('account.page'), 'account', g.user['username'], 'Account') }}
+      {% if g.user['role'] != 'user' %}{{ link(['panel.home', 'panel.users', 'panel.user', 'panel.log'], url_for('panel.home'), 'admin', 'Admin') }}{% endif %}
     </nav>
     <div class="tools">
       <form method="post" action="{{ url_for('account.theme') }}" class="inline">

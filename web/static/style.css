@@ -109,6 +109,7 @@ button:disabled { opacity: .45; cursor: default; }
 button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 button.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 button.danger { background: var(--bad-fg); color: #fff; border-color: var(--bad-fg); }
+[data-theme="dark"] button.danger { color: #2a0d0b; }  /* the dark look has a pale red */
 button.link, button.quiet { background: none; border-color: transparent; color: var(--accent);
   min-height: 2.2rem; padding: .3rem .6rem; }
 button.link:hover, button.quiet:hover { background: var(--accent-soft); }
@@ -696,3 +697,52 @@ html.a11y-focus :is(a, button, input, select, textarea, [tabindex]):focus { outl
   outline: 3px solid var(--accent); outline-offset: 3px; box-shadow: none; }
 /* min-height does nothing on a link inside a line of text, so those become boxes of their own */
 html.a11y-targets main p a:not(.button) { display: inline-flex; align-items: center; }
+
+/* ---- admin pages (web/panel.py) ---- */
+.admin { max-width: 44rem; margin-left: auto; margin-right: auto; }
+.admin h3 { margin: 0 0 .3rem; font-size: 1rem; }
+.admin-tabs { display: flex; gap: .3rem; padding: .25rem; margin: .8rem 0 1.2rem;
+  border-radius: 12px; background: var(--button); }
+.admin-tabs a { flex: 1; padding: .55rem .6rem; border-radius: 9px; text-align: center;
+  font-weight: 600; text-decoration: none; color: var(--fg); }
+.admin-tabs a[aria-current="page"] { background: var(--card); box-shadow: var(--shadow); }
+.switch-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+  padding: .8rem 0; border-bottom: 1px solid var(--edge); }
+.switch-row p { margin: .15rem 0 0; }
+/* on: filled, knob on the right; off: outlined, knob on the left; the word says it as well */
+button.switch { flex: none; position: relative; width: 4.6rem; min-height: 2.75rem; padding: 0;
+  border: 0; background: none; }
+button.switch span { display: flex; align-items: center; width: 100%; height: 2rem;
+  padding: 0 .65rem; border-radius: 99px; border: 2px solid var(--muted); font-size: .8rem;
+  justify-content: flex-end; color: var(--fg); background: var(--field); }
+button.switch::after { content: ""; position: absolute; top: 50%; left: .35rem; width: 1.3rem;
+  height: 1.3rem; border-radius: 50%; transform: translateY(-50%); background: var(--muted); }
+button.switch[aria-checked="true"] span { justify-content: flex-start; color: var(--on-accent);
+  background: var(--accent); border-color: var(--accent); }
+button.switch[aria-checked="true"]::after { left: auto; right: .35rem;
+  background: var(--on-accent); }
+ul.facts { list-style: none; display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; }
+ul.facts li { padding: .45rem .8rem; border-radius: 10px; background: var(--button); }
+.pill { display: inline-block; padding: .1rem .6rem; border-radius: 99px; font-size: .78rem;
+  font-weight: 700; letter-spacing: 0; vertical-align: middle; border: 1px solid transparent; }
+.pill.staff { background: var(--accent-soft); color: var(--accent); }
+.pill.off { background: var(--bad-bg); color: var(--bad-fg); border-color: var(--bad-fg); }
+.admin-search { display: flex; gap: .6rem; align-items: center; margin-bottom: .6rem; }
+.admin-search input[type=search] { margin: 0; flex: 1; min-width: 0; }
+ul.user-list, ul.admin-log { list-style: none; margin: .4rem 0; padding: 0; }
+ul.user-list a { display: flex; flex-direction: column; gap: .15rem; padding: .7rem .5rem;
+  border-bottom: 1px solid var(--edge); color: var(--fg); text-decoration: none; }
+ul.user-list a:active { background: var(--accent-soft); }
+.user-list .who, .admin h1, .user-facts dd { overflow-wrap: anywhere; }
+.user-list .none { padding: .8rem 0; }
+ul.admin-log li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1rem .8rem;
+  padding: .55rem 0; border-bottom: 1px solid var(--edge); overflow-wrap: anywhere; }
+.user-facts { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1rem; }
+.user-facts dt { color: var(--muted); } .user-facts dd { margin: 0; }
+.danger-zone { margin: .8rem 0; padding: .9rem 1rem; border: 1px solid var(--bad-fg);
+  border-radius: 12px; }
+.danger-zone p { margin: .3rem 0 .6rem; }
+@media (hover: hover) {
+  .admin-tabs a:not([aria-current]):hover { background: var(--button-hover); }
+  ul.user-list a:hover { background: var(--accent-soft); }
+}

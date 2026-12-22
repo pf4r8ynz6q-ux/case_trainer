@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% import "_admin.html" as a with context %}
+{% block title %}{{ u['username'] }}{% endblock %}
+{% macro button(endpoint, text, kind='', ask='') %}
+<form method="post" action="{{ url_for(endpoint, user_id=u['id']) }}"{% if ask %} data-confirm="{{ ask }}"{% endif %}>
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <button class="{{ kind }}">{{ text }}</button>
+</form>
+{% endmacro %}
+{% macro final(endpoint, text, ask) %}
+<form method="post" action="{{ url_for(endpoint, user_id=u['id']) }}" data-confirm="{{ ask }}">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <label>Type <code>{{ u['username'] }}</code> <input name="confirm" autocomplete="off" autocapitalize="none" required></label>
+  <label>Your password <input name="current" type="password" autocomplete="current-password" required></label>
+  <button class="danger">{{ text }}</button>
+</form>
+{% endmacro %}
+{% block body %}
+{% set super = g.user['role'] == 'super' %}
+<section class="panel admin">
+  <h1>{{ u['username'] }} {{ a.labels(u) }}</h1>
+  {{ a.tabs('users') }}
+  <dl class="user-facts">
+    <dt>E-mail</dt><dd>{% if u['email'] %}{{ u['email'] }} ({{ 'confirmed' if u['email_verified'] else 'not confirmed' }}){% else %}none{% endif %}</dd>
+    <dt>Joined</dt><dd>{{ when(u['created']) }}</dd>
+    <dt>Last login</dt><dd>{{ when(u['seen']) }}</dd>
+    <dt>Rounds finished</dt><dd>{{ u['runs'] }}</dd>
+    <dt>Extra sign-in</dt><dd>{{ [('Authenticator app' if u['totp_enabled'] else ''), ('Face ID' if u['devices'] else '')]|select|join(', ') or 'none' }}</dd>
+  </dl>
+
+  {% if not allowed %}
+  <p class="note">{% if u['id'] == g.user['id'] %}This is your own account. Change it under <a href="{{ url_for('account.page') }}">Account</a>.{% elif u['role'] == 'super' %}A super user cannot be changed here.{% else %}Only a super user can change an admin.{% endif %}</p>
+  {% else %}
+  <h2>Access</h2>
+  {% if u['disabled'] %}
+  <p>This account is disabled: it is logged out and cannot log in. Its data is kept.</p>
+  {{ button('panel.enable', 'Enable account', 'primary') }}
+  {% else %}
+  <p>Disabling logs the account out everywhere and stops it from logging in. Its data is kept.</p>
+  {{ button('panel.disable', 'Disable account', 'danger', 'Disable ' ~ u['username'] ~ '?') }}
+  {% endif %}
+
+  {% if super %}
+  <h2>Role</h2>
+  {% if u['role'] == 'admin' %}
+  <p>An admin can switch registration and logins on or off and disable ordinary users.</p>
+  {{ button('panel.role', 'Remove admin rights', '', 'Remove the admin rights of ' ~ u['username'] ~ '?') }}
+  {% else %}
+  <p>An admin can switch registration and logins on or off and disable ordinary users. They need Face ID or an authenticator app to open the admin pages.</p>
+  {{ button('panel.role', 'Make admin', '', 'Make ' ~ u['username'] ~ ' an admin?') }}
+  {% endif %}
+
+  <h2>Cannot be undone</h2>
+  <div class="danger-zone">
+    <h3>Clear learning data</h3>
+    <p>Deletes the quiz history, statistics and unfinished round. The account stays.</p>
+    {{ final('panel.clear', 'Clear learning data', 'Delete the learning data of ' ~ u['username'] ~ ' for good?') }}
+  </div>
+  <div class="danger-zone">
+    <h3>Delete account</h3>
+    {% if u['disabled'] %}
+    <p>Deletes the account and everything stored with it.</p>
+    {{ final('panel.delete', 'Delete account', 'Delete the account ' ~ u['username'] ~ ' for good?') }}
+    {% else %}
+    <p>Only a disabled account can be deleted. Disable it first.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+  {% endif %}
+  <p><a href="{{ url_for('panel.users') }}">Back to all users</a></p>
+</section>
+{% endblock %}

@@ -5,6 +5,6 @@ rem The file holds password hashes and e-mail addresses: keep it private (backup
 cd /d "%~dp0.."
 if not exist backups mkdir backups
 for /f %%i in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HHmm"') do set STAMP=%%i
-call npx wrangler d1 export case-trainer --remote --output "backups\case-trainer-%STAMP%.sql"
+call npx wrangler d1 export sinknuckle_db --remote --output "backups\case-trainer-%STAMP%.sql"
 if errorlevel 1 (echo Backup failed & exit /b 1)
 echo Saved backups\case-trainer-%STAMP%.sql

@@ -20,7 +20,9 @@ CREATE TABLE IF NOT EXISTS users (
     totp_enabled INTEGER NOT NULL DEFAULT 0,
     totp_last INTEGER NOT NULL DEFAULT 0,
     recovery TEXT NOT NULL DEFAULT '[]',
-    colorblind INTEGER NOT NULL DEFAULT 0
+    colorblind INTEGER NOT NULL DEFAULT 0,
+    role TEXT NOT NULL DEFAULT 'user',
+    disabled INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS runs (
     id INTEGER PRIMARY KEY,
@@ -70,6 +72,17 @@ CREATE TABLE IF NOT EXISTS devices (
     seen REAL NOT NULL,
     PRIMARY KEY (user_id, fp)
 );
+CREATE TABLE IF NOT EXISTS settings (
+    name TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS admin_log (
+    id INTEGER PRIMARY KEY,
+    ts TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    action TEXT NOT NULL,
+    target TEXT NOT NULL DEFAULT ''
+);
 """
 
 # Columns added after the first release: (name, definition) for databases made by older versions
@@ -81,6 +94,8 @@ NEW_USER_COLUMNS = (
     ("totp_last", "INTEGER NOT NULL DEFAULT 0"),
     ("recovery", "TEXT NOT NULL DEFAULT '[]'"),
     ("colorblind", "INTEGER NOT NULL DEFAULT 0"),
+    ("role", "TEXT NOT NULL DEFAULT 'user'"),  # user, admin or super (web/panel.py)
+    ("disabled", "INTEGER NOT NULL DEFAULT 0"),
 )
 INDEXES = "CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users (lower(email));"
 

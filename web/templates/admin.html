@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% import "_admin.html" as a with context %}
+{% block title %}Admin{% endblock %}
+{% block body %}
+{% set super = g.user['role'] == 'super' %}
+{% set now = switches() %}
+<section class="panel admin">
+  <h1>Admin</h1>
+  {{ a.tabs('home') }}
+
+  <h2>Site switches</h2>
+  {{ a.switch('registration', now.registration, 'New registrations', 'Off: nobody can create an account. Existing users are not affected.') }}
+  {{ a.switch('logins', now.logins, 'Logins', 'Off: users cannot log in and new accounts are paused. Admins still can, and people already logged in stay logged in.') }}
+
+  <h2>Accounts</h2>
+  <ul class="facts">
+    <li><b>{{ counts['total'] }}</b> accounts</li>
+    <li><b>{{ counts['staff'] }}</b> admins</li>
+    <li><b>{{ counts['disabled'] }}</b> disabled</li>
+  </ul>
+  <p><a class="button" href="{{ url_for('panel.users') }}">Manage users</a></p>
+
+  <h2>Latest actions</h2>
+  {{ a.lines(log, when) }}
+
+  {% if super %}
+  <h2>Super user</h2>
+  <div class="danger-zone">
+    <h3>Maintenance lock</h3>
+    <p>The site is <strong>{{ 'locked' if now.locked else 'open' }}</strong>. While it is locked, everyone except a super user sees only a maintenance page, admins included.</p>
+    <form method="post" action="{{ url_for('panel.switch', name='locked') }}" data-confirm="{{ 'Open the site for everyone?' if now.locked else 'Lock the site? Everyone except super users sees only the maintenance page.' }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="on" value="{{ 0 if now.locked else 1 }}">
+      <label>Message for visitors (optional) <input name="note" maxlength="300" value="{{ now.note }}" autocomplete="off"></label>
+      <button class="{{ 'primary' if now.locked else 'danger' }}">{{ 'Open the site' if now.locked else 'Lock the site' }}</button>
+    </form>
+  </div>
+  <div class="danger-zone">
+    <h3>Clear everyone's learning data</h3>
+    <p>Deletes the quiz history, statistics and unfinished rounds of all accounts, yours included. The accounts stay. This cannot be undone.</p>
+    <form method="post" action="{{ url_for('panel.clear_everyone') }}" data-confirm="Delete the learning data of ALL accounts for good?">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <label>Type <code>clear everyone</code> <input name="confirm" autocomplete="off" autocapitalize="none" required></label>
+      <label>Your password <input name="current" type="password" autocomplete="current-password" required></label>
+      <button class="danger">Clear all learning data</button>
+    </form>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
