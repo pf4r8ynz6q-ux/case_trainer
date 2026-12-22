@@ -105,7 +105,7 @@ GUIDE_TOPICS = {  # quiz file name -> topic of the Grammar guide tab (when no ta
     "250_a2_praeteritum": "Präteritum", "255_a2_subordinate_clauses": "Subordinate clauses",
     "355_b1_wenn_als_wann": "Subordinate clauses", "360_b1_time_prepositions": "Time prepositions",
     "260_a2_futur": "Future", "365_b1_zu_infinitive": "zu + infinitive",
-    "370_b1_n_declination": "n-declination", "375_b1_indirect_questions": "Indirect questions",
+    "370_b1_n_declination": "n-declension", "375_b1_indirect_questions": "Indirect questions",
     "380_b1_plusquamperfekt": "Plusquamperfekt", "107_a1_question_words": "Question words",
     "237_a2_partizip": "Perfekt", "357_b1_two_part_connectors": "Two-part connectors",
     "367_b1_lassen_brauchen": "lassen, brauchen",

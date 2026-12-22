@@ -17,7 +17,7 @@ code (below) or close registration and create users with `python -m web.admin cr
 
 Other admin commands: `reset-password NAME`, `delete-user NAME`, `list-users`,
 `set-email NAME ADDRESS` (the address counts as confirmed), `disable-2fa NAME` (for a user who
-lost the phone and the recovery codes; it switches the authenticator app and Face ID off). `create-user NAME ADDRESS` also takes an address.
+lost the phone and the recovery codes; it switches the authenticator app and passkeys off). `create-user NAME ADDRESS` also takes an address.
 For roles and the site lock see "Admin pages".
 
 ## Settings (environment variables)
@@ -320,19 +320,29 @@ In the generated `fly.toml` add a mount (`source = "case_trainer_data"`, `destin
 and keep a single machine: the SQLite file lives on that volume. `CT_DB` and `CT_PROXY` are
 already set in the Dockerfile. Fly provides HTTPS; set `force_https = true`.
 
-## Face ID sign-in (passkeys)
+## Reading aloud
+
+The speaker buttons use the voice of the visitor's device (`speechSynthesis` in the browser), so
+nothing is sent anywhere and there is nothing to set up. A quiz has one next to the answer, once the
+question is answered; quizzes whose text gives nothing away (identify the case, prepositions, verbs
+and their case, reading) have it from the start. The results, the reference examples and the guide
+have them too. *Read answers aloud* under Settings, Account plays every answer by itself, except
+whole texts. What is read comes from `say()` of each quiz type (`casetrainer/aloud.py` fills the
+blanks). Browsers without a voice do not show the buttons.
+
+## Passkeys (Face ID, fingerprint or device PIN)
 
 Users switch this on under Settings, Security (after their password) and then sign in on the login
-page with Face ID or a fingerprint. The password still works, but then a six-digit
+page with *Sign in with a passkey*, below the password form. The password still works, but then a six-digit
 code is e-mailed and asked for (once, valid 10 minutes), so that a stolen password is not a way
-around Face ID. That needs a confirmed address: without one the password alone is enough, and the
-Security tab says so. An e-mailed code does not open the admin pages. Face ID and
+around the passkey. That needs a confirmed address: without one the password alone is enough, and the
+Security tab says so. An e-mailed code does not open the admin pages. A passkey and
 two-factor login exclude each other: the switch of one is locked, on the page and on the server,
 until the other is off. Accounts that had both before keep both until they turn one off. Switching
-Face ID off forgets all devices of the account. The site stores only each
+passkeys off forgets all devices of the account. The site stores only each
 device's public key, in the `passkeys` table; `web/passkey.py` does the checks with the `webauthn`
 library from `web/requirements.txt`. A passkey sign-in skips the authenticator code, because the
-device's own check (Face ID, fingerprint or PIN) already proves who is there. Passkeys work only on
+device's own check (Face ID, fingerprint or device PIN) already proves who is there. Passkeys work only on
 the `CT_BASE_URL` address, so a change of domain means the devices must be added again.
 
 ## Admin pages
@@ -358,11 +368,11 @@ the `CT_BASE_URL` address, so a change of domain means the devices must be added
   npx wrangler d1 execute sinknuckle_db --remote --command "UPDATE users SET role='super' WHERE username='NAME'"
   ```
 
-- **Extra sign-in:** the pages open only for a session that was started with Face ID or an
+- **Extra sign-in:** the pages open only for a session that was started with a passkey or an
   authenticator code. An admin who used only the password is asked to log out and sign in again,
-  and cannot add or remove Face ID devices until then. An admin who lost the device can
+  and cannot add or remove passkeys until then. An admin who lost the device can
   be helped with `python -m web.admin disable-2fa NAME`.
-- **Disabled accounts** are logged out on their next request, and password, Face ID and reset links
+- **Disabled accounts** are logged out on their next request, and password, passkey and reset links
   stop working for them. Their data stays until a super user deletes the account.
 - **Maintenance lock:** everyone but super users gets a "closed for maintenance" page (HTTP 503).
   The login page stays reachable for the super user. Images and styles are still served.

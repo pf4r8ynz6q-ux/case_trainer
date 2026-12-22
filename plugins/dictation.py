@@ -45,6 +45,10 @@ class DictationQuiz(Quiz):
         """The text the website reads aloud (the first way of writing it)."""
         return question["answer"].split(" / ")[0]
 
+    def say(self, question):
+        """The sentence, for the results (the question has its own play button)."""
+        return self.spoken(question)
+
     def n_inputs(self, _question):
         """One box for the whole sentence."""
         return 1

@@ -1,4 +1,5 @@
 """Quiz plugin for identifying grammatical cases from sentence phrases."""
+from casetrainer import aloud
 from casetrainer.core import Quiz, register
 
 CASE_MAPPINGS = (
@@ -17,6 +18,7 @@ for full_name, short_names in CASE_MAPPINGS:
 class CaseID(Quiz):
     """Which case is the [bracketed] phrase in? Answer: nom / akk / dat / gen (or full name)."""
 
+    say_early = True
     type_id = "case_id"
     type_name = "Identify the case"
     instructions = "Which case is the [bracketed] phrase?  (nom / akk / dat / gen)"
@@ -35,6 +37,10 @@ class CaseID(Quiz):
     def n_inputs(self, _question):
         """Return the number of input fields required (always 1 for case ID)."""
         return 1
+
+    def say(self, question):
+        """The whole sentence; the case is not in it."""
+        return aloud.plain(question["prompt"])
 
     def check(self, question, given):
         """Validate the submitted answer against accepted case aliases."""

@@ -663,7 +663,7 @@ With separable verbs zu goes between the prefix and the verb: an**zu**rufen, auf
 - Use um ... zu only when both parts have the **same subject**. With a different subject use **damit** (verb at the end): Ich lerne viel, damit meine Eltern stolz sind.
 - Modal verbs never take zu: Ich muss arbeiten (not: zu arbeiten).
 
-# n-declination
+# n-declension
 A group of **masculine** nouns adds **-n** or **-en** in every case except the Nominativ singular.
 
 | Case | Singular | Plural |

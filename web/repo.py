@@ -14,6 +14,11 @@ MAX_DEVICES = 20  # remembered browsers per user (for new-login alerts)
 MAX_LOG = 1000  # admin actions kept
 
 
+# Yes/no settings of a user: e-mails about new logins, vocabulary in the daily mix, answers read
+# aloud
+SWITCHES = ("login_alerts", "mix_vocab", "speak_auto")
+
+
 class UserStore:
     """Accounts."""
 
@@ -88,13 +93,11 @@ class UserStore:
         self._update("UPDATE users SET email_verified = 1 "
                      "WHERE id = ? AND lower(email) = lower(?)", (user_id, email))
 
-    def set_alerts(self, user_id, on):
-        """Switch new-login alert e-mails on or off."""
-        self._update("UPDATE users SET login_alerts = ? WHERE id = ?", (int(bool(on)), user_id))
-
-    def set_mix_vocab(self, user_id, on):
-        """Whether the daily mix also asks vocabulary."""
-        self._update("UPDATE users SET mix_vocab = ? WHERE id = ?", (int(on), user_id))
+    def set_switch(self, user_id, name, on):
+        """Turn one of the yes/no settings (``SWITCHES``) on or off."""
+        if name not in SWITCHES:
+            raise ValueError(name)
+        self._update(f"UPDATE users SET {name} = ? WHERE id = ?", (int(bool(on)), user_id))
 
     def set_menu_open(self, user_id, text):
         """Remember which sections of the quiz menu are open (web/quiz.py)."""

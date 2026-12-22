@@ -9,6 +9,8 @@ import random
 import re
 import sys
 
+from casetrainer import aloud
+
 # Next to the .exe when packaged, the project folder (the parent of this package) otherwise
 BASE = (
     Path(sys.executable).parent
@@ -111,6 +113,8 @@ class Quiz:  # pylint: disable=too-many-instance-attributes
     instructions = ""
     default_fields = "prompt,answer,note"
     entry_width = 14  # width of the answer box(es); wide quizzes (full sentences) raise this
+    say_early = False  # True = the speaker button gives nothing away, so it is there at once
+    say_auto = True  # False = too long to be read without a tap
     hint_label = "English"  # in front of the line under the question (the `hint` column)
     prompt_big = True  # False = show the prompt in the normal font (long texts)
     web_only = False  # True = needs the website (for example a voice); the desktop skips it
@@ -198,6 +202,10 @@ class Quiz:  # pylint: disable=too-many-instance-attributes
     def spoken(self, _question):
         """Text the website reads aloud for this question, or None."""
         return None
+
+    def say(self, question):
+        """What the speaker button reads once the question is answered ('' = no button)."""
+        return aloud.filled(question["prompt"], question["answer"])
 
     def record(self, history, lang, items):
         """Store a finished round (mixed quizzes also credit their source quizzes)."""

@@ -1,9 +1,11 @@
 """The window-free engine: rounds, second chance, resuming, and no GUI imports."""
+import re
 import subprocess
 import sys
 
 import pytest  # pylint: disable=import-error
 
+from casetrainer import aloud
 from casetrainer import core
 from casetrainer import engine
 from casetrainer.engine import Round
@@ -125,6 +127,31 @@ def test_plugins_use_the_history_they_are_given(env, tmp_path):
                      "total": 1, "items": [{"q": prompt, "ok": True, "tags": {}}]}]
     states = vocab._states(history)  # pylint: disable=protected-access
     assert states[prompt][0] == 2
+
+
+def test_every_question_can_be_read_aloud(env):
+    """Whole German sentences without signs a voice would stumble over."""
+    _cfg, quizzes = env
+    for quiz in quizzes.values():
+        for question in quiz.questions:
+            text = quiz.say(question)
+            assert text and not re.search(r"_|\[|\]|->|\*|~|\(", text), (quiz.id, text)
+    assert aloud.filled("Ich ___ ___. (anrufen)", "rufe,an/x") == "Ich rufe an."
+    assert aloud.filled("das Kind -> die ___", "Kinder") == "das Kind, die Kinder"
+
+
+def test_nothing_to_hear_before_the_answer(env):
+    """Unless the text gives nothing away: the sentence or word whose case is asked, a text."""
+    cfg, quizzes = env
+    for quiz in quizzes.values():
+        if not quiz.questions:
+            continue
+        rnd = Round(quiz, cfg, [0])
+        assert bool(rnd.view()["say"]) == quiz.say_early, quiz.id
+        if quiz.say_early:
+            assert quiz.type_id == "reading" or quiz.questions[0]["answer"] not in rnd.view()["say"]
+        rnd.grade([""] * quiz.n_inputs(rnd.question), skipped=True)
+        assert rnd.view()["say"] == quiz.say(rnd.question), quiz.id
 
 
 def answered(quiz, right, wrong=0, mix=False):

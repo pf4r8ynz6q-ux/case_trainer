@@ -26,7 +26,7 @@
     <dt>Joined</dt><dd>{{ when(u['created']) }}</dd>
     <dt>Last login</dt><dd>{{ when(u['seen']) }}</dd>
     <dt>Rounds finished</dt><dd>{{ u['runs'] }}</dd>
-    <dt>Extra sign-in</dt><dd>{{ [('Authenticator app' if u['totp_enabled'] else ''), ('Face ID' if u['devices'] else '')]|select|join(', ') or 'none' }}</dd>
+    <dt>Extra sign-in</dt><dd>{{ [('Authenticator app' if u['totp_enabled'] else ''), ('Passkey' if u['devices'] else '')]|select|join(', ') or 'none' }}</dd>
   </dl>
 
   {% if not allowed %}
@@ -47,7 +47,7 @@
   <p>An admin can switch registration and logins on or off and disable ordinary users.</p>
   {{ button('panel.role', 'Remove admin rights', '', 'Remove the admin rights of ' ~ u['username'] ~ '?') }}
   {% else %}
-  <p>An admin can switch registration and logins on or off and disable ordinary users. They need Face ID or an authenticator app to open the admin pages.</p>
+  <p>An admin can switch registration and logins on or off and disable ordinary users. They need a passkey or an authenticator app to open the admin pages.</p>
   {{ button('panel.role', 'Make admin', '', 'Make ' ~ u['username'] ~ ' an admin?') }}
   {% endif %}
 

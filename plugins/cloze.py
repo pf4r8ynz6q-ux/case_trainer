@@ -18,6 +18,7 @@ class ClozeQuiz(Quiz):
     instructions = "Fill in every numbered blank (Tab moves to the next box):"
     default_fields = "prompt,answer,topic,level,hint,note"
     entry_width = 12
+    say_auto = False  # a whole text: only when the speaker button is tapped
     hint_label = "Clue"  # not a translation: what some of the blanks are about
     prompt_big = False
 

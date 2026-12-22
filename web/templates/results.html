@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_say.html" import say %}
 {% block title %}Results{% endblock %}
 {% block body %}
 <section class="panel">
@@ -26,7 +27,7 @@
     {% for item in items %}
     <tr class="{{ '' if item.ok else 'miss' }}">
       <td>{{ 'OK' if item.ok else 'X' }}</td><td>{{ item.q }}</td>
-      <td>{{ item.given }}{% if item.hint %} <span class="muted small">(with a hint)</span>{% endif %}</td><td>{{ item.a }}</td>
+      <td>{{ item.given }}{% if item.hint %} <span class="muted small">(with a hint)</span>{% endif %}</td><td>{{ item.a }}{% if spoken[loop.index0] %} {{ say(spoken[loop.index0], 'Listen to answer ' ~ loop.index) }}{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>

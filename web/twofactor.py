@@ -18,7 +18,7 @@ from web.db import get_repo
 bp = Blueprint("twofactor", __name__)
 PENDING_SECONDS = {"app": 5 * 60, "mail": mailing.TTL["login"]}  # from the password to the code
 RECOVERY_CODES = 8
-ONE_AT_A_TIME = "Turn Face ID off first. Only one of the two can be on."
+ONE_AT_A_TIME = "Turn the passkey off first. Only one of the two can be on."
 
 
 def _hash(code):

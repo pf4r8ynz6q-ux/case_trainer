@@ -77,6 +77,10 @@ class PairsQuiz(Quiz):
         """A letter, upper case, without spaces."""
         return text.strip().upper()
 
+    def say(self, question):
+        """The German words, one after the other."""
+        return ". ".join(question["words"])
+
     def answer_text(self, question):
         """'der Hund = dog, die Katze = cat, ...'."""
         letters = question["answer"].split(",")

@@ -4,14 +4,14 @@
 <section class="panel narrow">
   <h1>One more step</h1>
   {% if ready %}
-  <p>You signed in with your password. The admin pages need Face ID or a code from your authenticator app.</p>
+  <p>You signed in with your password. The admin pages need a passkey or a code from your authenticator app.</p>
   <p>Log out, then sign in that way.</p>
   <form method="post" action="{{ url_for('auth.logout') }}">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <button class="primary">Log out</button>
   </form>
   {% else %}
-  <p>The admin pages need Face ID or an authenticator app on your account, so that a stolen password is not enough. Set up one of them first.</p>
+  <p>The admin pages need a passkey or an authenticator app on your account, so that a stolen password is not enough. Set up one of them first.</p>
   <p><a class="button" href="{{ url_for('account.security') }}">Open sign-in and security</a></p>
   {% endif %}
 </section>

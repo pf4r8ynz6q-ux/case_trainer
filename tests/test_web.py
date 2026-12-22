@@ -3,6 +3,7 @@ import hashlib
 import json
 import re
 import struct
+from html import unescape
 from pathlib import Path
 
 import pytest  # pyright: ignore[reportMissingImports]  # pylint: disable=import-error
@@ -497,6 +498,61 @@ def test_a_wrong_answer_is_explained(app, client):
     assert "is too much" in page and "<b>x" not in page
 
 
+def test_the_speaker_waits_for_the_answer(app, client):
+    """The text to read aloud would give the answer away, so it comes with the feedback; read
+    by itself only when that is switched on."""
+    register(client)
+    post(client, "/start/200_cases_mixed", page="/quizzes")
+    html = client.get("/quiz").get_data(as_text=True)
+    assert "data-text" not in html and "data-speaks" not in html
+    rnd, parts = current_answer(app, 1)
+    said = rnd.quiz.say(rnd.question)
+    page = post(client, "/quiz", answer_form(["zzz"] * len(parts)), page="/quizzes")
+    html = unescape(page.get_data(as_text=True))
+    assert f'data-text="{said}"' in html and "data-auto" not in html
+    post(client, "/account/speak", page="/account/")
+    assert repo_of(app).users.by_id(1)["speak_auto"] == 1
+    html = unescape(client.get("/quiz").get_data(as_text=True))
+    assert "data-speaks" in html and f'data-auto="{said}"' in html
+    post(client, "/quiz", {"action": "exit", "step": step_of(app, 1)}, page="/quizzes")
+    post(client, "/start/150_a1_reading", page="/quizzes")
+    html = client.get("/quiz").get_data(as_text=True)
+    assert "Listen to the text" in html and "data-auto" not in html
+
+
+def test_results_and_reference_can_be_heard(app, client):
+    """Every stored answer has its sentence, also in a mix, where it comes from another quiz."""
+    register(client)
+    cat = app.extensions["catalog"]
+    quiz = cat.load("200_cases_mixed")
+    question = quiz.questions[0]
+    item = {"q": question["prompt"], "ok": True, "given": "", "a": question["answer"]}
+    run = {"lang": "de", "ts": "2026-12-01T10:00:00", "score": 2, "total": 2}
+    for name, tags in ((quiz.id, {}), ("950_mix_daily", {"source": quiz.title})):
+        run_id = repo_of(app).learning.add_run(
+            1, {**run, "quiz": name, "items": [{**item, "tags": tags},
+                                               {**item, "q": "gone", "tags": tags}]}, False)
+        html = unescape(client.get(f"/results/{run_id}").get_data(as_text=True))
+        assert html.count("data-text=") == 1 and f'data-text="{quiz.say(question)}"' in html
+    html = client.get("/reference/0").get_data(as_text=True)
+    assert "data-text=" in html and 'data-text="[' not in html
+    assert "data-text=" in client.get("/guide/0").get_data(as_text=True)
+
+
+def test_only_known_settings_can_be_switched(app, client):
+    """The column name goes into the SQL text, so it has to be one of the list."""
+    register(client)
+    with pytest.raises(ValueError):
+        repo_of(app).users.set_switch(1, "role", 1)
+
+
+def test_the_passkey_button_stands_below_the_password(client):
+    """Hidden until passkey.js finds a device that can do it."""
+    html = client.get("/login").get_data(as_text=True)
+    assert html.index(">Log in</button>") < html.index("Sign in with a passkey")
+    assert "data-passkey-login hidden" in html and "Face ID, fingerprint or device PIN" in html
+
+
 def test_exit_discards_the_round(app, client):
     """Leaving a round saves nothing."""
     register(client)
@@ -922,9 +978,9 @@ def test_sign_in_and_security_sections_live_on_their_own_page(app):
     client = app.test_client()
     register(client)
     account = client.get("/account/").get_data(as_text=True)
-    assert "Change password" not in account and "Face ID" not in account
+    assert "Change password" not in account and "Passkey" not in account
     security = client.get("/account/security").get_data(as_text=True)
-    assert "Change password" in security and "Face ID or fingerprint" in security
+    assert "Change password" in security and "Passkey</strong>" in security
     assert "Two-factor login" in security
 
 

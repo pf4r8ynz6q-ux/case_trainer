@@ -19,6 +19,8 @@ class ReadingQuiz(Quiz):
     that were not read yet, or longest ago, come first.
     """
 
+    say_early = True
+    say_auto = False
     type_id = "reading"
     type_name = "Reading comprehension"
     instructions = "Read the text and answer the question:"
@@ -53,6 +55,10 @@ class ReadingQuiz(Quiz):
         """The text, then the question."""
         asked = question["prompt"].split(": ", 1)[1]
         return f"{self.texts.get(question['text'], '')}\n\n{asked}"
+
+    def say(self, question):
+        """The text itself; it is on the page anyway."""
+        return self.texts.get(question["text"], "")
 
     def choices(self, question):
         """The options as buttons."""

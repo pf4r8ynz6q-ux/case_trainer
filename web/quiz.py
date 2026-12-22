@@ -352,7 +352,23 @@ def results(run_id):
         "results.html", run=row, items=items, quiz=quiz, missed=any(not i["ok"] for i in items),
         kpis=[(name, ok, total, 100 * ok // total) for name, (ok, total) in kpis.items()],
         percent=100 * row["score"] // row["total"] if row["total"] else 0,
+        spoken=_spoken(quiz, items),
     )
+
+
+def _spoken(quiz, items):
+    """What the speaker button reads for each stored answer ('' = the question is gone)."""
+    labels = {}  # an answer in a mix names the quiz it came from
+    for one in catalog().quizzes:
+        labels[f"{one.title} ({one.id})"] = one
+        labels.setdefault(one.title, one)
+    texts = []
+    for item in items:
+        source = labels.get(item["tags"].get("source"), quiz)
+        question = next((entry for entry in source.questions if entry["prompt"] == item["q"]),
+                        None) if source else None
+        texts.append(source.say(question) if question else "")
+    return texts
 
 
 @bp.get("/stats")

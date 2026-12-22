@@ -1,4 +1,5 @@
 """Verb-government quiz: which case does the object of a verb take?"""
+from casetrainer import aloud
 from casetrainer.core import Quiz, register
 
 CASE_ALIASES = {
@@ -24,6 +25,7 @@ class VerbCaseQuiz(Quiz):
     is tagged with its case, so the statistics show which case is hardest.
     """
 
+    say_early = True
     type_id = "verb_case"
     type_name = "Verb -> Case"
     instructions = "Which case follows this verb? (akk / dat / nom)"
@@ -50,6 +52,10 @@ class VerbCaseQuiz(Quiz):
     def n_inputs(self, _question):
         """One box for the case."""
         return 1
+
+    def say(self, question):
+        """The verb; its case is not in it."""
+        return aloud.plain(question["prompt"])
 
     def check(self, question, given):
         """Accept the case by its abbreviation or its full name."""

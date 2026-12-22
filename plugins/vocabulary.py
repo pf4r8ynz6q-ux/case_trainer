@@ -95,6 +95,10 @@ class VocabularyQuiz(Quiz):
                 state[item["q"]] = (box, seen + timedelta(days=core.days_to_wait(box, item)))
         return state
 
+    def say(self, question):
+        """The German word with its article."""
+        return question["answer"]
+
     def pick(self, only=None, history=None):
         """Pick due reviews first (weakest box first), then new words, then the rest."""
         if only is not None:

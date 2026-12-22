@@ -1,4 +1,4 @@
-"""Face ID or fingerprint sign-in with passkeys (WebAuthn).
+"""Sign-in with a passkey (WebAuthn): Face ID, fingerprint or device PIN.
 
 Sign-in only: the password stays the way in. The phone checks its owner on the device and signs a
 one-time challenge; the site checks that signature with the public key it stored when the passkey
@@ -35,7 +35,7 @@ CHALLENGE_SECONDS = 5 * 60
 MAX_PASSKEYS = 10
 SITE_NAME = "Case Trainer"
 ONE_AT_A_TIME = "Turn two-factor login off first. Only one of the two can be on."
-SIGN_IN_FAILED = "Face ID sign-in did not work. Use your password."
+SIGN_IN_FAILED = "The passkey did not work. Use your password."
 # what a bad or forged answer raises, from the library or from reading the request
 REFUSED = (InvalidAuthenticationResponse, InvalidJSONStructure, InvalidRegistrationResponse,
            KeyError, TypeError, ValueError)
@@ -141,9 +141,10 @@ def add():
         "sign_count": verified.sign_count, "name": f"Added {now:%d %b %Y}",
         "created": now.isoformat()})
     session["strong"] = True  # the device just confirmed its owner
-    mailing.notify(g.user, "Face ID sign-in was added", [
-        "A device can now sign in to your account with Face ID or a fingerprint."])
-    flash("Face ID is on for this device.", "info")
+    mailing.notify(g.user, "A passkey was added", [
+        "A device can now sign in to your account with a passkey "
+        "(Face ID, fingerprint or device PIN)."])
+    flash("The passkey is set up on this device.", "info")
     return jsonify(ok=True)
 
 
@@ -198,9 +199,9 @@ def turn_off():
         flash(PROVE_FIRST, "error")
     else:
         get_repo().passkeys.delete_all(g.user["id"])
-        mailing.notify(g.user, "Face ID sign-in was switched off", [
-            "No device can sign in to your account with Face ID or a fingerprint any more."])
-        flash("Face ID is off. You can remove the passkey from your password app, too.", "info")
+        mailing.notify(g.user, "Passkey sign-in was switched off", [
+            "No device can sign in to your account with a passkey any more."])
+        flash("Passkeys are off. You can delete the passkey from your password app, too.", "info")
     return redirect(url_for("account.security"))
 
 
@@ -212,5 +213,5 @@ def remove(key_id):
         flash(PROVE_FIRST, "error")
     else:
         get_repo().passkeys.delete(g.user["id"], key_id)
-        flash("Face ID sign-in was removed from that device.", "info")
+        flash("The passkey of that device was removed.", "info")
     return redirect(url_for("account.security"))

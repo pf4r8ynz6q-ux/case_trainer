@@ -131,7 +131,7 @@ def test_two_factor_login_waits_until_face_id_is_off(app, client):
     register(client, ALICE)
     add_device(app, ALICE)
     page = client.get("/account/security").get_data(as_text=True)
-    assert "On for 1 device." in page and "turn Face ID off first" in page
+    assert "On for 1 device." in page and "turn the passkey off first" in page
     post(client, "/account/2fa/start", page="/account/")
     assert repo_of(app).users.by_name(ALICE)["totp_secret"] is None
     assert client.get("/account/2fa").status_code == 302

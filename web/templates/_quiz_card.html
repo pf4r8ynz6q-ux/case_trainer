@@ -1,6 +1,8 @@
 {# The quiz card: the whole question page shows it, and a Check made from the page (app.js)
    gets only this part back. #}
-<section class="quiz" data-title="{{ view.title }} - Case Trainer">
+{% from "_say.html" import say %}
+<section class="quiz" data-title="{{ view.title }} - Case Trainer"
+  {%- if g.user['speak_auto'] %} data-speaks{% if phase != 0 and view.say_auto %} data-auto="{{ view.say }}"{% endif %}{% endif %}>
   <div class="row between">
     <h1>{{ view.title }}</h1>
     <span class="muted">{{ view.progress }}</span>
@@ -17,6 +19,7 @@
       {%- elif view.pairs and phase != 2 %} data-tap="Tap a word, then its meaning:"{% endif %}>
       {{- view.instructions }}</p>{% endif %}
     <p class="prompt {{ '' if view.prompt_big else 'small-prompt' }}">{{ view.prompt }}</p>
+    {% if view.say and view.say_early %}<p class="say-line">{{ say(view.say, 'Listen to the text' if source.type_id == 'reading' else 'Listen', True) }}</p>{% endif %}
     {% if view.hint %}<p class="muted hint">{{ view.hint_label }}: {{ view.hint }}</p>{% endif %}
 
     {% if view.listen %}
@@ -84,7 +87,8 @@
 
     {% if ui.headline or ui.detail %}
     <div class="feedback {{ 'ok' if ui.ok else 'bad' }}" role="status">
-      {% if ui.headline %}<p class="headline">{{ ui.headline }}</p>{% endif %}
+      {% if ui.headline %}<div class="headline-row"><p class="headline">{{ ui.headline }}</p>
+        {%- if view.say and not view.say_early and not view.listen %}{{ say(view.say, 'Listen to the answer') }}{% endif %}</div>{% endif %}
       {% if ui.why %}<p class="why">{{ ui.why|bold }}</p>{% endif %}
       {% if ui.detail %}<p class="detail">{{ ui.detail }}</p>{% endif %}
     </div>

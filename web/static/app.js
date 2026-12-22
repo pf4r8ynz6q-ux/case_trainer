@@ -60,6 +60,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
   initQuizCard(document);
+  initSpeech();
   liveQuiz();
   liveSettings();
   initMenu(document.getElementById("filter"));
@@ -212,7 +213,7 @@ function fitAboveKeyboard() {
   // The tap is acted on when the finger lifts (a touch stays with the button it started on,
   // even if the page moves), and the browser's own click that may follow is ignored.
   const keepsKeyboard = ".quiz .buttons button, .quiz button.char, .quiz button.piece, "
-    + ".quiz .listen button";
+    + ".quiz .listen button, .quiz button.say";
   let pressed = null;
   let swallowUntil = 0;
   document.addEventListener("pointerdown", (event) => {
@@ -312,6 +313,7 @@ function liveQuiz() {
     event.preventDefault();
     if (form.getAttribute("aria-busy") === "true") { return; }  // already on its way
     form.setAttribute("aria-busy", "true");
+    if (form.closest("[data-speaks]")) { unlockSpeech(); }
     if (submitter && submitter.name === "action" && submitter.value === "hint") {
       takeHint(form, submitter);
       return;
@@ -430,6 +432,7 @@ function showCard(card, title) {
   old.replaceWith(card);
   document.title = title;
   initQuizCard(card);
+  speakCard(card);
   keyboardCheck();
   const feedback = card.querySelector(".feedback");
   const focus = card.querySelector("[autofocus]:not([disabled])")
@@ -499,8 +502,15 @@ function initPairs(board) {
   show();
 }
 
-// Listening: the sentence is fetched when Play is pressed and read by the device's German voice.
-const speech = { text: null, voice: null };
+// Reading aloud with the device's German voice: the speaker buttons (web/templates/_say.html),
+// the listening quizzes, and every answer when that is switched on in Settings.
+const speech = {
+  listen: null,     // sentence of the listening question on screen, once it is fetched
+  current: null,    // what is being read; kept here so that the browser does not drop it early
+  button: null,     // the button that started it
+  answered: "",     // answer that was read by itself last, so that a retype does not repeat it
+  unlocked: false,  // iPhone and iPad only speak by themselves after a tap has made them speak
+};
 
 // Safari (iPhone and iPad) fills in the voices a little after the page has loaded, so an empty
 // list at first is normal: wait for the browser to say the list is ready (or a short time).
@@ -523,17 +533,89 @@ function germanVoice(voices) {
     || voices.find((voice) => voice.lang.toLowerCase().startsWith("de")) || null;
 }
 
+function stopSpeaking() {
+  if (!window.speechSynthesis) { return; }
+  if (speech.button) { speech.button.classList.remove("speaking"); }
+  speech.button = null;
+  speech.current = null;
+  window.speechSynthesis.cancel();
+}
+
+// Reads the text; resolves to false when the device has no German voice.
+async function speak(text, rate, button) {
+  stopSpeaking();
+  const spoken = new SpeechSynthesisUtterance(text);
+  spoken.lang = "de-DE";
+  spoken.rate = rate;
+  speech.current = spoken;
+  speech.button = button || null;
+  const finished = () => {
+    if (speech.current !== spoken) { return; }  // something else is being read by now
+    if (speech.button) { speech.button.classList.remove("speaking"); }
+    speech.button = null;
+    speech.current = null;
+  };
+  spoken.addEventListener("end", finished);
+  spoken.addEventListener("error", finished);
+  if (button) { button.classList.add("speaking"); }
+  const voice = germanVoice(await loadVoices());
+  if (speech.current !== spoken) { return true; }  // stopped while the voices were loading
+  if (voice) { spoken.voice = voice; }
+  window.speechSynthesis.speak(spoken);
+  return voice !== null;
+}
+
+function initSpeech() {
+  if (!window.speechSynthesis) { return; }
+  loadVoices();  // so that the first tap does not have to wait for them
+  document.addEventListener("click", async (event) => {
+    const button = event.target.closest("button.say");
+    if (!button) { return; }
+    speech.unlocked = true;
+    if (speech.button === button) { stopSpeaking(); return; }  // a second tap stops
+    const found = await speak(button.dataset.text, 0.95, button);
+    if (!found && !document.querySelector(".no-voice")) {
+      const note = document.createElement("span");
+      note.className = "no-voice muted small";
+      note.setAttribute("role", "status");
+      note.textContent = " No German voice found on this device: the accent may be off.";
+      button.after(note);
+    }
+  });
+  window.addEventListener("pagehide", stopSpeaking);
+}
+
+// Called while the tap on Check is being handled: an empty text, so that the answer may be read
+// when it arrives a moment later.
+function unlockSpeech() {
+  if (speech.unlocked || !window.speechSynthesis) { return; }
+  speech.unlocked = true;
+  const silent = new SpeechSynthesisUtterance(" ");
+  silent.volume = 0;
+  window.speechSynthesis.speak(silent);
+}
+
+// A new card is on screen: read the answer if that is switched on, and stop at a new question.
+function speakCard(card) {
+  if (!window.speechSynthesis) { return; }
+  if (card.querySelector("form.phase-0")) { stopSpeaking(); speech.answered = ""; return; }
+  const text = card.dataset.auto;
+  if (!text || text === speech.answered) { return; }
+  speech.answered = text;
+  speak(text, 0.95, card.querySelector(".feedback button.say"));
+}
+
 async function sentence(box) {
-  if (speech.text === null) {
+  if (speech.listen === null) {
     const response = await fetch(box.dataset.say, { credentials: "same-origin" });
     if (!response.ok) { throw new Error(String(response.status)); }
-    speech.text = (await response.json()).text;
+    speech.listen = (await response.json()).text;
   }
-  return speech.text;
+  return speech.listen;
 }
 
 function initListen(box) {
-  speech.text = null;  // a new question
+  speech.listen = null;  // a new question
   const note = box.querySelector(".listen-note");
   if (!window.speechSynthesis) {
     note.textContent = "This browser cannot read text aloud. Use “Show the sentence” instead.";
@@ -542,14 +624,9 @@ function initListen(box) {
     button.addEventListener("click", async () => {
       if (!window.speechSynthesis) { return; }
       try {
-        const utterance = new SpeechSynthesisUtterance(await sentence(box));
-        utterance.lang = "de-DE";
-        utterance.rate = Number(button.dataset.rate);
-        const voice = germanVoice(await loadVoices());
-        if (voice) { utterance.voice = voice; }
-        else { note.textContent = "No German voice found on this device: the accent may be off."; }
-        window.speechSynthesis.cancel();
-        window.speechSynthesis.speak(utterance);
+        if (!(await speak(await sentence(box), Number(button.dataset.rate)))) {
+          note.textContent = "No German voice found on this device: the accent may be off.";
+        }
       } catch (error) {
         note.textContent = "The sentence could not be loaded. Try again.";
       }

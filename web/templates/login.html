@@ -5,11 +5,6 @@
   <h1>Log in</h1>
   {% if switches().locked %}<p class="flash">The site is closed for maintenance. Only the site owner can log in.</p>
   {% elif not switches().logins %}<p class="flash">Logging in is switched off at the moment. Please try again later.</p>{% endif %}
-  <div class="passkey-box" data-passkey-login hidden>
-    <button type="button" class="primary" data-passkey-go>Sign in with Face ID</button>
-    <p class="muted small" data-passkey-note role="status"></p>
-    <p class="muted small">Or use your password below.</p>
-  </div>
   <form method="post">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <label>Username <input name="username" autocomplete="username" required autofocus></label>
@@ -17,6 +12,13 @@
     {{ turnstile() }}
     <button class="primary">Log in</button>
   </form>
+  {# shown by passkey.js on devices that can do it #}
+  <div class="passkey-box" data-passkey-login hidden>
+    <p class="muted small or">or</p>
+    <button type="button" data-passkey-go aria-describedby="passkey-how">Sign in with a passkey</button>
+    <p class="muted small" id="passkey-how">Face ID, fingerprint or device PIN</p>
+    <p class="small" data-passkey-note role="status"></p>
+  </div>
   {% if mail_on() %}<p class="muted"><a href="{{ url_for('recover.forgot') }}">Forgot your password?</a></p>{% endif %}
   {% if can_register() and not switches().locked %}<p class="muted">No account yet? <a href="{{ url_for('auth.register') }}">Create one</a>.</p>{% endif %}
 </section>

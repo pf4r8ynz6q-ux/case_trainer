@@ -137,6 +137,7 @@ class Round:  # pylint: disable=too-many-instance-attributes
     def view(self):
         """Everything a page needs to show the question; never contains the answer."""
         quiz, question = self.quiz, self.question
+        source = question.get("_quiz", quiz)  # a mix: where the question came from
         prompt = quiz.display(question)
         steps = self._hint_steps()
         return {
@@ -152,9 +153,11 @@ class Round:  # pylint: disable=too-many-instance-attributes
             "tiles": quiz.tiles(question, prompt),  # pieces to tap into the answer, or None
             "pairs": quiz.pairs(question),  # words and meanings to match, or None
             "listen": quiz.spoken(question) is not None,  # a play button (dictation)
+            "say": self._say(),  # for the speaker button
+            "say_early": source.say_early, "say_auto": source.say_auto,
             "prompt_big": quiz.prompt_big,
             "hint": question.get("hint", "") if self.cfg.show_hint else "",  # in English
-            "hint_label": question.get("_quiz", quiz).hint_label,
+            "hint_label": source.hint_label,
             "hints": steps[:self.hints],  # the ones taken with the Hint button
             "more_hints": len(steps) > self.hints,
             "inputs": quiz.n_inputs(question),
@@ -175,6 +178,14 @@ class Round:  # pylint: disable=too-many-instance-attributes
         steps = self._hint_steps()
         self.hints = min(self.hints + 1, len(steps))
         return steps[:self.hints]
+
+    def _say(self):
+        """Text for the speaker button: only once the answer is on the page, except where it
+        gives nothing away."""
+        source = self.question.get("_quiz", self.quiz)
+        if self.phase == ANSWER and not source.say_early:
+            return ""
+        return source.say(self.question)
 
     # --- answering ---
     def _why(self, given):

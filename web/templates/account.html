@@ -33,5 +33,7 @@
   <h2>Practice</h2>
   {{ ui.switch('mix', url_for('account.mix'), g.user['mix_vocab'], 'Vocabulary in the daily mix',
                'The daily mix also asks words from the vocabulary decks.', live=True) }}
+  {{ ui.switch('speak', url_for('account.speak'), g.user['speak_auto'], 'Read answers aloud',
+               'After each answer you hear the German sentence or word, in the voice of your device. Without this, tap the speaker next to the answer.', live=True) }}
 </section>
 {% endblock %}

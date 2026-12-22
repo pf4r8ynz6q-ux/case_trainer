@@ -1,4 +1,5 @@
 {% extends "bare.html" if fragment else "base.html" %}
+{% from "_say.html" import say %}
 {% block title %}{{ topic.title }}{% endblock %}
 {% block main_class %}wide{% endblock %}
 {% block body %}
@@ -19,7 +20,7 @@
         {% elif kind == 'p' %}<p>{{ content|bold }}</p>
         {% elif kind == 'bullets' %}<ul>{% for item in content %}<li>{{ item|bold }}</li>{% endfor %}</ul>
         {% elif kind == 'exs' %}<ul class="examples-list">{% for german, english in content %}
-          <li>{{ german|marked }}{% if english %} <span class="muted">&mdash; {{ english }}</span>{% endif %}</li>
+          <li>{{ german|marked }} {{ say(german|aloud, 'Listen') }}{% if english %} <span class="muted">&mdash; {{ english }}</span>{% endif %}</li>
         {% endfor %}</ul>
         {% elif kind == 'note' %}<p class="tip">{{ content|bold }}</p>
         {% elif kind == 'table' %}

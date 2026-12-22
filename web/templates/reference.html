@@ -1,4 +1,5 @@
 {% extends "bare.html" if fragment else "base.html" %}
+{% from "_say.html" import say %}
 {% block title %}Reference{% endblock %}
 {% block main_class %}wide{% endblock %}
 {% block body %}
@@ -31,7 +32,7 @@
       <p class="ex-head">Examples: {{ row.label }}</p>
       {% if row.examples %}
       <ul>{% for german, english in row.examples %}
-        <li>{{ german|marked }}{% if english %} <span class="muted">&mdash; {{ english }}</span>{% endif %}</li>
+        <li>{{ german|marked }} {{ say(german|aloud, 'Listen') }}{% if english %} <span class="muted">&mdash; {{ english }}</span>{% endif %}</li>
       {% endfor %}</ul>
       {% else %}<p class="muted">No examples for this row yet.</p>{% endif %}
     </div>

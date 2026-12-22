@@ -46,7 +46,7 @@ def theme():
 @login_required
 def alerts():
     """Switch the e-mail about logins from new browsers on or off."""
-    get_repo().users.set_alerts(g.user["id"], not g.user["login_alerts"])
+    get_repo().users.set_switch(g.user["id"], "login_alerts", not g.user["login_alerts"])
     return redirect(url_for("account.page"))
 
 
@@ -54,7 +54,15 @@ def alerts():
 @login_required
 def mix():
     """Switch vocabulary in the daily mix on or off."""
-    get_repo().users.set_mix_vocab(g.user["id"], not g.user["mix_vocab"])
+    get_repo().users.set_switch(g.user["id"], "mix_vocab", not g.user["mix_vocab"])
+    return redirect(url_for("account.page"))
+
+
+@bp.post("/speak")
+@login_required
+def speak():
+    """Switch reading every answer aloud on or off (the speaker button is always there)."""
+    get_repo().users.set_switch(g.user["id"], "speak_auto", not g.user["speak_auto"])
     return redirect(url_for("account.page"))
 
 

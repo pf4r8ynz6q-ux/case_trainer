@@ -1,5 +1,5 @@
 "use strict";
-// Face ID or fingerprint sign-in (passkeys). Shown only where the browser offers passkeys.
+// Sign-in with a passkey (Face ID, fingerprint or device PIN). Shown only where the browser offers passkeys.
 // The browser does the check on the device; these functions pass its answers to the site.
 // web/passkey.py does the checking on the server.
 
@@ -22,7 +22,7 @@ async function post(address, fields) {
 }
 
 function friendly(error) {
-  if (error && error.name === "NotAllowedError") { return "Face ID was cancelled or timed out."; }
+  if (error && error.name === "NotAllowedError") { return "The passkey was cancelled or timed out."; }
   if (error && error.name === "InvalidStateError") { return "This device is already set up."; }
   return (error && error.message) || "Something went wrong. Please try again.";
 }
@@ -44,7 +44,7 @@ function showNote(box, text) {
   if (note) { note.textContent = text; }
 }
 
-// Sign-in page: the Face ID button, then the password form stays as it is.
+// Sign-in page: the button below the password form.
 async function signInPage(box) {
   const go = box.querySelector("[data-passkey-go]");
   go.addEventListener("click", async () => {
@@ -64,7 +64,7 @@ async function signInPage(box) {
 }
 
 // Settings, Security: the switch (or "Add this device") opens a small form. The password is checked
-// on the server, then the device asks for Face ID.
+// on the server, then the device asks for Face ID, a fingerprint or its PIN.
 async function settingsPage(form) {
   const opener = document.querySelector("[data-passkey-open]");
   const current = form.querySelector("[data-passkey-current]");
@@ -98,7 +98,7 @@ async function settingsPage(form) {
     opener.hidden = false;
   } else {
     const why = document.querySelector("[data-passkey-why]");
-    if (why) { why.textContent = "This browser or device does not offer Face ID or a fingerprint."; }
+    if (why) { why.textContent = "This browser or device does not offer passkeys."; }
   }
 }
 

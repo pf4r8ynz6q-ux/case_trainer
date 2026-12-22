@@ -126,7 +126,7 @@ def must_prove(user):
     return (user["role"] in STAFF and not session.get("strong") and has_second_factor(user))
 
 
-PROVE_FIRST = ("Admin accounts can change this only after signing in with Face ID or an "
+PROVE_FIRST = ("Admin accounts can change this only after signing in with a passkey or an "
                "authenticator code. Log out and sign in that way first.")
 
 

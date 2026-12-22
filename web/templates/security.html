@@ -17,28 +17,28 @@
   <p>{% if face and app %}Both are on from before. Only one is needed: turn off the one you do not want.{% else %}Choose one. To change to the other, turn off the one that is on.{% endif %}</p>
 
   {% if face %}
-  {{ ui.switch('face', url_for('passkey.turn_off'), True, 'Face ID or fingerprint',
+  {{ ui.switch('face', url_for('passkey.turn_off'), True, 'Passkey',
                'On for ' ~ passkeys|length ~ ' device' ~ ('' if passkeys|length == 1 else 's') ~ '. ' ~ (
                  'Your password still works too, with a code from your authenticator app.' if app else
                  'Your password still works too, with a code we e-mail you.' if by_mail else
                  'Your password still works too.'),
-               ask='Turn Face ID off? It is removed from every device. You then sign in with your password.') }}
-  {% if not app and not by_mail and mail_on() %}<p class="flash">Your password alone is enough to log in, so Face ID does not protect a stolen password yet. <a href="{{ url_for('account.page') }}">Confirm an e-mail address</a> and we will also ask for an e-mailed code.</p>{% endif %}
+               ask='Turn the passkey off? It is removed from every device. You then sign in with your password.') }}
+  {% if not app and not by_mail and mail_on() %}<p class="flash">Your password alone is enough to log in, so the passkey does not protect a stolen password yet. <a href="{{ url_for('account.page') }}">Confirm an e-mail address</a> and we will also ask for an e-mailed code.</p>{% endif %}
   <ul class="devices">
     {% for key in passkeys %}
     <li><span>{{ key['name'] }}</span>
       <form method="post" action="{{ url_for('passkey.remove', key_id=key['id']) }}" class="inline"
-            data-confirm="Remove Face ID sign-in from that device?">
+            data-confirm="Remove the passkey of that device?">
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-        <button class="quiet" aria-label="Remove Face ID from {{ key['name'] }}">Remove</button>
+        <button class="quiet" aria-label="Remove the passkey of {{ key['name'] }}">Remove</button>
       </form></li>
     {% endfor %}
   </ul>
   {% if not app %}<p><button type="button" data-passkey-open aria-expanded="false" aria-controls="face-setup" hidden>Add this device</button></p>{% endif %}
   {% else %}
   <div class="switch-row">
-    <div><strong id="label-face">Face ID or fingerprint</strong>
-      <p class="muted small" id="note-face"{% if not app %} data-passkey-why{% endif %}>{{ 'To use Face ID, turn two-factor login off first.' if app else 'Sign in on this device without typing your password.' }}</p></div>
+    <div><strong id="label-face">Passkey</strong>
+      <p class="muted small" id="note-face"{% if not app %} data-passkey-why{% endif %}>{{ 'To use a passkey, turn two-factor login off first.' if app else 'Sign in on this device with Face ID, a fingerprint or the device PIN, without typing your password.' }}</p></div>
     <button type="button" class="switch" id="set-face" role="switch" aria-checked="false" aria-labelledby="label-face" aria-describedby="note-face" disabled{% if not app %} data-passkey-open aria-expanded="false" aria-controls="face-setup"{% endif %}><span aria-hidden="true">Off</span></button>
   </div>
   {% endif %}
@@ -56,7 +56,7 @@
   {{ ui.switch('app', url_for('twofactor.page'), True, 'Two-factor login', 'On. Logging in with your password also needs a code from your authenticator app.', method='get') }}
   {% else %}
   {{ ui.switch('app', url_for('twofactor.start'), False, 'Two-factor login',
-               'To use an authenticator app, turn Face ID off first.' if face else 'After your password, a code from an authenticator app is needed as well.', locked=face) }}
+               'To use an authenticator app, turn the passkey off first.' if face else 'After your password, a code from an authenticator app is needed as well.', locked=face) }}
   {% endif %}
 </section>
 <script src="{{ url_for('static', filename='passkey.js') }}" defer></script>

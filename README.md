@@ -19,6 +19,7 @@ A lightweight, desktop-based language trainer built with Python and Tkinter, des
 - **Spaced repetition for every quiz:** each answered question has a Leitner box (1-5). Wrong answers come back at once, right ones after 1, 3, 7 and 14 days. The menu shows how many are due today, and *Due for review* plays only those.
 - **Learning loop on the question screen:** *I don't know* (counts as wrong, no guessing), retype the correct answer after a miss, a scored-free *second chance* for missed questions at the end of the round, and *See in reference* to jump to the matching row of the case reference.
 - **Find and organise quizzes:** grouped by level (A1/A2/B1) with progress per level, search box, level check boxes, sortable columns, right-click menu (take, weak spots, stats), and the app remembers your choices between runs.
+- **Hear it (website):** a speaker button reads the whole German sentence once a question is answered, also in the results, the reference and the guide. Settings has a switch to hear every answer without a tap.
 - **Where you stand (website):** every tile shows its status: *new*, *in progress* with a bar, or *✓ Completed* (every question seen and at least 80% right the last time; `DONE_PERCENT` in `casetrainer/engine.py`). In each section the quizzes to work on come first, the weakest on top, then the new ones in course order, then the completed ones. Open and closed sections are remembered with the account.
 - **Insight:** common-mistakes lists (what you typed instead of what was right), trend charts per quiz and over the last 30 days, and the readiness heat-map.
 - **Settings and dark mode:** File > Settings edits `cfg.ini`; View > Dark mode switches the look.
@@ -234,7 +235,7 @@ The file name starts with a number, and the number decides the order inside each
 |---|---|---|
 | `100`-`199` | A1 grammar | `100`-`150`: present tense, articles in Nominativ and Akkusativ, modal verbs, question words, negation and imperative, word order basics, numbers/dates/time, noun gender, plurals, pronouns, possessives, gap texts, listening, reading |
 | `200`-`299` | A2 grammar | `200`-`275`: articles in all cases, dieser/jeder/welcher, possessives in all cases, adjective endings after der and ein, identify the case, prepositions, contractions (am, im, zum, ins ...), separable verbs, reflexive pronouns, comparatives, haben/sein, Partizip II, verb government, two-way prepositions, Präteritum, subordinate clauses, Futur, gap texts, listening, reading |
-| `300`-`399` | B1 grammar | `300`-`390`: adjective endings without an article, strong verbs (three forms), longer word order, genitive, relative pronouns, verb prepositions, da-/wo- compounds, Konjunktiv II, passive, combining sentences, cloze texts, wenn/als/wann, two-part connectors, time prepositions (listed under A2), zu + infinitive, lassen/brauchen, n-declination, indirect questions, Plusquamperfekt, listening, reading |
+| `300`-`399` | B1 grammar | `300`-`390`: adjective endings without an article, strong verbs (three forms), longer word order, genitive, relative pronouns, verb prepositions, da-/wo- compounds, Konjunktiv II, passive, combining sentences, cloze texts, wenn/als/wann, two-part connectors, time prepositions (listed under A2), zu + infinitive, lassen/brauchen, n-declension, indirect questions, Plusquamperfekt, listening, reading |
 | `400`-`499` | B2 grammar | free |
 | `500`-`599` | A1 vocabulary | `500`-`540`: basics, twelve starter decks, matching pairs |
 | `600`-`699` | A2 vocabulary | `600`-`640`: daily life, food, shopping, hobbies, travel, weather, verbs, small words, matching pairs |
@@ -366,7 +367,7 @@ This compiles `app.py` using PyInstaller into `dist\CaseTrainer.exe` alongside t
 
 Author:             Jason Senecal
 Last Update:        11.12.26
-Version:            2,0
+Version:            2.7
 Latest Change:      Heavy refactor with Opus to optimize performance, mobile experience, and grammar guide.
 
 ## Website

@@ -3,6 +3,7 @@ from flask import (Blueprint, abort, current_app, redirect, render_template,
                    request, url_for)
 from markupsafe import Markup, escape
 
+from casetrainer import aloud
 from casetrainer import core
 from casetrainer import palettes
 from casetrainer import refdata
@@ -59,6 +60,12 @@ def bold_filter(text):
 def marked_filter(text):
     """Template filter: [highlight] markup."""
     return marked_html(text)
+
+
+@bp.app_template_filter("aloud")
+def aloud_filter(text):
+    """Template filter: the text for the speaker button, without [highlight] marks."""
+    return aloud.plain(text)
 
 
 # ---------- tables ----------

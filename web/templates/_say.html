@@ -1,0 +1,7 @@
+{# The speaker button. app.js reads data-text with the device's German voice; a second tap stops.
+   It only shows in browsers that can speak (class "speech" from js-class.js). #}
+{% macro say(text, label='Listen', wide=False) -%}
+<button type="button" class="say{{ ' wide' if wide }}" data-text="{{ text }}"{% if not wide %} aria-label="{{ label }}" title="{{ label }}"{% endif %}>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z"/><path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></svg>{% if wide %}{{ label }}{% endif -%}
+</button>
+{%- endmacro %}
