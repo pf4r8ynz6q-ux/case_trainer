@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS users (
     colorblind INTEGER NOT NULL DEFAULT 0,
     role TEXT NOT NULL DEFAULT 'user',
     disabled INTEGER NOT NULL DEFAULT 0,
-    access TEXT NOT NULL DEFAULT ''
+    access TEXT NOT NULL DEFAULT '',
+    mix_vocab INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS runs (
     id INTEGER PRIMARY KEY,
@@ -98,6 +99,7 @@ NEW_USER_COLUMNS = (
     ("role", "TEXT NOT NULL DEFAULT 'user'"),  # user, admin or super (web/panel.py)
     ("disabled", "INTEGER NOT NULL DEFAULT 0"),
     ("access", "TEXT NOT NULL DEFAULT ''"),  # accessibility settings (web/access.py)
+    ("mix_vocab", "INTEGER NOT NULL DEFAULT 0"),  # vocabulary in the daily mix (web/account.py)
 )
 INDEXES = "CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users (lower(email));"
 

@@ -240,7 +240,7 @@ class Results:
         ttk.Label(app.box, text="Progress over time", font=app.big).pack(anchor="w")
         days = app.hist.daily_accuracy(app.cfg.lang, 30)
         if len(days) < 2:
-            ttk.Label(app.box, text="Practise on at least two different days to see a trend.").pack(
+            ttk.Label(app.box, text="Practice on at least two different days to see a trend.").pack(
                 anchor="w", pady=10
             )
         else:

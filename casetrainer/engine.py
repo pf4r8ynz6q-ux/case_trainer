@@ -6,6 +6,7 @@ replays the misses once as an unscored "second chance", and can be saved to a pl
 dict (``to_state``) and resumed later (``Round.from_state``), which is what the
 website needs between two requests.
 """
+import random
 from dataclasses import dataclass
 
 # Round phases
@@ -58,6 +59,7 @@ class Round:  # pylint: disable=too-many-instance-attributes
         self.main_len = len(self.order)  # scored questions; second-chance ones come after
         self.missed = []
         self.phase = ANSWER
+        self.seed = random.randrange(1_000_000)  # the order of shuffled answer buttons
 
     @classmethod
     def begin(cls, quiz, cfg, history=None, only=None):
@@ -94,6 +96,15 @@ class Round:  # pylint: disable=too-many-instance-attributes
         replay = self.pos + 1 == self.main_len and self.cfg.second_chance and self.missed
         return "Next" if self.pos + 1 < len(self.order) or replay else "Finish"
 
+    def _choices(self):
+        """The answer buttons; in quizzes that ask for it in an order of this round's own, which
+        stays the same while the question is on screen."""
+        found = self.quiz.choices(self.question)
+        if found and self.quiz.mixes_choices(self.question):
+            found = list(found)
+            random.Random(f"{self.seed} {self.question['prompt']}").shuffle(found)
+        return found
+
     def view(self):
         """Everything a page needs to show the question; never contains the answer."""
         quiz, question = self.quiz, self.question
@@ -107,7 +118,7 @@ class Round:  # pylint: disable=too-many-instance-attributes
             "second_chance": self.second_chance,
             "instructions": quiz.instructions_for(question),
             "prompt": prompt,
-            "choices": quiz.choices(question),  # answer buttons (website), or None
+            "choices": self._choices(),  # answer buttons (website), or None
             "tiles": quiz.tiles(question, prompt),  # pieces to tap into the answer, or None
             "pairs": quiz.pairs(question),  # words and meanings to match, or None
             "listen": quiz.spoken(question) is not None,  # a play button (dictation)
@@ -189,7 +200,7 @@ class Round:  # pylint: disable=too-many-instance-attributes
         return {
             "quiz": self.quiz.id, "order": self.order, "pos": self.pos,
             "main_len": self.main_len, "missed": self.missed, "phase": self.phase,
-            "items": self.items, "extra": self.quiz.round_state(),
+            "items": self.items, "extra": self.quiz.round_state(), "seed": self.seed,
         }
 
     @classmethod
@@ -202,6 +213,7 @@ class Round:  # pylint: disable=too-many-instance-attributes
         new = cls(quiz, cfg, state["order"])
         new.pos, new.main_len = state["pos"], state["main_len"]
         new.missed, new.phase, new.items = state["missed"], state["phase"], state["items"]
+        new.seed = state.get("seed", 0)  # rounds saved before the options were shuffled
         return None if new.finished else new
 
 

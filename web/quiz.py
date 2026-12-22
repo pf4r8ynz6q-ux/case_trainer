@@ -102,6 +102,8 @@ def start(quiz_id):
     quiz = cat.load(quiz_id)
     if quiz is None:
         abort(404)
+    if getattr(quiz, "vocab_setting", False):
+        quiz.use_vocab(bool(g.user["mix_vocab"]))
     history, mode, only = user_history(), request.form.get("mode", "normal"), None
     if mode == "review":
         only = engine.weak_indices(quiz, history, cat.cfg.lang)
@@ -293,7 +295,7 @@ def stats():
     lang = cat.cfg.lang
     recent = [
         {"id": run["id"], "ts": run["ts"][:16].replace("T", " "),
-         "title": cat.by_id[run["quiz"]].title if run["quiz"] in cat.by_id else run["quiz"],
+         "title": getattr(cat.find(run["quiz"]), "title", run["quiz"]),
          "score": run["score"], "total": run["total"]}
         for run in reversed(history.data) if run["lang"] == lang
     ][:15]

@@ -16,9 +16,11 @@ PLURAL_FORM = "pl"  # plural column: the card itself is a plural (die Eltern, di
 class VocabularyQuiz(Quiz):
     """English prompt, German answer. Rounds favour words that are due for review.
 
-    Line format: ``english | german | plural | theme | level | note`` (plural ``-`` = none,
-    ``~`` = hardly ever used, ``pl`` = the card is itself a plural). Nouns are
+    Line format: ``english | german | plural | theme | level | note | also`` (plural ``-`` =
+    none, ``~`` = hardly ever used, ``pl`` = the card is itself a plural). Nouns are
     written with their article (``der Bahnhof``); the article is part of the answer.
+    ``also`` lists other correct words, split by ``/``: they count as right, and the
+    explanation then shows the usual word next to them.
     Box state is replayed from history.json, so no extra save file is needed, and it is
     shared by every vocabulary deck: a word learned in a small starter deck counts in the
     bigger ones too (cards are matched by their English prompt).
@@ -31,7 +33,7 @@ class VocabularyQuiz(Quiz):
     type_id = "vocab"
     type_name = "Vocabulary (spaced repetition)"
     instructions = "Type the German word (nouns with their article: der / die / das):"
-    default_fields = "prompt,answer,plural,theme,level,note"
+    default_fields = "prompt,answer,plural,theme,level,note,also"
     entry_width = 28
     deck_ids = set()  # ids of every vocabulary deck loaded, used to share progress
 
@@ -56,6 +58,8 @@ class VocabularyQuiz(Quiz):
         """Parse a card; the plural goes into the note and the article gives a gender tag."""
         question = super().parse(line)
         plural = question["tags"].pop("plural", "")
+        also = [word.strip() for word in question["tags"].pop("also", "").split("/")]
+        question["also"] = [word for word in also if word]
         words = question["answer"].split()
         if words and words[0].lower() in ARTICLE_GENDER:
             question["tags"]["gender"] = ARTICLE_GENDER[words[0].lower()]
@@ -68,8 +72,16 @@ class VocabularyQuiz(Quiz):
             extra = ""  # the card is already the plural; its note says so
         elif plural:
             extra = f"Plural: {plural}"
+        if question["also"]:
+            extra = " | ".join(part for part in (
+                f"{question['answer']}, also: {', '.join(question['also'])}", extra) if part)
         question["note"] = " | ".join(part for part in (extra, question["note"]) if part)
         return question
+
+    def check(self, question, given):
+        """The word of the card, or another word that is just as correct."""
+        return (super().check(question, given)
+                or self.norm(given[0]) in {self.norm(word) for word in question["also"]})
 
     def _states(self, history=None):
         """Replay the history (all vocab decks) into {prompt: (Leitner box, last seen)}."""

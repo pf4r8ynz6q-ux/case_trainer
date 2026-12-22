@@ -50,6 +50,14 @@ def alerts():
     return redirect(url_for("account.page"))
 
 
+@bp.post("/mix")
+@login_required
+def mix():
+    """Switch vocabulary in the daily mix on or off."""
+    get_repo().users.set_mix_vocab(g.user["id"], not g.user["mix_vocab"])
+    return redirect(url_for("account.page"))
+
+
 @bp.route("/password", methods=["GET", "POST"])
 @login_required
 def password():

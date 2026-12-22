@@ -92,6 +92,10 @@ class UserStore:
         """Switch new-login alert e-mails on or off."""
         self._update("UPDATE users SET login_alerts = ? WHERE id = ?", (int(bool(on)), user_id))
 
+    def set_mix_vocab(self, user_id, on):
+        """Whether the daily mix also asks vocabulary."""
+        self._update("UPDATE users SET mix_vocab = ? WHERE id = ?", (int(on), user_id))
+
     def set_totp(self, user_id, secret, enabled):
         """Store an authenticator secret (None clears it) and whether it is switched on."""
         self._update("UPDATE users SET totp_secret = ?, totp_enabled = ?, totp_last = 0, "

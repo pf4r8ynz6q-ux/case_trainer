@@ -250,7 +250,7 @@ Modal verbs express ability, duty, permission or a wish. The modal is conjugated
 
 > Ich [kann] gut schwimmen. :: I can swim well.
 > Du [musst] heute arbeiten. :: You have to work today.
-> Wir [wollen] morgen ins Kino gehen. :: We want to go to the cinema tomorrow.
+> Wir [wollen] morgen ins Kino gehen. :: We want to go to the movies tomorrow.
 > Hier [darf] man nicht rauchen. :: You may not smoke here.
 
 ## Meanings
@@ -279,8 +279,8 @@ The prefixes be-, emp-, ent-, er-, ge-, miss-, ver-, zer- never separate, and th
 
 # Perfekt and participles
 The Perfekt is the normal past tense in conversation. It has two parts: a form of **haben** or **sein** in position 2, and the **Partizip II** (past participle) at the end of the sentence.
-> Ich [habe] gestern einen Film [gesehen]. :: I watched a film yesterday.
-> Wir [sind] nach Berlin [gefahren]. :: We travelled to Berlin.
+> Ich [habe] gestern einen Film [gesehen]. :: I watched a movie yesterday.
+> Wir [sind] nach Berlin [gefahren]. :: We traveled to Berlin.
 
 ## Forming the Partizip II
 | Type | Pattern | Examples |
@@ -321,13 +321,13 @@ It shows a finished action, or a passive meaning: kochen > gekocht.
 # Word order
 ## Main clauses (verb second)
 The conjugated verb is second. If a second verb part exists (infinitive, Partizip II, separable prefix), it goes to the **end**. This makes a "frame".
-> Ich [habe] gestern einen Film [gesehen]. :: I watched a film yesterday.
+> Ich [habe] gestern einen Film [gesehen]. :: I watched a movie yesterday.
 > Ich [will] heute Abend nach Hause [gehen]. :: I want to go home this evening.
 > Er [ruft] seine Mutter [an]. :: He calls his mother.
 
 ## Time, manner, place
 After the verb, the usual order of information is **Time - Manner - Place** (wann, wie, wo).
-> Ich fahre [morgen] [mit dem Zug] [nach Berlin]. :: I am travelling to Berlin by train tomorrow.
+> Ich fahre [morgen] [mit dem Zug] [nach Berlin]. :: I am traveling to Berlin by train tomorrow.
 If you start with the time, the subject follows the verb: **Morgen fahre ich** mit dem Zug nach Berlin.
 
 ## Objects
@@ -355,8 +355,8 @@ In a subordinate clause the conjugated verb goes to the **end**. A comma always 
 | während | while | ..., während ich koche. |
 | falls | in case | Falls du Zeit hast, ... |
 
-> Ich bleibe zu Hause, [weil] ich krank [bin]. :: I stay at home because I am ill.
-> [Weil] ich krank [bin], bleibe ich zu Hause. :: Because I am ill, I stay at home.
+> Ich bleibe zu Hause, [weil] ich krank [bin]. :: I stay at home because I am sick.
+> [Weil] ich krank [bin], bleibe ich zu Hause. :: Because I am sick, I stay at home.
 If the subordinate clause comes first, the next verb is directly after the comma (the clause counts as position 1).
 
 ## Verb at the end with several verbs
@@ -386,7 +386,7 @@ A relative clause gives more information about a noun. It starts with a **relati
 
 > Das ist der Mann, [der] neben mir wohnt. :: That is the man who lives next to me. (subject, Nominativ)
 > Die Frau, [die] ich gestern getroffen habe, ist meine Tante. :: The woman I met yesterday is my aunt. (object, Akkusativ)
-> Das Kind, [dem] ich helfe, ist krank. :: The child I am helping is ill. (Dativ)
+> Das Kind, [dem] ich helfe, ist krank. :: The child I am helping is sick. (Dativ)
 > Das ist die Frau, [deren] Auto gestohlen wurde. :: That is the woman whose car was stolen. (Genitiv)
 > Das ist der Mann, [mit dem] ich arbeite. :: That is the man I work with. (preposition + Dativ)
 
@@ -466,7 +466,7 @@ Use **würde + infinitive** for most verbs. A few common verbs have their own fo
 - **als** for "than": Mein Bruder ist **älter als** ich.
 - **so ... wie** for "as ... as": Ich bin **so groß wie** du.
 > Berlin ist [größer als] München. :: Berlin is bigger than Munich.
-> Das ist der [beste] Film. :: That is the best film. (before a noun: adjective ending)
+> Das ist der [beste] Film. :: That is the best movie. (before a noun: adjective ending)
 > Ich trinke [am liebsten] Tee. :: I like tea best.
 
 # Reflexive verbs
@@ -555,7 +555,7 @@ German has two main words for "not".
 > Ich kenne den Mann [nicht]. :: I don't know the man.
 
 Position: if you negate the whole sentence, **nicht** goes to the end (before a second verb part). If you negate one part, nicht comes before that part.
-> Ich gehe [nicht] ins Kino. :: I am not going to the cinema. (just the cinema)
+> Ich gehe [nicht] ins Kino. :: I am not going to the movies. (just the movie theater)
 > Ich habe das Buch [nicht] gelesen. :: I have not read the book.
 
 ## Other negative words
@@ -592,7 +592,7 @@ German has no single rule for the plural, so learn it with the noun. The groups 
 - Feminine nouns almost always form the plural with -n or -en.
 - Dativ plural adds -n if the plural does not already end in -n or -s: den Kindern, den Frauen, den Autos.
 - The plural article is always **die** (Nominativ and Akkusativ): die Kinder, die Frauen.
-! Tip: the vocabulary decks show the plural in the note of every noun, so use them to practise.
+! Tip: the vocabulary decks show the plural in the note of every noun, so use them to practice.
 
 # Präteritum
 The Präteritum (simple past) is mainly used in writing, stories and news. In speech, only **sein, haben and the modal verbs** are normally used in the Präteritum; everything else is Perfekt.
@@ -608,7 +608,7 @@ The Präteritum (simple past) is mainly used in writing, stories and news. In sp
 - Regular verbs: stem + -te: machen > machte, lernen > lernte.
 - Irregular verbs change the stem: gehen > ging, sehen > sah, kommen > kam, fahren > fuhr. Learn these with the infinitive.
 - Modals: müssen > musste, wollen > wollte, sollen > sollte, dürfen > durfte.
-> Ich [war] gestern im Kino. :: I was at the cinema yesterday.
+> Ich [war] gestern im Kino. :: I was at the movies yesterday.
 > Wir [hatten] keine Zeit. :: We had no time.
 > Er [konnte] nicht kommen. :: He could not come.
 > Als ich ein Kind [war], [wohnte] ich in Hamburg. :: When I was a child, I lived in Hamburg.
@@ -676,7 +676,7 @@ A group of **masculine** nouns adds **-n** or **-en** in every case except the N
 - Nouns in **-ent, -ant, -ist, -at, -graf**: der Student, der Präsident, der Polizist, der Fotograf.
 - Some others: der Mensch, der Nachbar, der Herr (den Herrn), der Bär.
 > Ich frage [den Polizisten]. :: I ask the police officer.
-> Wir helfen [dem Nachbarn]. :: We help the neighbour.
+> Wir helfen [dem Nachbarn]. :: We help the neighbor.
 ! Tip: der Name is almost the same, but its Genitiv is des Namens.
 
 # Indirect questions
@@ -687,7 +687,7 @@ A question inside another sentence works like a subordinate clause: the **verb g
 | Wann beginnt der Kurs? | Ich weiß nicht, wann der Kurs beginnt. |
 | Kommt Anna heute? | Weißt du, ob Anna heute kommt? |
 
-> Kannst du mir sagen, wann der Laden [aufmacht]? :: Can you tell me when the shop opens? (the prefix joins the verb)
+> Kannst du mir sagen, wann der Laden [aufmacht]? :: Can you tell me when the store opens? (the prefix joins the verb)
 ! Tip: indirect questions sound more polite: Wissen Sie, wie spät es ist?
 
 # Plusquamperfekt
@@ -701,3 +701,65 @@ The Plusquamperfekt (past perfect) shows that something happened **before** anot
 > [Nachdem] ich gegessen [hatte], ging ich ins Bett. :: After I had eaten, I went to bed.
 > Als wir ankamen, [war] der Zug schon [abgefahren]. :: When we arrived, the train had already left.
 ! Tip: nachdem is usually followed by the Plusquamperfekt, and the main clause is in the Präteritum or Perfekt.
+
+# Question words
+| Question word | Asks for | Example |
+| wer / wen / wem | a person | Wer ist das? |
+| was | a thing | Was machst du? |
+| wo | a place (no movement) | Wo wohnst du? |
+| wohin | a direction | Wohin gehst du? |
+| woher | an origin | Woher kommst du? |
+| wann | a time | Wann beginnt der Kurs? |
+| wie | manner, name, age | Wie heißt du? Wie alt bist du? |
+| wie lange | how long | Wie lange dauert der Film? |
+| wie viel / wie viele | how much / how many | Wie viele Geschwister hast du? |
+| warum | a reason | Warum lernst du Deutsch? |
+| welcher / welche / welches | one of several | Welcher Bus fährt zum Bahnhof? |
+
+The question word comes first, the verb second: Wo **wohnst** du?
+> [Wo] stehen die Bücher? Im Regal. :: Where are the books? On the shelf.
+> [Wohin] stellst du die Bücher? Ins Regal. :: Where are you putting the books? On the shelf.
+! Tip: wer means who and wo means where. German asks for a name and a telephone number with wie: Wie ist deine Telefonnummer?
+
+# Two-part connectors
+| Connector | Meaning | Example |
+| entweder ... oder | either ... or | Wir fahren entweder nach Italien oder nach Spanien. |
+| weder ... noch | neither ... nor | Ich trinke weder Kaffee noch Tee. |
+| sowohl ... als auch | both ... and | Sie spricht sowohl Englisch als auch Französisch. |
+| nicht nur ... sondern auch | not only ... but also | Er ist nicht nur klug, sondern auch nett. |
+| zwar ... aber | it is true that ... but | Die Wohnung ist zwar klein, aber gemütlich. |
+| je ... desto | the more ... the more | Je länger ich warte, desto nervöser werde ich. |
+
+- **weder ... noch** already contains the negation: no nicht or kein.
+- A comma stands before sondern, aber and desto, but not before oder, noch and als auch.
+- After **je** the verb goes to the end; after **desto** come the comparative and then the verb.
+> [Je] mehr ich übe, [desto] besser verstehe ich. :: The more I practice, the better I understand.
+
+# lassen, brauchen and infinitives without zu
+Some verbs take a second verb **without zu**: the modal verbs, werden, lassen, sehen, hören, gehen and bleiben.
+| Verb | Meaning with an infinitive | Example |
+| lassen | to have something done | Ich lasse mein Auto reparieren. |
+| lassen | to let, to allow | Sie lässt ihn schlafen. |
+| sich lassen | can be done | Das Fenster lässt sich nicht öffnen. |
+| sehen, hören | to see or hear somebody do something | Ich höre dich singen. |
+| gehen, bleiben | to go and do, to stay | Wir gehen tanzen. Ich bleibe sitzen. |
+
+**brauchen** with nicht, kein or nur is different: it takes **zu** and means need not or only need to.
+> Du [brauchst] heute nicht [zu] kochen. :: You do not need to cook today.
+> Ich habe mein Fahrrad reparieren [lassen]. :: I had my bike repaired. (Perfekt: lassen, not gelassen)
+
+# Strong verbs
+Strong verbs change their vowel. Learn three forms together: er **geht**, er **ging**, er ist **gegangen**. Many verbs share a pattern:
+
+| Pattern | Example | Also |
+| e - a - o | sprechen, sprach, gesprochen | helfen, nehmen, treffen, werfen |
+| e - a - e | geben, gab, gegeben | lesen, sehen, essen, vergessen |
+| i - a - u | trinken, trank, getrunken | finden, singen, springen |
+| i - a - o | beginnen, begann, begonnen | gewinnen, schwimmen |
+| ei - ie - ie | schreiben, schrieb, geschrieben | bleiben, steigen, entscheiden |
+| ie - o - o | fliegen, flog, geflogen | verlieren, schließen, ziehen |
+| a - u - a | fahren, fuhr, gefahren | tragen, waschen |
+| a - ie - a | schlafen, schlief, geschlafen | lassen, fallen, halten |
+
+- Mixed verbs change the vowel but take the endings of regular verbs: bringen, **brachte**, **gebracht**; denken, **dachte**, **gedacht**.
+- In the Präteritum ich and er have no ending: ich ging, er ging.

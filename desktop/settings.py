@@ -13,7 +13,8 @@ CHECKS = (
     ("case_sensitive", "Capital letters must match", "Case_Sensitive"),
     ("retype", "Retype the correct answer after a miss", "Retype_After_Miss"),
     ("second_chance", "Second chance: replay missed questions once", "Second_Chance"),
-    ("colorblind", "Colorblind-friendly colours (blue / orange instead of green / red)",
+    ("mix_vocab", "Vocabulary in the daily mix", "Mix_Vocabulary"),
+    ("colorblind", "Colorblind-friendly colors (blue / orange instead of green / red)",
      "Colorblind"),
 )
 

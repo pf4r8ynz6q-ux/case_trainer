@@ -17,7 +17,9 @@ class DailyMix(Quiz):  # pylint: disable=too-many-instance-attributes
     ``levels`` comma list of levels to draw from (for example ``B1``),
     ``due_only`` ``true`` = only questions that are due for review (spaced repetition),
     ``max_per_quiz`` most questions taken from one quiz (default 4),
-    ``size`` questions per round (default: Questions_Per_Round from cfg.ini).
+    ``size`` questions per round (default: Questions_Per_Round from cfg.ini),
+    ``vocab_setting`` ``true`` = vocabulary only if the learner switched it on
+    (``Mix_Vocabulary`` in cfg.ini; on the website a switch in the settings).
 
     Fill order: due questions (lowest Leitner box first), then other weak spots, then
     other questions from quizzes you have already practiced, then (only if still short)
@@ -37,6 +39,9 @@ class DailyMix(Quiz):  # pylint: disable=too-many-instance-attributes
         self.excluded = NEVER_MIXED | {name.strip() for name in listed.split(",") if name.strip()}
         listed_levels = options.get("quiz", "levels", fallback="")
         self.levels = {name.strip() for name in listed_levels.split(",") if name.strip()}
+        self.vocab_setting = options.getboolean("quiz", "vocab_setting", fallback=False)
+        if self.vocab_setting:
+            self.use_vocab(cfg.mix_vocab)
         self.due_only = options.get("quiz", "due_only", fallback="false").strip().lower() in (
             "1", "true", "yes", "on")
         self.empty_message = (
@@ -47,6 +52,10 @@ class DailyMix(Quiz):  # pylint: disable=too-many-instance-attributes
         self.size = int(options.get("quiz", "size", fallback=str(cfg.questions_per_round)))
         self.questions = []
         self.sources = {}
+
+    def use_vocab(self, switch):
+        """Draw vocabulary cards too, or leave them out."""
+        self.excluded = self.excluded - {"vocab"} if switch else self.excluded | {"vocab"}
 
     # --- drawing a round ---
     def _sources(self):
@@ -141,7 +150,7 @@ class DailyMix(Quiz):  # pylint: disable=too-many-instance-attributes
 
     def restore_round(self, state):
         """Rebuild the drawn questions from ``round_state``; False if a source is gone."""
-        by_id = {quiz.id: quiz for quiz in self._sources().values()}
+        by_id = {quiz.id: quiz for quiz in core.shared_quizzes(self.cfg)[0]}
         self.sources, self.questions = {}, []
         for label, quiz_id, prompt in state:
             quiz = by_id.get(quiz_id)
@@ -175,6 +184,10 @@ class DailyMix(Quiz):  # pylint: disable=too-many-instance-attributes
     def choices(self, question):
         """Answer buttons of the source quiz, if it has any."""
         return question["_quiz"].choices(question)
+
+    def mixes_choices(self, question):
+        """Whether the source quiz wants its buttons shuffled."""
+        return question["_quiz"].mixes_choices(question)
 
     def tiles(self, question, shown):
         """Tap-to-build pieces of the source quiz, if it has any."""

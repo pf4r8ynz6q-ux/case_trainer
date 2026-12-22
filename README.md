@@ -220,19 +220,19 @@ The file name starts with a number, and the number decides the order inside each
 
 | Numbers | What | In use |
 |---|---|---|
-| `100`-`199` | A1 grammar | `100`-`130`: present tense, modal verbs, negation and imperative, word order basics, numbers/dates/time, noun gender, plurals |
-| `200`-`299` | A2 grammar | `200`-`240`: articles in all cases, determiners, identify the case, prepositions, contractions (am, im, zum, ins ...), separable verbs, reflexive pronouns, comparatives, haben/sein, verb government |
-| `300`-`399` | B1 grammar | `300`-`350`: adjective endings, verb forms, word order, genitive, relative pronouns, verb prepositions, da-/wo- compounds, Konjunktiv II, passive, combining sentences, cloze texts |
+| `100`-`199` | A1 grammar | `100`-`150`: present tense, articles in Nominativ and Akkusativ, modal verbs, question words, negation and imperative, word order basics, numbers/dates/time, noun gender, plurals, pronouns, possessives, gap texts, listening, reading |
+| `200`-`299` | A2 grammar | `200`-`275`: articles in all cases, dieser/jeder/welcher, possessives in all cases, adjective endings after der and ein, identify the case, prepositions, contractions (am, im, zum, ins ...), separable verbs, reflexive pronouns, comparatives, haben/sein, Partizip II, verb government, two-way prepositions, Präteritum, subordinate clauses, Futur, gap texts, listening, reading |
+| `300`-`399` | B1 grammar | `300`-`390`: adjective endings without an article, strong verbs (three forms), longer word order, genitive, relative pronouns, verb prepositions, da-/wo- compounds, Konjunktiv II, passive, combining sentences, cloze texts, wenn/als/wann, two-part connectors, time prepositions (listed under A2), zu + infinitive, lassen/brauchen, n-declination, indirect questions, Plusquamperfekt, listening, reading |
 | `400`-`499` | B2 grammar | free |
-| `500`-`599` | A1 vocabulary | `500`-`535`: basics and the seven starter decks |
-| `600`-`699` | A2 vocabulary | `600`-`630`: daily life, food, shopping, hobbies, travel, weather, verbs |
+| `500`-`599` | A1 vocabulary | `500`-`540`: basics, twelve starter decks, matching pairs |
+| `600`-`699` | A2 vocabulary | `600`-`640`: daily life, food, shopping, hobbies, travel, weather, verbs, small words, matching pairs |
 | `700`-`799` | B1 vocabulary | `700`-`720`: work, society and media, feelings, connectors, verbs |
 | `800`-`899` | B2 vocabulary | free |
 | `900`-`949` | Cumulative "complete" vocabulary decks | `900` A1, `910` A2, `920` B1 (`930` is free for B2) |
-| `950`-`998` | Mixed practice | `950` daily mix, `955` with vocabulary, `960` B1 exam practice |
+| `950`-`998` | Mixed practice | `950` daily mix (vocabulary is a setting), `960` B1 grammar mix |
 | `999` | Due for review (spaced repetition mix) | `999` |
 
-A "complete" deck includes other decks by file name (`include = ...`), so if you rename a deck, update the `include` lines too. Results are stored under the file name. If you do rename a quiz, add `"old_name": "new_name"` to `content/<lang>/renames.json` and the history is carried over the next time the app starts. That is how the move from the old two-digit numbers was done, and an old file left next to its renamed copy is moved to `content/<lang>/_replaced/` automatically.
+A "complete" deck includes other decks by file name (`include = ...`), so if you rename a deck, update the `include` lines too. Results are stored under the file name. If you do rename a quiz, add `"old_name": "new_name"` to `content/<lang>/renames.json` and the history is carried over the next time the app starts. That is how the move from the old two-digit numbers was done, and an old file left next to its renamed copy is ignored (the desktop app moves it to `content/<lang>/_replaced/`).
 
 
 The sentences and word lists were written and proof-read by an AI model, not a native-speaker teacher. A review pass checked every article, ending and verb form against the standard paradigms, but for anything you rely on (an exam, a document) confirm doubtful items in a dictionary such as Duden or DWDS, or with a teacher. If you spot a mistake, fix the line in the `.ini` file; no rebuild is needed.
@@ -254,7 +254,7 @@ The sentences and word lists were written and proof-read by an AI model, not a n
 | `cloze.py` | `cloze` | One paragraph with 5-6 numbered blanks; at most 3 paragraphs per round; never used in mixes | topic, level |
 | `daily_mix.py` | `mix` | Mixed round built from all quizzes: your weak spots first, then practised and untried quizzes (`size`, `max_per_quiz`, `exclude_types` options) | source quiz tags |
 
-Quiz files can carry a CEFR tag with `level = A1` under `[quiz]` (or a `level` column per question). It decides where the quiz sits in the menu and becomes a KPI row, so every quiz reports accuracy by level. Vocabulary lines are `english | german | plural | theme | level | note`; write nouns with their article and use `-` for "no plural", `~` for "hardly ever plural" and `pl` for a word entered in the plural (see "Checking Vocabulary Against DWDS"). Box state is rebuilt from `history.json`, so clearing history resets it.
+Quiz files can carry a CEFR tag with `level = A1` under `[quiz]` (or a `level` column per question). It decides where the quiz sits in the menu and becomes a KPI row, so every quiz reports accuracy by level. Vocabulary lines are `english | german | plural | theme | level | note | also correct` (other words that count as right, split by `/`); write nouns with their article and use `-` for "no plural", `~` for "hardly ever plural" and `pl` for a word entered in the plural (see "Checking Vocabulary Against DWDS"). Box state is rebuilt from `history.json`, so clearing history resets it.
 
 ### Vocabulary decks (small to large)
 
@@ -262,10 +262,10 @@ Words are grouped into small themed decks. Progress is shared by all vocabulary 
 
 | Tier | Decks | Words |
 |---|---|---|
-| Starter (A1) | greetings, colors, time, first verbs, clothes, animals and nature, classroom and office | 12-17 each |
-| A1 / A2 | everyday basics (`500`), work/health/daily life (`600`), food, shopping, hobbies, travel, weather, more verbs (`605`-`630`) | 21-57 each |
-| B1 | work, society and media, feelings, connectors and adverbs, verbs (`700`-`720`) | 38-47 each |
-| Complete | `900` A1 complete, `910` A2 complete (A1 + A2), `920` B1 complete (everything) | 154 / 362 / 576 |
+| Starter (A1) | people and family, the body, rooms and furniture, greetings, colors, describing things, time, first verbs, question words and small words, clothes, animals and nature, classroom and office | 12-35 each |
+| A1 / A2 | everyday basics (`500`), work/health/daily life (`600`), food, shopping, hobbies, travel, weather, more verbs, small words (`605`-`635`) | 21-67 each |
+| B1 | work, society and media, feelings, connectors and adverbs, verbs (`700`-`720`) | 31-47 each |
+| Complete | `900` A1 complete, `910` A2 complete (A1 + A2), `920` B1 complete (everything) | 300 / 544 / 746 |
 
 A "complete" deck has no cards of its own. It lists other decks with `include = stem, stem` under `[quiz]` (file names without `.ini`; nesting works) and the plugin merges their cards without duplicates. Use the same trick to build your own mixed decks, for example only the verb decks. Keep an English prompt mapped to the same German answer in every deck.
 
@@ -279,11 +279,11 @@ Quizzes are grouped by `level`: **Daily practice** (mixed rounds) first, then **
 
 ## Spaced Repetition and Due Review
 
-Every answered question (in any quiz except vocabulary, which keeps its own scheduler) gets a Leitner box that is replayed from `history.json`: a right answer moves it up one box, a wrong answer or *I don't know* sends it back to box 1. Boxes 1-5 come due after 0, 1, 3, 7 and 14 days. The menu shows the number due today. The mix `999_mix_due.ini` (`due_only = true`) plays only due questions; the other mixes take due questions first. Mix options in `[quiz]`: `exclude_types`, `levels` (for example `B1`), `due_only`, `max_per_quiz`, `size`.
+Every answered question (in any quiz except vocabulary, which keeps its own scheduler) gets a Leitner box that is replayed from `history.json`: a right answer moves it up one box, a wrong answer or *I don't know* sends it back to box 1. Boxes 1-5 come due after 0, 1, 3, 7 and 14 days. The menu shows the number due today. The mix `999_mix_due.ini` (`due_only = true`) plays only due questions; the other mixes take due questions first. Mix options in `[quiz]`: `vocab_setting` (vocabulary only when the learner switched it on), `exclude_types`, `levels` (for example `B1`), `due_only`, `max_per_quiz`, `size`.
 
 ## Mixed Practice and Readiness
 
-* **Mixed practice** (`950_mix_daily.ini`, `955_mix_with_vocab.ini`): every round is built from the questions you missed most recently, then from quizzes you have practised, then from untried quizzes. `max_per_quiz` caps how many questions one quiz contributes. Each answer is also credited to its source quiz, so the statistics stay accurate.
+* **Mixed practice** (`950_mix_daily.ini`): every round is built from the questions you missed most recently, then from quizzes you have practised, then from untried quizzes. `max_per_quiz` caps how many questions one quiz contributes. Each answer is also credited to its source quiz, so the statistics stay accurate. Vocabulary takes part when *Vocabulary in the daily mix* is on (website: Settings, Account; desktop: Settings, or `Mix_Vocabulary = true` in `cfg.ini`).
 * **Review -> Readiness (all quizzes):** a heat-map of accuracy by tag (case, gender, tense, connector, level ...) across every quiz, weakest first, with an "all time" and a "recent" column. Red is under 50 %, yellow 50-74 %, green 75 % and above. Tags need at least 3 answers to appear. Mixed rounds are not counted twice.
 
 ## Case Reference Window (`content/<lang>/cases.ini`)
@@ -294,7 +294,7 @@ Each `[tableN]` section is a tab (`title`, `columns`, optional `note` and `label
 
 ### Grammar guide (`content/<lang>/guide.txt`)
 
-The last tab of the same window, also available from the menu bar ("Grammar guide"), is a readable English guide to German grammar: the four cases, gender and articles, pronouns and possessives, prepositions, contractions (am, im, zum, ins ...), adjective endings, present tense, modal verbs, separable verbs, Perfekt and participles, participles as adjectives, word order, subordinate clauses, relative clauses, passive, Konjunktiv II, comparatives, reflexive verbs, genitive, verbs with prepositions (da-/wo-), negation, imperative, plurals and Präteritum. Pick a topic in the list on the left. Each topic has short explanations, tables and example sentences with the key word highlighted. During a quiz, "See in reference" opens the matching topic for quizzes that have no table of their own (for example Konjunktiv II or the passive).
+The last tab of the same window, also available from the menu bar ("Grammar guide"), is a readable English guide to German grammar: the four cases, gender and articles, pronouns and possessives, prepositions, contractions (am, im, zum, ins ...), adjective endings, present tense, modal verbs, separable verbs, Perfekt and participles, participles as adjectives, word order, subordinate clauses, relative clauses, passive, Konjunktiv II, comparatives, reflexive verbs, genitive, verbs with prepositions (da-/wo-), negation, imperative, plurals, Präteritum, question words, two-part connectors, lassen/brauchen and strong verbs. Pick a topic in the list on the left. Each topic has short explanations, tables and example sentences with the key word highlighted. During a quiz, "See in reference" opens the matching topic for quizzes that have no table of their own (for example Konjunktiv II or the passive).
 
 The guide is plain text, so you can add or edit topics without touching the code. Lines starting with `;` are comments.
 

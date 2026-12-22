@@ -24,17 +24,22 @@ class Catalog:
         self.quizzes, self.errors = core.shared_quizzes(cfg)  # the same parse the mixes use
         self.by_id = {quiz.id: quiz for quiz in self.quizzes}
         self.folder = core.BASE / cfg.content_dir / cfg.lang
+        self.renames = core.read_renames(cfg)  # for results saved under an older name
+
+    def find(self, quiz_id):
+        """The shared quiz of that name (or the one that replaced it), else None."""
+        return self.by_id.get(quiz_id) or self.by_id.get(self.renames.get(quiz_id))
 
     def load(self, quiz_id):
         """The quiz for a round, or None for an unknown id. Quizzes that keep per-round state
         (mixed practice draws its own questions) get a fresh instance; all others are only
         read during a round, so the shared one is used instead of parsing the file again."""
-        shared = self.by_id.get(quiz_id)
+        shared = self.find(quiz_id)
         if shared is None:
             return None
         if type(shared).round_state is core.Quiz.round_state:  # no state of its own
             return shared
-        return type(shared)(self.folder / f"{quiz_id}.ini", self.cfg)
+        return type(shared)(self.folder / f"{shared.id}.ini", self.cfg)
 
     def review_quiz(self):
         """The 'due for review' mix, if the content has one."""

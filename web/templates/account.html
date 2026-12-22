@@ -29,5 +29,9 @@
                'An e-mail when somebody logs in from a new browser.' if ready else 'Confirm an e-mail address first.',
                locked=not ready, live=True) }}
   {% endif %}
+
+  <h2>Practice</h2>
+  {{ ui.switch('mix', url_for('account.mix'), g.user['mix_vocab'], 'Vocabulary in the daily mix',
+               'The daily mix also asks words from the vocabulary decks.', live=True) }}
 </section>
 {% endblock %}

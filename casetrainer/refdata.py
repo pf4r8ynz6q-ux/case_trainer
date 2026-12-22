@@ -82,11 +82,14 @@ def parse_guide(text):
 REFERENCE_TABS = {
     "205_dieser_ein_mein": "Dieser / kein",
     "300_adjective_endings": "Adjective endings",
+    "207_a2_adjective_endings": "Adjective endings",
     "225_a2_reflexive_pronouns": "Pronouns",
     "320_b1_relative_pronouns": "Relative pronouns",
     "217_a2_contractions": "Contractions",
     "132_a1_personal_pronouns": "Pronouns",
     "135_a1_possessives": "Possessives",
+    "206_a2_possessives_all_cases": "Possessives",
+    "102_a1_articles_accusative": "Articles",
     "245_a2_two_way_prepositions": "Prepositions",
 }
 GUIDE_TOPICS = {  # quiz file name -> topic of the Grammar guide tab (when no table fits)
@@ -95,7 +98,7 @@ GUIDE_TOPICS = {  # quiz file name -> topic of the Grammar guide tab (when no ta
     "125_a1_noun_gender": "Gender", "130_a1_noun_plurals": "Plurals",
     "220_a2_separable_verbs": "Separable", "230_a2_comparatives": "Comparatives",
     "235_a2_haben_sein_perfekt": "Perfekt", "240_verb_government": "The four cases",
-    "305_verb_forms": "Perfekt", "310_word_order": "Word order",
+    "305_verb_forms": "Strong verbs", "310_word_order": "Word order",
     "315_b1_genitive": "Genitive", "325_b1_verb_prepositions": "Verbs with prepositions",
     "330_b1_da_wo_compounds": "Verbs with prepositions", "335_b1_konjunktiv_ii": "Konjunktiv II",
     "340_b1_passive": "Passive", "345_b1_combine_sentences": "Subordinate clauses",
@@ -103,7 +106,9 @@ GUIDE_TOPICS = {  # quiz file name -> topic of the Grammar guide tab (when no ta
     "355_b1_wenn_als_wann": "Subordinate clauses", "360_b1_time_prepositions": "Time prepositions",
     "260_a2_futur": "Future", "365_b1_zu_infinitive": "zu + infinitive",
     "370_b1_n_declination": "n-declination", "375_b1_indirect_questions": "Indirect questions",
-    "380_b1_plusquamperfekt": "Plusquamperfekt",
+    "380_b1_plusquamperfekt": "Plusquamperfekt", "107_a1_question_words": "Question words",
+    "237_a2_partizip": "Perfekt", "357_b1_two_part_connectors": "Two-part connectors",
+    "367_b1_lassen_brauchen": "lassen, brauchen",
 }
 PREP_CASES = {"akk": "Akkusativ", "dat": "Dativ", "gen": "Genitiv", "wechsel": "Wechsel"}
 TABLE_META_KEYS = ("title", "columns", "note", "label_cols")

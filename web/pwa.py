@@ -17,7 +17,7 @@ def manifest():
     data = {
         "name": "Case Trainer",
         "short_name": "Case Trainer",
-        "description": "Practise German cases: Akkusativ, Dativ and more.",
+        "description": "Practice German cases: Akkusativ, Dativ and more.",
         "id": "/",
         "start_url": "/quizzes",
         "scope": "/",

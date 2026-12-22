@@ -62,9 +62,9 @@ def test_row_parameter_focuses_the_right_row(app, client):
 
 
 def test_guide_topics_and_topic_search(app, client):
-    """30 topics; ?topic= jumps to the first title with that start."""
+    """34 topics; ?topic= jumps to the first title with that start."""
     ref = app.extensions["reference"]
-    assert len(ref.topics) == 30
+    assert len(ref.topics) == 34
     for idx, topic in enumerate(ref.topics):
         response = client.get(f"/guide/{idx}")
         assert response.status_code == 200 and topic["title"].split(" (")[0] in response.get_data(

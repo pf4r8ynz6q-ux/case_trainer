@@ -187,3 +187,75 @@ def test_listening_needs_the_website(env):
     assert quizzes["145_a1_listening"].web_only and quizzes["150_a1_reading"].web_only
     assert not any(quiz.web_only for quiz in quizzes.values()
                    if quiz.type_id not in ("dictation", "reading"))
+
+
+def test_reading_options_are_shuffled_but_stay_put(env):
+    """The right option is not always in the same place; within a round it does not move, also
+    after the round was saved and resumed; richtig / falsch keep their order."""
+    cfg, quizzes = env
+    quiz = quizzes["275_a2_reading"]
+    idx = next(i for i, q in enumerate(quiz.questions) if len(q["options"]) == 3)
+    places = set()
+    for _ in range(60):
+        rnd = Round(quiz, cfg, [idx])
+        shown = rnd.view()["choices"]
+        assert shown == rnd.view()["choices"]
+        assert shown == Round.from_state(rnd.to_state(), quiz, cfg).view()["choices"]
+        assert sorted(value for value, _label in shown) == sorted(quiz.questions[idx]["options"])
+        places.add([value for value, _label in shown].index(quiz.questions[idx]["answer"]))
+    assert places == {0, 1, 2}
+    first = next(i for i, q in enumerate(quiz.questions) if q["answer"] == "richtig")
+    assert [value for value, _ in Round(quiz, cfg, [first]).view()["choices"]] \
+        == ["richtig", "falsch"]
+
+
+def test_reading_starts_with_texts_that_were_not_read_yet(env, tmp_path):
+    """Three rounds of three texts show all nine texts."""
+    cfg, quizzes = env
+    quiz, seen = quizzes["150_a1_reading"], set()
+    history = core.History(tmp_path / "h.json")
+    for hour in range(3):
+        picked = quiz.pick(history=history)
+        seen |= {quiz.questions[idx]["text"] for idx in picked}
+        history.data.append({"quiz": quiz.id, "lang": cfg.lang, "score": 0, "total": len(picked),
+                             "ts": f"2026-12-22T1{hour}:00:00",
+                             "items": [{"q": quiz.questions[idx]["prompt"], "ok": True, "tags": {}}
+                                       for idx in picked]})
+    assert len(seen) == len(quiz.texts) == 9
+
+
+def test_other_correct_words_count_and_show_the_usual_one(env):
+    """'das Ticket' is right for 'the ticket'; the explanation still teaches die Fahrkarte."""
+    cfg, quizzes = env
+    deck = quizzes["500_vocab_a1_basics"]
+    idx = next(i for i, q in enumerate(deck.questions) if q["prompt"] == "the ticket")
+    for word, right in (("die Fahrkarte", True), ("das Ticket", True), ("der Ticket", False)):
+        feedback = Round(deck, cfg, [idx]).grade([word])
+        assert feedback.ok is right and "die Fahrkarte, also: das Ticket" in feedback.detail
+
+
+def test_vocabulary_in_the_daily_mix_is_a_setting(env):
+    """One daily mix; the setting decides about vocabulary, also while a round is resumed."""
+    cfg, quizzes = env
+    path = core.BASE / cfg.content_dir / cfg.lang / "950_mix_daily.ini"
+    history = core.History(core.BASE / "does-not-exist.json")
+    mix = type(quizzes["950_mix_daily"])(path, cfg)
+    assert "vocab" in mix.excluded
+    mix.use_vocab(True)
+    mix.size = 400
+    mix.pick(history=history)
+    assert "vocab" in {q["_quiz"].type_id for q in mix.questions}
+    assert type(mix)(path, cfg).restore_round(mix.round_state())  # the switch is off again here
+
+
+def test_a_replaced_file_left_behind_is_ignored(env, tmp_path, monkeypatch):
+    """Unzipping an update keeps old files: one that renames.json replaces must not show up."""
+    cfg, _quizzes = env
+    folder = tmp_path / cfg.content_dir / cfg.lang
+    folder.mkdir(parents=True)
+    text = "[quiz]\ntitle = {}\n[questions]\n1 = a ___ | b\n"
+    for name in ("old_one", "new_one", "other"):
+        (folder / f"{name}.ini").write_text(text.format(name), "utf-8")
+    (folder / "renames.json").write_text('{"old_one": "new_one", "other": "gone"}', "utf-8")
+    monkeypatch.setattr(core, "BASE", tmp_path)
+    assert [quiz.id for quiz in core.discover(cfg)[0]] == ["new_one", "other"]

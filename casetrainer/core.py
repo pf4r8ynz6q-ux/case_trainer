@@ -59,6 +59,7 @@ class Config:  # pylint: disable=too-few-public-methods,too-many-instance-attrib
         "colorblind": "false",
         "second_chance": "true",
         "retype_after_miss": "true",
+        "mix_vocabulary": "false",
     }
 
     def __init__(self, path=None):
@@ -84,6 +85,7 @@ class Config:  # pylint: disable=too-few-public-methods,too-many-instance-attrib
         self.colorblind = _to_bool(settings["colorblind"])
         self.second_chance = _to_bool(settings["second_chance"])
         self.retype = _to_bool(settings["retype_after_miss"])
+        self.mix_vocab = _to_bool(settings["mix_vocabulary"])
 
 
 class Quiz:  # pylint: disable=too-many-instance-attributes
@@ -165,6 +167,10 @@ class Quiz:  # pylint: disable=too-many-instance-attributes
         if self.choice_list and self.n_inputs(question) == 1:
             return [(item, item) for item in self.choice_list]
         return None
+
+    def mixes_choices(self, _question):
+        """True when the answer buttons should come in a new order in every round."""
+        return False
 
     def tiles(self, _question, _shown):
         """Pieces the learner may tap to build the answer, in the order shown, or None."""
@@ -467,6 +473,15 @@ class History:
         return {prompt for prompt, is_ok in last_result.items() if not is_ok}
 
 
+def read_renames(cfg):
+    """{old file name: new file name} from content/<lang>/renames.json (without ``.ini``)."""
+    folder = BASE / cfg.content_dir / cfg.lang
+    try:
+        return json.loads((folder / "renames.json").read_text("utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
 def apply_renames(cfg):
     """Carry results over when quiz files were renumbered (content/<lang>/renames.json).
 
@@ -475,10 +490,7 @@ def apply_renames(cfg):
     unzipping an update over an old install) is moved to ``_replaced/`` so it is not listed twice.
     """
     folder = BASE / cfg.content_dir / cfg.lang
-    try:
-        renames = json.loads((folder / "renames.json").read_text("utf-8"))
-    except (OSError, ValueError):
-        return
+    renames = read_renames(cfg)
     for old, new in renames.items():
         old_file = folder / f"{old}.ini"
         if old_file.exists() and (folder / f"{new}.ini").exists():
@@ -534,10 +546,17 @@ def shared_quizzes(cfg):
 
 
 def discover(cfg):
-    """Discover and instantiate all quiz files available for the configured language."""
+    """Discover and instantiate all quiz files available for the configured language.
+
+    A file that renames.json replaces is skipped when its new file is there: unzipping an update
+    over an older copy leaves the old file behind.
+    """
     found, errors = [], []
     target_dir = BASE / cfg.content_dir / cfg.lang
+    renames = read_renames(cfg)
     for ini_file in sorted(target_dir.glob("*.ini")):
+        if (target_dir / f"{renames.get(ini_file.stem, '')}.ini").exists():
+            continue
         try:
             parser = read_ini(ini_file)
             if not parser.has_section("questions"):

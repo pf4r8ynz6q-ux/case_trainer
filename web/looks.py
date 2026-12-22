@@ -11,10 +11,10 @@ from casetrainer import palettes
 COLOURS = {  # value: (name, what it is for)
     "standard": ("Standard", "Green is right, red is wrong."),
     "redgreen": ("Red-green", "Blue is right, orange is wrong. Works for the most common kinds "
-                              "of colour blindness."),
-    "blueyellow": ("Blue-yellow", "Teal is right, red is wrong. For tritan colour blindness."),
+                              "of color blindness."),
+    "blueyellow": ("Blue-yellow", "Teal is right, red is wrong. For tritan color blindness."),
     "contrast": ("High contrast", "Black, white and strong outlines. Also works without any "
-                                  "colour vision."),
+                                  "color vision."),
 }
 WARN = {"redgreen": ("#e69f00", "#f0e442"), "blueyellow": ("#b07a00", "#f0c75e"),
         "contrast": ("#7a5200", "#ffe14d")}

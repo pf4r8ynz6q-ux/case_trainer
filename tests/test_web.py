@@ -433,6 +433,27 @@ def test_daily_mix_and_vocab_rounds_work(app, client):
     assert derived == 1 and count > 2  # the mix copy plus the per-quiz runs plus the vocab run
 
 
+def test_the_mix_setting_and_results_of_the_old_mix(app, client):
+    """The switch in the settings turns vocabulary on; results of the old second mix keep a name."""
+    register(client)
+    uid = db_of(app).execute("SELECT id FROM users").fetchone()["id"]
+    page = client.get("/account/").get_data(as_text=True)
+    assert 'id="set-mix" role="switch" aria-checked="false"' in page
+    post(client, "/account/mix", page="/account/")
+    page = client.get("/account/").get_data(as_text=True)
+    assert 'id="set-mix" role="switch" aria-checked="true"' in page
+    assert repo_of(app).users.by_id(uid)["mix_vocab"] == 1
+    start(client, "950_mix_daily")
+    assert "vocab" in {quiz.type_id for quiz in app.extensions["catalog"].quizzes}
+    assert "955_mix_with_vocab" not in client.get("/quizzes").get_data(as_text=True)
+    run = {"quiz": "955_mix_with_vocab", "lang": "de", "ts": "2026-12-20T10:00:00", "score": 1,
+           "total": 1, "items": [{"q": "x", "ok": True, "given": "x", "a": "x", "tags": {}}]}
+    run_id = repo_of(app).learning.add_run(uid, run, True)
+    assert client.get(f"/results/{run_id}").status_code == 200
+    stats = client.get("/stats").get_data(as_text=True)
+    assert "Daily mix" in stats and "955_mix" not in stats
+
+
 def test_users_are_isolated(app):
     """Nobody can open or influence another user's results."""
     alice, bob = app.test_client(), app.test_client()

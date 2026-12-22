@@ -20,7 +20,7 @@
     {% endfor %}
   </div>
 
-  <h2 id="set-colours">Colours</h2>
+  <h2 id="set-colours">Colors</h2>
   {% if g.user %}
   {{ ui.switch('dark', url_for('account.theme'), g.user['theme'] == 'dark', 'Dark mode', 'Light text on a dark page.', live=True) }}
   {% endif %}

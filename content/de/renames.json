@@ -52,5 +52,6 @@
  "70_mix_daily": "950_mix_daily",
  "71_mix_with_vocab": "955_mix_with_vocab",
  "72_mix_b1_exam": "960_mix_b1_exam",
- "73_mix_due": "999_mix_due"
+ "73_mix_due": "999_mix_due",
+ "955_mix_with_vocab": "950_mix_daily"
 }
