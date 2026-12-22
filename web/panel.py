@@ -9,8 +9,10 @@ Two roles besides the ordinary user (column ``users.role``):
   (web/invites.py). Nobody can change a super user here;
   the role is given and taken with ``python -m web.admin`` (web/admin.py).
 
-The pages need Face ID or an authenticator code at sign-in, not only the password. To everyone
-else they answer "not found".
+The pages need Face ID or an authenticator code at sign-in, not only the password, and an admin
+also needs a confirmed e-mail address (if the site sends e-mail). A super user does not: the role
+comes from the command line, and a broken mailbox must not lock the owner out. To everyone else
+the pages answer "not found".
 """
 import time
 from datetime import datetime, timezone
@@ -20,7 +22,7 @@ from flask import (Blueprint, abort, flash, g, redirect, render_template, reques
                    url_for)
 from werkzeug.security import check_password_hash
 
-from web import notices, switches
+from web import mailing, notices, switches
 from web.auth import STAFF, has_second_factor, record_attempt, throttled
 from web.db import get_repo
 
@@ -43,6 +45,11 @@ LIMITS = (("1h", "1 hour", HOURS), ("6h", "6 hours", 6 * HOURS), ("1d", "1 day",
 MAX_TITLE, MAX_BODY = 80, 1000
 
 
+def _unconfirmed(staff):
+    """True for an admin whose e-mail address is missing or not confirmed."""
+    return staff["role"] == "admin" and mailing.mail_on() and not mailing.can_mail(staff)
+
+
 def staff_only(*roles):
     """Let only these roles in, and only after a sign-in with Face ID or an authenticator code."""
     def decorate(view):
@@ -55,8 +62,9 @@ def staff_only(*roles):
             if g.user["role"] not in roles:
                 abort(404)
             ready = has_second_factor(g.user)
-            if not ready or not session.get("strong"):
-                return render_template("admin_prove.html", ready=ready), 403
+            if not ready or not session.get("strong") or _unconfirmed(g.user):
+                return render_template("admin_prove.html", ready=ready,
+                                       unconfirmed=_unconfirmed(g.user)), 403
             return view(*args, **kwargs)
         return wrapped
     return decorate
@@ -168,7 +176,8 @@ def user(user_id):
     target = get_repo().admin.card(user_id)
     if target is None:
         abort(404, "That account does not exist any more.")
-    return render_template("admin_user.html", u=target, allowed=may_change(target), when=_when)
+    return render_template("admin_user.html", u=target, allowed=may_change(target), when=_when,
+                           minutes=mailing.TTL["invite"] // 60)
 
 
 @bp.post("/users/<int:user_id>/disable")
@@ -194,9 +203,12 @@ def enable(user_id):
 @bp.post("/users/<int:user_id>/role")
 @staff_only("super")
 def role(user_id):
-    """Make a user an admin, or take the admin rights away again."""
+    """Take the admin rights away. Giving them needs a link (web/invites.py); only a site that
+    cannot send e-mail does it here."""
     target = _target(user_id)
     new = "user" if target["role"] == "admin" else "admin"
+    if new == "admin" and mailing.mail_on():
+        abort(403, "Send an admin link for this.")
     done = get_repo().admin.set_role(user_id, target["role"], new)
     if new == "admin":
         _result(done, "made admin", target, f"{target['username']} is an admin now.")

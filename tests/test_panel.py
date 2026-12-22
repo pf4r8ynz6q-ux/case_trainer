@@ -43,12 +43,19 @@ def staffed_fixture(app):
         conn.commit()
         if role != "user":
             repo_of(app).users.set_totp(uid(app, name), totp.new_secret(), True)
+        if role == "admin":  # admins need a confirmed address
+            repo_of(app).users.set_email(uid(app, name), f"{name}@example.org", verified=True)
     return app
 
 
 def act(client, app, name, action, **fields):
     """Press a button on the page of an account."""
     return post(client, f"/admin/users/{uid(app, name)}/{action}", fields, page="/account/")
+
+
+def promote(app, name):
+    """Make a user an admin (on the site this takes a link, see tests/test_invites.py)."""
+    assert repo_of(app).admin.set_role(uid(app, name), "user", "admin")
 
 
 def flip(client, name, value, **fields):
@@ -209,7 +216,7 @@ def test_an_admin_cannot_touch_staff_or_use_super_rights(staffed):
     for name in (ROOT, HELPER):
         assert act(helper, staffed, name, "disable").status_code == 403
     assert act(root, staffed, ROOT, "disable").status_code == 403
-    act(root, staffed, ALICE, "role")  # a second admin is out of reach for the first one, too
+    promote(staffed, ALICE)  # a second admin is out of reach for the first one, too
     assert act(helper, staffed, ALICE, "disable").status_code == 403
     act(root, staffed, ALICE, "role")
     for action in ("role", "clear", "delete"):
@@ -224,11 +231,10 @@ def test_an_admin_cannot_touch_staff_or_use_super_rights(staffed):
     assert "Lock the site" not in page and "clear everyone" not in page
 
 
-def test_super_user_makes_disables_and_removes_admins(staffed):
+def test_super_user_disables_and_removes_admins(staffed):
     """Rights change at once, also for somebody who is logged in."""
     root, helper = sign_in(staffed, ROOT), sign_in(staffed, HELPER)
-    act(root, staffed, ALICE, "role")
-    assert role_of(staffed, ALICE) == ("admin", 0)
+    promote(staffed, ALICE)
     assert helper.get("/admin/").status_code == 200
     act(root, staffed, HELPER, "role")
     assert role_of(staffed, HELPER) == ("user", 0) and helper.get("/admin/").status_code == 404

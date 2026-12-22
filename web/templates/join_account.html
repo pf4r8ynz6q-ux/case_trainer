@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Become an admin{% endblock %}
+{% block body %}
+<section class="panel narrow">
+  <h1>Become an admin</h1>
+  <p class="long">{{ invite['sender'] }} invites you to help run this site. Your account <strong>{{ owner['username'] }}</strong> gets admin rights when you accept. The link works until {{ ui.moment(invite['expires']) }}.</p>
+  {% if mine %}
+  <form method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <button class="primary">Accept</button>
+  </form>
+  <p class="muted small">The admin pages need a passkey or two-factor login. If you have neither, you turn one on in the next step.</p>
+  {% elif g.user %}
+  <p class="flash">You are logged in as {{ g.user['username'] }}. Log out, log in as {{ owner['username'] }}, then open the link again.</p>
+  <form method="post" action="{{ url_for('auth.logout') }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <button class="primary">Log out</button>
+  </form>
+  {% else %}
+  <p>Log in as {{ owner['username'] }} first. You then come back to this page.</p>
+  <p><a class="button primary" href="{{ url_for('auth.login', next=request.path) }}">Log in</a></p>
+  {% endif %}
+</section>
+{% endblock %}

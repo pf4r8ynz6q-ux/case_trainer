@@ -4,9 +4,10 @@ import time
 
 import pytest  # pylint: disable=import-error
 
-from test_panel import ALICE, HELPER, ROOT, flip, sign_in
+from test_panel import ALICE, HELPER, ROOT, act, flip, sign_in, uid
 from test_panel import staffed_fixture  # noqa: F401  pylint: disable=unused-import
 from test_web import PASSWORD, db_of, post, repo_of
+from web import totp
 
 NEW = "new@example.org"
 
@@ -37,6 +38,11 @@ def join(client, path, name="nora", **changes):
     """Fill in the form behind a link."""
     return post(client, path, {"username": name, "password": PASSWORD, "confirm": PASSWORD,
                                **changes}, page="/login")
+
+
+def give_address(app, name, verified=False):
+    """Give an account an e-mail address."""
+    repo_of(app).users.set_email(uid(app, name), f"{name}@example.org", verified)
 
 
 def role(app, name):
@@ -89,8 +95,78 @@ def test_the_sender_is_told(staffed, root, outbox):
     invite(root)
     join(staffed.test_client(), link(outbox))
     note = next(message for message in outbox if message["to"] == "root@example.org")
-    assert "nora has created an admin account" in note["body"] and NEW in note["body"]
+    assert "nora is an admin now" in note["body"] and NEW in note["body"]
     assert "disable the account" in note["body"] and "reset your password" not in note["body"]
+
+
+# ---------- somebody who has an account ----------
+def test_an_account_becomes_an_admin_only_through_the_link(staffed, root, outbox):
+    """The button on the page of the account sends the link; the user logs in and accepts."""
+    give_address(staffed, ALICE)
+    page = root.get(f"/admin/users/{uid(staffed, ALICE)}").get_data(as_text=True)
+    assert "Send admin link" in page and "Make admin" not in page
+    assert act(root, staffed, ALICE, "role").status_code == 403  # the old way is closed
+    invite(root, "Alice@example.org")
+    assert role(staffed, ALICE) == "user"
+    body = outbox[-1]["body"]
+    assert body.startswith("Hello alice,") and "log in as alice to accept" in body
+    guest, path = staffed.test_client(), link(outbox)
+    page = guest.get(path).get_data(as_text=True)
+    assert "Log in as alice first" in page and f'href="/login?next={path}"' in page
+    answer = post(guest, f"/login?next={path}", {"username": ALICE, "password": PASSWORD})
+    assert answer.headers["Location"].endswith(path) and role(staffed, ALICE) == "user"
+    assert ">Accept</button>" in guest.get(path).get_data(as_text=True)
+    assert role(staffed, ALICE) == "user"  # looking is not accepting
+    answer = post(guest, path, page="/account/")
+    assert answer.headers["Location"].endswith("/account/security")
+    user = repo_of(staffed).users.by_name(ALICE)
+    assert (user["role"], user["email_verified"]) == ("admin", 1)
+    assert guest.get(path).status_code == 400
+    assert "accepted the admin link of" in root.get("/admin/log").get_data(as_text=True)
+
+
+def test_nobody_else_can_accept_for_an_account(staffed, root, outbox):
+    """Having the link is not enough: it takes the account as well."""
+    give_address(staffed, ALICE)
+    invite(root, "alice@example.org")
+    path = link(outbox)
+    join(staffed.test_client(), path, "nora")  # not logged in: no new account either
+    assert role(staffed, "nora") is None and role(staffed, ALICE) == "user"
+    helper = sign_in(staffed, HELPER)
+    page = helper.get(path).get_data(as_text=True)
+    assert "You are logged in as helper" in page and ">Accept</button>" not in page
+    post(helper, path, page="/account/")
+    assert role(staffed, ALICE) == "user"
+
+
+def test_an_account_with_a_second_factor_goes_straight_to_the_admin_pages(staffed, root, outbox):
+    """Nothing is left to set up."""
+    give_address(staffed, ALICE, verified=True)
+    repo_of(staffed).users.set_totp(uid(staffed, ALICE), totp.new_secret(), True)
+    alice = sign_in(staffed, ALICE)
+    invite(root, "alice@example.org")
+    answer = post(alice, link(outbox), page="/account/")
+    assert answer.headers["Location"].endswith("/admin/")
+    assert alice.get("/admin/").status_code == 200
+
+
+def test_an_account_disabled_in_the_meantime_cannot_accept(staffed, root, outbox):
+    """The link then leads nowhere."""
+    give_address(staffed, ALICE)
+    invite(root, "alice@example.org")
+    act(root, staffed, ALICE, "disable")
+    assert staffed.test_client().get(link(outbox)).status_code == 400
+
+
+def test_without_an_address_the_page_says_what_is_missing(staffed, root):
+    """No address, no link, no rights. Only a site without e-mail gives them directly."""
+    page = root.get(f"/admin/users/{uid(staffed, ALICE)}").get_data(as_text=True)
+    assert "has no e-mail address" in page and "Send admin link" not in page
+    staffed.extensions["mailer"].mode = "off"
+    page = root.get(f"/admin/users/{uid(staffed, ALICE)}").get_data(as_text=True)
+    assert "Make admin" in page
+    act(root, staffed, ALICE, "role")
+    assert role(staffed, ALICE) == "admin"
 
 
 # ---------- when a link does not work ----------
@@ -173,14 +249,15 @@ def test_only_super_users_send_links(staffed, root, outbox):
 
 
 def test_addresses_are_checked(staffed, root, outbox):
-    """Nonsense is refused; an address that has an account leads to that account."""
+    """Nonsense is refused, and so are accounts that are admins already or disabled."""
     answer = invite(root, "nonsense")
     assert answer.status_code == 400 and 'value="nonsense"' in answer.get_data(as_text=True)
-    data = repo_of(staffed).users
-    data.set_email(data.by_name(ALICE)["id"], "alice@example.org")
-    answer = invite(root, "Alice@example.org")
-    assert answer.headers["Location"].endswith(f"/admin/users/{data.by_name(ALICE)['id']}")
-    assert "already has an account" in root.get("/admin/").get_data(as_text=True)
+    for name, said in ((HELPER, "an admin already"), (ALICE, "Enable the account first")):
+        give_address(staffed, name)
+        act(root, staffed, ALICE, "disable")
+        answer = invite(root, f"{name}@example.org")
+        assert answer.headers["Location"].endswith(f"/admin/users/{uid(staffed, name)}")
+        assert said in root.get("/admin/").get_data(as_text=True)
     assert not outbox
 
 
@@ -208,3 +285,21 @@ def test_a_browser_that_is_logged_in_changes_to_the_new_account(root, outbox):
     assert "You are logged in as root" in root.get(link(outbox)).get_data(as_text=True)
     join(root, link(outbox))
     assert "nora" in root.get("/account/").get_data(as_text=True)
+
+
+def test_an_admin_keeps_a_confirmed_address(staffed):
+    """Without one the admin pages are closed; a super user cannot be locked out like this."""
+    data, helper = repo_of(staffed).users, sign_in(staffed, HELPER)
+    assert helper.get("/admin/").status_code == 200
+    for address, said in ((None, "Add an address"), ("other@example.org", "Open the link we sent")):
+        data.set_email(uid(staffed, HELPER), address)
+        page = helper.get("/admin/")
+        assert page.status_code == 403 and said in page.get_data(as_text=True)
+        assert flip(helper, "registration", "0").status_code == 403
+    staffed.extensions["mailer"].mode = "off"
+    assert helper.get("/admin/").status_code == 200
+    staffed.extensions["mailer"].mode = "memory"
+    data.verify_email(uid(staffed, HELPER), "other@example.org")
+    assert helper.get("/admin/").status_code == 200
+    assert not data.by_name(ROOT)["email"]
+    assert sign_in(staffed, ROOT).get("/admin/").status_code == 200

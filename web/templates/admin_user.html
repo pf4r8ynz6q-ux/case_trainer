@@ -47,8 +47,21 @@
   <p>An admin can switch registration and logins on or off and disable ordinary users.</p>
   {{ button('panel.role', 'Remove admin rights', '', 'Remove the admin rights of ' ~ u['username'] ~ '?') }}
   {% else %}
-  <p>An admin can switch registration and logins on or off and disable ordinary users. They need a passkey or an authenticator app to open the admin pages.</p>
+  <p>An admin can switch registration and logins on or off, disable ordinary users and write notifications. They need a passkey or an authenticator app to open the admin pages.</p>
+  {% if not mail_on() %}
   {{ button('panel.role', 'Make admin', '', 'Make ' ~ u['username'] ~ ' an admin?') }}
+  {% elif u['disabled'] %}
+  <p>To make {{ u['username'] }} an admin, enable the account first.</p>
+  {% elif u['email'] %}
+  <p>{{ u['username'] }} becomes an admin after opening a link that we e-mail to <strong>{{ u['email'] }}</strong> and logging in. The link works for {{ minutes }} minutes.</p>
+  <form method="post" action="{{ url_for('invites.invite') }}" data-confirm="E-mail {{ u['username'] }} a link to become an admin?">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="email" value="{{ u['email'] }}">
+    <button>Send admin link</button>
+  </form>
+  {% else %}
+  <p>{{ u['username'] }} has no e-mail address, so we cannot send the link that makes somebody an admin. {{ u['username'] }} can add an address under Settings, Account.</p>
+  {% endif %}
   {% endif %}
 
   <h2>Cannot be undone</h2>

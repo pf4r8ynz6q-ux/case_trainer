@@ -3,7 +3,11 @@
 {% block body %}
 <section class="panel narrow">
   <h1>One more step</h1>
-  {% if ready %}
+  {% if unconfirmed %}
+  <p>The admin pages need a confirmed e-mail address on your account.</p>
+  <p>{% if g.user['email'] %}Open the link we sent to <strong>{{ g.user['email'] }}</strong>. You can have it sent again in the settings.{% else %}Add an address in the settings, then open the link we send you.{% endif %}</p>
+  <p><a class="button" href="{{ url_for('account.page') }}">Open settings</a></p>
+  {% elif ready %}
   <p>You signed in with your password. The admin pages need a passkey or a code from your authenticator app.</p>
   <p>Log out, then sign in that way.</p>
   <form method="post" action="{{ url_for('auth.logout') }}">

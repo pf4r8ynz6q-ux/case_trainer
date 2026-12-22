@@ -362,10 +362,9 @@ the `CT_BASE_URL` address, so a change of domain means the devices must be added
 | Write notifications for all users, change, end and delete them | yes | yes |
 | See the log of admin actions | yes | yes |
 | Disable and enable admins | no | yes |
-| Make a user an admin, or remove the rights | no | yes |
 | Clear the learning data of one user or of everyone | no | yes |
 | Delete an account (it must be disabled first) | no | yes |
-| Invite a new admin by e-mail | no | yes |
+| Send somebody an admin link by e-mail, or remove admin rights | no | yes |
 | Lock the site for maintenance | no | yes |
 
 - **First super user:** the role is given outside the site, so no page can hand it out. Deploy,
@@ -380,14 +379,22 @@ the `CT_BASE_URL` address, so a change of domain means the devices must be added
   authenticator code. An admin who used only the password is asked to log out and sign in again,
   and cannot add or remove passkeys until then. An admin who lost the device can
   be helped with `python -m web.admin disable-2fa NAME`.
-- **Inviting an admin:** *Users*, *Invite an admin* e-mails a link that works once and for ten
-  minutes (`TTL` in `web/mailing.py`), also while registrations are off. Whoever opens it creates an
-  account that is an admin from the start; its address counts as confirmed. The new admin is led to
-  the Security tab, because the admin pages open only with a passkey or an authenticator app. The
+- **Inviting an admin:** nobody becomes an admin on the site without opening a link sent by e-mail.
+  It works once and for ten minutes (`TTL` in `web/mailing.py`). *Users*, *Invite an admin* takes
+  any address; *Send admin link* on the page of an account uses the address of that account. If the
+  address belongs to an account, its user opens the link, logs in and accepts. If not, the link
+  leads to a form for a new account that is an admin from the start, also while registrations are
+  off. The address counts as confirmed afterwards. The new admin is led to the
+  Security tab, because the admin pages open only with a passkey or an authenticator app. The
   page lists the open links and can cancel them. A link also ends when a newer one goes to the same
   address, or when its sender is no longer a super user. Only the hash of a link is stored
   (table `invites`), every step is in the log, and a sender with a confirmed address gets a note
-  when the link was used. Without e-mail, let the person register and use *Make admin*.
+  when the link was used. An account without an address has to add one first. On a site that sends
+  no e-mail, the page of an account has a *Make admin* button that works at once, and
+  `python -m web.admin make-admin NAME` always does.
+- **Confirmed address:** the admin pages stay closed for an admin whose e-mail address is missing or
+  not confirmed, for example after removing or changing it. This does not apply to a super user, so
+  that a mail problem cannot lock the owner out, nor to a site that sends no e-mail.
 - **Disabled accounts** are logged out on their next request, and password, passkey and reset links
   stop working for them. Their data stays until a super user deletes the account.
 - **Notifications** reach every user on the site itself (no e-mail, no push). Each one has a title, an

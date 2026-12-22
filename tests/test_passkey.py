@@ -88,7 +88,7 @@ def test_face_id_opens_the_admin_pages_but_not_a_closed_door(app, client, monkey
     register(client, "alice")
     repo, conn = repo_of(app), db_of(app)
     alice = repo.users.by_name("alice")["id"]
-    conn.execute("UPDATE users SET role = 'admin'")
+    conn.execute("UPDATE users SET role = 'admin', email = 'a@example.org', email_verified = 1")
     conn.commit()
     repo.passkeys.add(alice, {"cred_id": passkey.bytes_to_base64url(b"cred"), "sign_count": 0,
                               "public_key": "AAAA", "name": "Added today",

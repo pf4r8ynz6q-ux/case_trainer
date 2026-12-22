@@ -105,15 +105,18 @@ def accept_login_code(user, code):
     return found is not None
 
 
-def send_invite(address, sender, token):
-    """E-mail the link for creating an admin account (web/invites.py)."""
+def send_invite(address, sender, token, owner=None):
+    """E-mail an admin link (web/invites.py). ``owner`` = the account that has this address."""
+    minutes = TTL["invite"] // 60
+    todo = (f"Open this link within {minutes} minutes and log in as {owner['username']} to accept:"
+            if owner else f"Open this link and create your account within {minutes} minutes:")
     _send(address, "you are invited as an admin", [
-        "Hello,", "",
-        f"{sender} invites you to help run {current_app.config['SITE_NAME']} as an admin. Open "
-        f"this link and create your account within {TTL['invite'] // 60} minutes:", "",
+        f"Hello {owner['username']}," if owner else "Hello,", "",
+        f"{sender} invites you to help run {current_app.config['SITE_NAME']} as an admin. "
+        + todo, "",
         f"{base_url()}/join/{token}", "",
         f"The link works once. If it has run out, ask {sender} for a new one.", "",
-        "If you did not expect this message, ignore it. Nothing happens unless the link is "
+        "If you did not expect this message, ignore it. Nothing changes unless the link is "
         "used."])
 
 
