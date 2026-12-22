@@ -1,4 +1,5 @@
 """Admin pages (web/panel.py): roles, disabled accounts, site switches and the extra sign-in."""
+import re
 import time
 
 import pytest  # pylint: disable=import-error
@@ -365,3 +366,39 @@ def test_command_line_is_the_way_back_in(staffed, monkeypatch, capsys):
     assert [role_of(staffed, name) for name in (ROOT, HELPER, ALICE)] == [
         ("user", 0), ("admin", 0), ("super", 0)]
     assert repo_of(staffed).admin.recent_log(1)[0]["actor"] == "command line"
+
+
+# ---------- password managers ----------
+def boxes(html):
+    """[(form number, attributes)] of every box a password manager can see, in page order."""
+    found = []
+    for number, form in enumerate(re.split(r"<form\b", html)):
+        for tag in re.findall(r"<input\b[^>]*>", form):
+            if 'type="hidden"' not in tag:
+                found.append((number, tag))
+    return found
+
+
+def test_only_logins_are_offered_to_password_managers(staffed):
+    """A box that asks for no username, address, password or code tells password managers to stay
+    away; a box for the current password says whose it is."""
+    staffed.config["INVITE_CODE"] = "welcome"
+    root = sign_in(staffed, ROOT)
+    post(root, "/start/200_cases_mixed", page="/quizzes")
+    pages = ["/admin/", "/admin/users", f"/admin/users/{uid(staffed, ALICE)}", "/account/data",
+             "/quizzes", "/quiz"]
+    seen = [(root, path) for path in pages] + [(staffed.test_client(), "/register")]
+    marked = 0
+    for client, path in seen:
+        whose = {}  # form number: the username it names
+        for number, tag in boxes(client.get(path).get_data(as_text=True)):
+            kind = re.search(r'autocomplete="([^"]*)"', tag)
+            kind = kind.group(1) if kind else ""
+            if kind == "username" and " hidden" in tag:
+                whose[number] = re.search(r'value="([^"]*)"', tag).group(1)
+            elif kind == "current-password":
+                assert whose.get(number) == ROOT, (path, tag)
+            elif kind in ("", "off"):
+                assert "data-1p-ignore" in tag, (path, tag)
+                marked += 1
+    assert marked >= 8

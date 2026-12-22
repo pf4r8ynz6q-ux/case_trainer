@@ -14,7 +14,7 @@
     <label>E-mail address {% if not mail_on() %}(optional){% else %}(optional, needed to reset a forgotten password){% endif %}
       <input name="email" type="email" autocomplete="email" maxlength="254"></label>
     {% if needs_code %}
-    <label>Invite code <input name="invite" autocomplete="off" required></label>
+    <label>Invite code <input name="invite" autocomplete="off" {{ no_login }} required></label>
     {% endif %}
     {{ turnstile() }}
     <button class="primary">Create account</button>

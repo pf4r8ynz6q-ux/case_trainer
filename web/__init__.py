@@ -10,12 +10,18 @@ from datetime import timedelta
 from pathlib import Path
 
 from flask import Flask, redirect, render_template, url_for
+from markupsafe import Markup
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from casetrainer import core
 from web import (access, account, auth, d1, db, looks, mailer, mailing, panel, passkey, pwa,
                  quiz, recover, reference, security, switches, timing, turnstile, twofactor)
 from web.catalog import Catalog
+
+
+# For text boxes that are no login: 1Password, LastPass, Bitwarden and Dashlane leave them alone.
+# Without it they take a box above a password for the username.
+NO_LOGIN = Markup('data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other"')
 
 
 def _instance_dir():
@@ -111,6 +117,7 @@ def create_app(overrides=None):
     if smtp_on and not app.config["BASE_URL"].startswith("https://"):
         raise RuntimeError("Set CT_BASE_URL to the site's https:// address: e-mailed links use it")
     app.jinja_env.globals["mail_on"] = mailing.mail_on
+    app.jinja_env.globals["no_login"] = NO_LOGIN
     app.jinja_env.globals["access_classes"] = access.classes
     app.jinja_env.globals["announce_on"] = access.announce_on
     app.jinja_env.globals["access_colours"] = access.colours

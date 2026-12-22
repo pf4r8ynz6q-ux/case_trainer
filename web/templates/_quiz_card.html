@@ -47,7 +47,7 @@
                {% if phase == 2 %}disabled{% else %}{% if i == 0 %}autofocus{% endif %}{% endif %}
                autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
                enterkeyhint="go"
-               data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other">
+               {{ no_login }}>
       </label>
       {% endfor %}
     </div>

@@ -10,7 +10,8 @@
 {% macro final(endpoint, text, ask) %}
 <form method="post" action="{{ url_for(endpoint, user_id=u['id']) }}" data-confirm="{{ ask }}">
   <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-  <label>Type <code>{{ u['username'] }}</code> <input name="confirm" autocomplete="off" autocapitalize="none" required></label>
+  <label>Type <code>{{ u['username'] }}</code> <input name="confirm" autocomplete="off" autocapitalize="none" {{ no_login }} required></label>
+  <input type="text" name="username" value="{{ g.user['username'] }}" autocomplete="username" hidden>
   <label>Your password <input name="current" type="password" autocomplete="current-password" required></label>
   <button class="danger">{{ text }}</button>
 </form>

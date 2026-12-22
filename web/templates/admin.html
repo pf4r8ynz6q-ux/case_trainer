@@ -32,7 +32,7 @@
     <form method="post" action="{{ url_for('panel.switch', name='locked') }}" data-confirm="{{ 'Open the site for everyone?' if now.locked else 'Lock the site? Everyone except super users sees only the maintenance page.' }}">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
       <input type="hidden" name="on" value="{{ 0 if now.locked else 1 }}">
-      <label>Message for visitors (optional) <input name="note" maxlength="300" value="{{ now.note }}" autocomplete="off"></label>
+      <label>Message for visitors (optional) <input name="note" maxlength="300" value="{{ now.note }}" autocomplete="off" {{ no_login }}></label>
       <button class="{{ 'primary' if now.locked else 'danger' }}">{{ 'Open the site' if now.locked else 'Lock the site' }}</button>
     </form>
   </div>
@@ -41,7 +41,8 @@
     <p>Deletes the quiz history, statistics and unfinished rounds of all accounts, yours included. The accounts stay. This cannot be undone.</p>
     <form method="post" action="{{ url_for('panel.clear_everyone') }}" data-confirm="Delete the learning data of ALL accounts for good?">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-      <label>Type <code>clear everyone</code> <input name="confirm" autocomplete="off" autocapitalize="none" required></label>
+      <label>Type <code>clear everyone</code> <input name="confirm" autocomplete="off" autocapitalize="none" {{ no_login }} required></label>
+      <input type="text" name="username" value="{{ g.user['username'] }}" autocomplete="username" hidden>
       <label>Your password <input name="current" type="password" autocomplete="current-password" required></label>
       <button class="danger">Clear all learning data</button>
     </form>

@@ -6,7 +6,7 @@
   <h1>Users</h1>
   {{ a.tabs('users') }}
   <form method="get" action="{{ url_for('panel.users') }}" class="admin-search" role="search">
-    <input name="q" type="search" value="{{ text }}" placeholder="Name or e-mail" aria-label="Name or e-mail" autocomplete="off">
+    <input name="q" type="search" value="{{ text }}" placeholder="Name or e-mail" aria-label="Name or e-mail" autocomplete="off" {{ no_login }}>
     <button>Search</button>
   </form>
   <ul class="user-list">

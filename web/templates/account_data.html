@@ -17,7 +17,7 @@
     <p>Deletes your results and statistics. Your account and settings stay.</p>
     <form method="post" action="{{ url_for('account.clear_history') }}" data-confirm="Delete your whole learning history?">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-      <label>Type <code>clear</code> <input name="confirm" autocomplete="off" autocapitalize="none" required></label>
+      <label>Type <code>clear</code> <input name="confirm" autocomplete="off" autocapitalize="none" {{ no_login }} required></label>
       <button class="danger">Delete history</button>
     </form>
   </div>

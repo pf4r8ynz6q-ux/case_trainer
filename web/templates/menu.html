@@ -13,7 +13,7 @@
   {% else %}
   <span class="muted">Nothing is due for review today.</span>
   {% endif %}
-  <input id="filter" type="search" placeholder="Search quizzes" aria-label="Search quizzes" enterkeyhint="search">
+  <input id="filter" type="search" placeholder="Search quizzes" aria-label="Search quizzes" enterkeyhint="search" autocomplete="off" {{ no_login }}>
 </section>
 
 {% for shelf in shelves %}
