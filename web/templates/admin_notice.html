@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% import "_admin.html" as a with context %}
+{% import "_ui.html" as ui with context %}
+{% import "_notice_form.html" as f with context %}
+{% block title %}Change a notification{% endblock %}
+{% block body %}
+{% set over = old['ends'] and old['ends'] <= now %}
+<section class="panel settings">
+  <h1>Change a notification</h1>
+  {{ a.tabs('notices') }}
+  <p>{% if over %}It ended {{ ui.moment(old['ends']) }}. Choose a time below to show it again.{% elif old['ends'] %}Shown until {{ ui.moment(old['ends']) }}.{% else %}Shown until you end it.{% endif %}
+    <span class="muted">Users who have closed or deleted it are not shown it again. For that, write a new one.</span></p>
+  <form method="post" action="{{ url_for('panel.notification', notice_id=old['id']) }}">
+    {{ f.boxes(form, kinds, limits, old) }}
+    <div class="buttons"><button class="primary">Save</button>
+      <a class="button" href="{{ url_for('panel.notifications') }}">Cancel</a></div>
+  </form>
+</section>
+{% endblock %}

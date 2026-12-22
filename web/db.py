@@ -26,7 +26,8 @@ CREATE TABLE IF NOT EXISTS users (
     access TEXT NOT NULL DEFAULT '',
     mix_vocab INTEGER NOT NULL DEFAULT 0,
     menu_open TEXT NOT NULL DEFAULT '',
-    speak_auto INTEGER NOT NULL DEFAULT 0
+    speak_auto INTEGER NOT NULL DEFAULT 0,
+    notice_marks TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS runs (
     id INTEGER PRIMARY KEY,
@@ -87,6 +88,14 @@ CREATE TABLE IF NOT EXISTS admin_log (
     action TEXT NOT NULL,
     target TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS notices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL DEFAULT '',
+    kind TEXT NOT NULL DEFAULT 'news',
+    created REAL NOT NULL,
+    ends REAL NOT NULL DEFAULT 0
+);
 """
 
 # Columns added after the first release: (name, definition) for databases made by older versions
@@ -104,6 +113,7 @@ NEW_USER_COLUMNS = (
     ("mix_vocab", "INTEGER NOT NULL DEFAULT 0"),  # vocabulary in the daily mix (web/account.py)
     ("menu_open", "TEXT NOT NULL DEFAULT ''"),  # open and closed menu sections (web/quiz.py)
     ("speak_auto", "INTEGER NOT NULL DEFAULT 0"),  # read every answer aloud (web/account.py)
+    ("notice_marks", "TEXT NOT NULL DEFAULT ''"),  # notifications read or deleted (web/notices.py)
 )
 INDEXES = "CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users (lower(email));"
 

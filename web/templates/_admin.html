@@ -1,7 +1,7 @@
 {# Pieces the admin pages share: their tabs, the status labels and the log lines. #}
 {% import "_ui.html" as ui with context %}
 {% macro tabs(here) %}
-{{ ui.tabs([('home', url_for('panel.home'), 'Site'), ('users', url_for('panel.users'), 'Users'), ('log', url_for('panel.log'), 'Log')], here, 'Admin') }}
+{{ ui.tabs([('home', url_for('panel.home'), 'Site'), ('users', url_for('panel.users'), 'Users'), ('notices', url_for('panel.notifications'), 'Notifications'), ('log', url_for('panel.log'), 'Log')], here, 'Admin') }}
 {% endmacro %}
 
 {% macro labels(u) %}

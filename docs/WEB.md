@@ -353,6 +353,7 @@ the `CT_BASE_URL` address, so a change of domain means the devices must be added
 |---|---|---|
 | Switch new registrations and logins on or off | yes | yes |
 | Disable and enable ordinary users | yes | yes |
+| Write notifications for all users, change, end and delete them | yes | yes |
 | See the log of admin actions | yes | yes |
 | Disable and enable admins | no | yes |
 | Make a user an admin, or remove the rights | no | yes |
@@ -374,6 +375,15 @@ the `CT_BASE_URL` address, so a change of domain means the devices must be added
   be helped with `python -m web.admin disable-2fa NAME`.
 - **Disabled accounts** are logged out on their next request, and password, passkey and reset links
   stop working for them. Their data stays until a super user deletes the account.
+- **Notifications** reach every user on the site itself (no e-mail, no push). Each one has a title, an
+  optional text (web addresses become links, `**two stars**` make words bold), a kind (*News* or
+  *Important*) and a time limit from 1 hour to 3 months, or *Until I end it*. It shows at the top of
+  the page until the user closes it, important ones first and one at a time, but never during a quiz.
+  The bell in the header counts the unread ones and opens the list, where users can mark them as
+  read or unread, or delete them for themselves. When its time is up it disappears for everyone; the
+  admin page keeps it, says how many users have read it, and can show it again.
+  Reading them costs no extra database call: they come with the switches of the site, remembered
+  for 20 seconds (`web/switches.py`), and what a user has read is a column of the user's own row.
 - **Maintenance lock:** everyone but super users gets a "closed for maintenance" page (HTTP 503).
   The login page stays reachable for the super user. Images and styles are still served.
 - **Locked out?** From outside the site: `python -m web.admin unlock-site`, `enable-user NAME`,

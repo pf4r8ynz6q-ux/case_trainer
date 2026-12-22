@@ -2,7 +2,8 @@
 
 ``registration`` and ``logins`` can be off, and the whole site can be locked for maintenance. They
 are kept in the ``settings`` table. The values are remembered for a few seconds, so an ordinary
-page does not cost an extra trip to the database.
+page does not cost an extra trip to the database. The notifications for all users
+(web/notices.py) come with the same query and are remembered in the same way.
 """
 import time
 
@@ -25,14 +26,31 @@ def _defaults():
             "locked": False, "note": ""}
 
 
+def _site():
+    """(stored switches, notifications), from memory or from the database."""
+    until, stored = current_app.extensions.get("switches", (0, None))
+    if until <= time.monotonic():
+        stored = get_repo().admin.site(time.time())
+        current_app.extensions["switches"] = (time.monotonic() + CACHE_SECONDS, stored)
+    return stored
+
+
+def forget():
+    """Something was changed: read it again the next time."""
+    current_app.extensions.pop("switches", None)
+    g.pop("switches", None)
+
+
+def notices():
+    """The notifications that have not ended, newest first."""
+    now = time.time()
+    return [notice for notice in _site()[1] if not notice["ends"] or notice["ends"] > now]
+
+
 def current():
     """The switches now: registration, logins, locked (True / False) and note (text)."""
     if "switches" not in g:
-        until, stored = current_app.extensions.get("switches", (0, {}))
-        if until <= time.monotonic():
-            stored = get_repo().admin.settings()
-            current_app.extensions["switches"] = (time.monotonic() + CACHE_SECONDS, stored)
-        values = _defaults()
+        stored, values = _site()[0], _defaults()
         values.update({name: stored[name] == "1" for name in NAMES if name in stored})
         values["note"] = stored.get("note", "")
         g.switches = values
@@ -43,8 +61,7 @@ def change(name, value):
     """Store a switch (True / False) or the maintenance note, and use it from now on."""
     text = value[:MAX_NOTE] if name == "note" else str(int(bool(value)))
     get_repo().admin.set_setting(name, text)
-    current_app.extensions.pop("switches", None)
-    g.pop("switches", None)
+    forget()
 
 
 def can_register():

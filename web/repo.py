@@ -103,6 +103,10 @@ class UserStore:
         """Remember which sections of the quiz menu are open (web/quiz.py)."""
         self._update("UPDATE users SET menu_open = ? WHERE id = ?", (text, user_id))
 
+    def set_notice_marks(self, user_id, text):
+        """Remember which notifications were read or deleted (web/notices.py)."""
+        self._update("UPDATE users SET notice_marks = ? WHERE id = ?", (text, user_id))
+
     def set_totp(self, user_id, secret, enabled):
         """Store an authenticator secret (None clears it) and whether it is switched on."""
         self._update("UPDATE users SET totp_secret = ?, totp_enabled = ?, totp_last = 0, "
@@ -341,10 +345,16 @@ class AdminStore:
         self.conn.commit()
         return bool(rows)
 
-    def settings(self):
-        """The stored switches as a dict of texts."""
-        rows = self.conn.execute("SELECT name, value FROM settings").fetchall()
-        return {row["name"]: row["value"] for row in rows}
+    def site(self, now):
+        """(switches as a dict of texts, notifications that have not ended), in one query:
+        every page needs both, and with D1 each query is a trip over the internet."""
+        rows = self.conn.execute(
+            "SELECT 0 AS id, name AS title, value AS body, 'switch' AS kind, 0 AS created, "
+            "0 AS ends FROM settings UNION ALL "
+            "SELECT id, title, body, kind, created, ends FROM notices WHERE ends = 0 OR ends > ? "
+            "ORDER BY id DESC", (now,)).fetchall()
+        return ({row["title"]: row["body"] for row in rows if row["kind"] == "switch"},
+                [dict(row) for row in rows if row["kind"] != "switch"])
 
     def set_setting(self, name, value):
         """Store one switch."""
@@ -408,7 +418,53 @@ class AdminStore:
         self.conn.commit()
 
 
+class NoticeStore:
+    """The notifications admins write for all users."""
+
+    def __init__(self, conn):
+        """Use an open SQLite connection."""
+        self.conn = conn
+
+    def _change(self, sql, params):
+        """Run a change that returns the rows it touched; True if there were any."""
+        rows = self.conn.execute(sql, params).fetchall()
+        self.conn.commit()
+        return bool(rows)
+
+    def latest(self, limit):
+        """All of them, also the ones that have ended, newest first."""
+        return self.conn.execute("SELECT * FROM notices ORDER BY id DESC LIMIT ?",
+                                 (limit,)).fetchall()
+
+    def get(self, notice_id):
+        """One notification, or None."""
+        return self.conn.execute("SELECT * FROM notices WHERE id = ?", (notice_id,)).fetchone()
+
+    def add(self, notice):
+        """Store a new one (dict with title, body, kind, created and ends)."""
+        self._change("INSERT INTO notices (title, body, kind, created, ends) "
+                     "VALUES (?, ?, ?, ?, ?) RETURNING id",
+                     tuple(notice[name] for name in ("title", "body", "kind", "created", "ends")))
+
+    def change(self, notice_id, notice):
+        """New text, kind and end; False if it is gone."""
+        return self._change("UPDATE notices SET title = ?, body = ?, kind = ?, ends = ? "
+                            "WHERE id = ? RETURNING id",
+                            (notice["title"], notice["body"], notice["kind"], notice["ends"],
+                             notice_id))
+
+    def delete(self, notice_id):
+        """Remove it for everyone; False if it is gone already."""
+        return self._change("DELETE FROM notices WHERE id = ? RETURNING id", (notice_id,))
+
+    def marks(self):
+        """(what each user has read or deleted, as stored; number of accounts)."""
+        rows = self.conn.execute("SELECT notice_marks FROM users").fetchall()
+        return [row["notice_marks"] for row in rows if row["notice_marks"]], len(rows)
+
+
 def open_repo(conn):
     """The data objects for one open SQLite connection."""
     return SimpleNamespace(users=UserStore(conn), guard=Guard(conn), learning=Learning(conn),
-                           passkeys=PasskeyStore(conn), admin=AdminStore(conn))
+                           passkeys=PasskeyStore(conn), admin=AdminStore(conn),
+                           notices=NoticeStore(conn))

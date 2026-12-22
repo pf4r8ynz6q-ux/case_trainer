@@ -12,6 +12,11 @@
          ('access', url_for('access.page'), 'Accessibility'), ('data', url_for('account.your_data'), 'Data')], here, 'Settings') }}
 {% endmacro %}
 
+{# A time (seconds, UTC). app.js writes it in the time zone of the device. #}
+{% macro moment(seconds, clock=True) -%}
+<time datetime="{{ seconds|utc('%Y-%m-%dT%H:%M:%SZ') }}" data-local="{{ 'time' if clock else 'day' }}">{{ seconds|utc('%d %b %Y, %H:%M UTC' if clock else '%d %b %Y') }}</time>
+{%- endmacro %}
+
 {# One setting with a switch. ``fields`` are sent with the press; ``ask`` is a question to confirm
    first; ``locked`` disables the switch; ``live`` applies it without reloading (app.js). #}
 {% macro switch(key, action, on, label, note, fields={}, ask='', locked=False, live=False, method='post') %}

@@ -1,0 +1,16 @@
+{# The boxes of a notification, for a new one and for a change (``old``). #}
+{% macro boxes(form, kinds, limits, old=None) %}
+<input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<label>Title <input name="title" maxlength="80" value="{{ form['title'] or '' }}" autocomplete="off" required {{ no_login }}></label>
+<label>Text (optional) <textarea name="body" rows="4" maxlength="1000" aria-describedby="body-help" {{ no_login }}>{{ form['body'] or '' }}</textarea></label>
+<p class="muted small" id="body-help">Web addresses become links. **Two stars** make words bold.</p>
+<div class="field-pair">
+  <label>Kind <select name="kind">
+    {% for name, label in kinds %}<option value="{{ name }}"{% if form['kind'] == name %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select></label>
+  <label>Show it for <select name="limit">
+    {% if old %}<option value="keep">No change</option>{% endif %}
+    {% for name, label, _seconds in limits %}<option value="{{ name }}"{% if not old and form.get('limit', '1w') == name %} selected{% endif %}>{{ label }}{{ ' from now' if old and _seconds }}</option>{% endfor %}
+  </select></label>
+</div>
+{% endmacro %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% import "_admin.html" as a with context %}
+{% import "_ui.html" as ui with context %}
+{% import "_notice_form.html" as f with context %}
+{% block title %}Notifications for users{% endblock %}
+{% block body %}
+<section class="panel settings">
+  <h1>Notifications</h1>
+  {{ a.tabs('notices') }}
+
+  <h2>New notification</h2>
+  <p class="muted">All users see it at the top of the page until they close it, and in their list until its time is up.</p>
+  <form method="post" action="{{ url_for('panel.notifications') }}">
+    {{ f.boxes(form, kinds, limits) }}
+    <button class="primary">Show it to everyone</button>
+  </form>
+
+  <h2>All notifications</h2>
+  <ul class="notices">
+    {% for row in rows %}
+    {% set over = row['ends'] and row['ends'] <= now %}
+    <li class="{{ 'over' if over }}">
+      <p class="notice-title"><strong>{{ row['title'] }}</strong>{% if row['kind'] == 'important' %} <span class="pill off">Important</span>{% endif %}{% if over %} <span class="pill">Ended</span>{% endif %}</p>
+      {% if row['body'] %}<p class="notice-body">{{ row['body']|bold|urlize(target='_blank', rel='noopener') }}</p>{% endif %}
+      <p class="muted small">{{ 'Ended' if over else 'Shown until' }} {% if row['ends'] %}{{ ui.moment(row['ends']) }}{% else %}you end it{% endif %} &middot; read by {{ seen[row['id']] }} of {{ accounts }}</p>
+      <div class="notice-foot"><span></span><span>
+        <a class="button quiet-link" href="{{ url_for('panel.notification', notice_id=row['id']) }}" aria-label="{{ 'Show again or change' if over else 'Change' }}: {{ row['title'] }}">{{ 'Show again' if over else 'Change' }}</a>
+        {% if not over %}<form method="post" action="{{ url_for('panel.end_notification', notice_id=row['id']) }}" class="inline" data-confirm="Stop showing this notification?">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="quiet" aria-label="End now: {{ row['title'] }}">End now</button></form>{% endif %}
+        <form method="post" action="{{ url_for('panel.delete_notification', notice_id=row['id']) }}" class="inline" data-confirm="Delete this notification for everyone?">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="quiet" aria-label="Delete: {{ row['title'] }}">Delete</button></form>
+      </span></div>
+    </li>
+    {% else %}
+    <li class="muted none">None yet.</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

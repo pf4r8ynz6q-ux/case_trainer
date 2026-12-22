@@ -1,8 +1,9 @@
-"""The admin pages: site switches, accounts and the log of what admins did.
+"""The admin pages: site switches, accounts, notifications and the log of what admins did.
 
 Two roles besides the ordinary user (column ``users.role``):
 
-* ``admin``: switches registration and logins on or off, disables and enables ordinary users.
+* ``admin``: switches registration and logins on or off, disables and enables ordinary users,
+  writes the notifications (web/notices.py).
 * ``super``: all of that, also for admins, and in addition: makes and removes admins, deletes
   disabled accounts, clears learning data and locks the site. Nobody can change a super user here;
   the role is given and taken with ``python -m web.admin`` (web/admin.py).
@@ -10,6 +11,7 @@ Two roles besides the ordinary user (column ``users.role``):
 The pages need Face ID or an authenticator code at sign-in, not only the password. To everyone
 else they answer "not found".
 """
+import time
 from datetime import datetime, timezone
 from functools import wraps
 
@@ -17,7 +19,7 @@ from flask import (Blueprint, abort, flash, g, redirect, render_template, reques
                    url_for)
 from werkzeug.security import check_password_hash
 
-from web import switches
+from web import notices, switches
 from web.auth import STAFF, has_second_factor, record_attempt, throttled
 from web.db import get_repo
 
@@ -28,6 +30,16 @@ SWITCHES = {  # name: (what the log says when on, when off, roles that may chang
     "logins": ("switched logins on", "switched logins off", STAFF),
     "locked": ("locked the site", "unlocked the site", ("super",)),
 }
+
+
+# How long a notification is shown: (name, label, seconds)
+HOURS = 3600
+DAYS = 24 * HOURS
+LIMITS = (("1h", "1 hour", HOURS), ("6h", "6 hours", 6 * HOURS), ("1d", "1 day", DAYS),
+          ("3d", "3 days", 3 * DAYS), ("1w", "1 week", 7 * DAYS), ("2w", "2 weeks", 14 * DAYS),
+          ("1m", "1 month", 30 * DAYS), ("3m", "3 months", 91 * DAYS),
+          ("open", "Until I end it", 0))
+MAX_TITLE, MAX_BODY = 80, 1000
 
 
 def staff_only(*roles):
@@ -228,6 +240,92 @@ def clear_everyone():
         _log("cleared the learning data of everyone")
         flash("The learning data of all accounts was deleted.", "info")
     return redirect(url_for("panel.home"))
+
+
+# ---------- notifications ----------
+def _notice_form(old=None):
+    """The notification as typed into the form, or None (and a message) when it is not complete.
+    ``old`` = the one being changed: its end stays unless another time was chosen."""
+    form, now = request.form, time.time()
+    title, body = form.get("title", "").strip(), form.get("body", "").strip()
+    body = "\n".join(body.splitlines())  # browsers send \r\n
+    seconds = {name: length for name, _label, length in LIMITS}.get(form.get("limit", ""))
+    if not title or len(title) > MAX_TITLE or len(body) > MAX_BODY:
+        flash(f"A notification needs a title (up to {MAX_TITLE} characters) and a text of up to "
+              f"{MAX_BODY} characters.", "error")
+        return None
+    if seconds is None:
+        ends = old["ends"] if old else now + 7 * DAYS
+    else:
+        ends = now + seconds if seconds else 0
+    kind = form.get("kind", "")
+    return {"title": title, "body": body, "ends": ends, "created": now,
+            "kind": kind if kind in dict(notices.KINDS) else notices.KINDS[0][0]}
+
+
+def _notice(notice_id):
+    """The stored notification; stops with an error page if it is gone."""
+    found = get_repo().notices.get(notice_id)
+    if found is None:
+        abort(404, "That notification does not exist any more.")
+    return found
+
+
+def _notice_done(action, title, message):
+    """After a change: use it at once, write it down, back to the list."""
+    switches.forget()
+    _log(action, title)
+    flash(message, "info")
+    return redirect(url_for("panel.notifications"))
+
+
+@bp.route("/notifications", methods=["GET", "POST"])
+@staff_only(*STAFF)
+def notifications():
+    """Write a notification for all users; below, the ones there are."""
+    if request.method == "POST":
+        new = _notice_form()
+        if new:
+            get_repo().notices.add(new)
+            return _notice_done("sent the notification", new["title"],
+                                "The notification is on the site now.")
+    rows = get_repo().notices.latest(SHOWN)
+    seen, accounts = notices.read_counts(rows)
+    return render_template("admin_notices.html", rows=rows, seen=seen, accounts=accounts,
+                           now=time.time(), form=request.form, limits=LIMITS,
+                           kinds=notices.KINDS), 400 if request.method == "POST" else 200
+
+
+@bp.route("/notifications/<int:notice_id>", methods=["GET", "POST"])
+@staff_only(*STAFF)
+def notification(notice_id):
+    """Change the text, the kind or the end of one notification."""
+    old = _notice(notice_id)
+    if request.method == "POST":
+        new = _notice_form(old)
+        if new:
+            get_repo().notices.change(notice_id, new)
+            return _notice_done("changed the notification", new["title"], "Saved.")
+    return render_template("admin_notice.html", old=old, form=request.form or old, limits=LIMITS,
+                           kinds=notices.KINDS, now=time.time())
+
+
+@bp.post("/notifications/<int:notice_id>/end")
+@staff_only(*STAFF)
+def end_notification(notice_id):
+    """Stop showing it now; the admins still see it in their list."""
+    old = _notice(notice_id)
+    get_repo().notices.change(notice_id, {**dict(old), "ends": time.time()})
+    return _notice_done("ended the notification", old["title"], "Nobody sees it any more.")
+
+
+@bp.post("/notifications/<int:notice_id>/delete")
+@staff_only(*STAFF)
+def delete_notification(notice_id):
+    """Remove it for everyone, also from this list."""
+    old = _notice(notice_id)
+    get_repo().notices.delete(notice_id)
+    return _notice_done("deleted the notification", old["title"], "The notification is deleted.")
 
 
 @bp.get("/log")

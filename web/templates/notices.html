@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Notifications{% endblock %}
+{% macro button(row, action, label) %}
+<form method="post" action="{{ url_for('notices.act', notice_id=row.id, action=action) }}" class="inline" data-live>
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <button class="quiet" id="{{ action }}-{{ row.id }}" aria-label="{{ label }}: {{ row.title }}">{{ label }}</button>
+</form>
+{% endmacro %}
+{% block body %}
+<section class="panel settings">
+  <div class="row between">
+    <h1>Notifications</h1>
+    {% if unread_notices() > 1 %}
+    <form method="post" action="{{ url_for('notices.read_all') }}" class="inline" data-live>
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <button class="quiet">Mark all as read</button>
+    </form>
+    {% endif %}
+  </div>
+  <ul class="notices">
+    {% for row in rows %}
+    <li class="{{ 'unread' if row.unread }}">
+      <p class="notice-title">{% if row.unread %}<span class="dot" role="img" aria-label="Unread"></span>{% endif %}
+        <strong>{{ row.title }}</strong>{% if row.kind == 'important' %} <span class="pill off">Important</span>{% endif %}</p>
+      {% if row.body %}<p class="notice-body">{{ row.body|bold|urlize(target='_blank', rel='noopener') }}</p>{% endif %}
+      <div class="notice-foot"><span class="muted small">{{ ui.moment(row.created, False) }}</span>
+        <span>{{ button(row, 'read', 'Mark as read') if row.unread else button(row, 'unread', 'Mark as unread') }}{{ button(row, 'delete', 'Delete') }}</span></div>
+    </li>
+    {% else %}
+    <li class="muted none">No notifications at the moment.</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

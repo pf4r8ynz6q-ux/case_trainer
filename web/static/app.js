@@ -64,7 +64,52 @@ document.addEventListener("DOMContentLoaded", () => {
   liveQuiz();
   liveSettings();
   initMenu(document.getElementById("filter"));
+  localTimes(document);
+  closeNotices();
 });
+
+// Times are stored in UTC; show them in the time zone of the device.
+function localTimes(root) {
+  root.querySelectorAll("time[data-local]").forEach((item) => {
+    const moment = new Date(item.dateTime);
+    if (Number.isNaN(moment.getTime())) { return; }
+    const style = { day: "numeric", month: "short", year: "numeric" };
+    if (item.dataset.local === "time") { style.hour = "numeric"; style.minute = "2-digit"; }
+    item.textContent = moment.toLocaleString([], style);
+  });
+}
+
+// The notification at the top: gone at once, and marked as read in the background.
+function closeNotices() {
+  document.addEventListener("submit", async (event) => {
+    const form = event.target;
+    if (event.defaultPrevented || !form.matches("form[data-close-notice]") || !window.fetch) {
+      return;
+    }
+    event.preventDefault();
+    const box = form.closest(".notice");
+    const data = new FormData(form);
+    box.hidden = true;
+    const main = document.getElementById("main");
+    if (main) { main.focus({ preventScroll: true }); }
+    try {
+      const response = await fetch(form.getAttribute("action"), { method: "POST", body: data,
+        credentials: "same-origin", keepalive: true, headers: { "X-Live": "1" } });
+      if (!response.ok) { throw new Error(String(response.status)); }
+      showUnread((await response.json()).unread);
+      box.remove();
+    } catch (error) { box.hidden = false; }  // still unread: say so instead of losing it
+  });
+}
+
+function showUnread(number) {
+  const bell = document.querySelector(".bell");
+  if (!bell) { return; }
+  const count = bell.querySelector(".count");
+  count.textContent = String(number);
+  count.hidden = number === 0;
+  bell.setAttribute("aria-label", `Notifications${number ? `, ${number} unread` : ""}`);
+}
 
 // The quiz menu: the search box, and the open and closed sections. A search opens every section
 // and closes them again afterwards; only what the user opens or closes is remembered (with the
@@ -405,7 +450,8 @@ function liveSettings() {
       const value = page.documentElement.getAttribute(name);
       if (value === null) { root.removeAttribute(name); } else { root.setAttribute(name, value); }
     });
-    ["#main", ".tools"].forEach((part) => {
+    localTimes(page);
+    ["#main", ".tools", ".bell"].forEach((part) => {
       const old = document.querySelector(part);
       const fresh = page.querySelector(part);
       if (old && fresh) { old.replaceWith(document.adoptNode(fresh)); }

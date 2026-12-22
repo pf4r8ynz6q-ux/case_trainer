@@ -14,8 +14,9 @@ from markupsafe import Markup
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from casetrainer import core
-from web import (access, account, auth, d1, db, looks, mailer, mailing, panel, passkey, pwa,
-                 quiz, recover, reference, security, switches, timing, turnstile, twofactor)
+from web import (access, account, auth, d1, db, looks, mailer, mailing, notices,
+                 panel, passkey, pwa, quiz, recover, reference, security, switches, timing,
+                 turnstile, twofactor)
 from web.catalog import Catalog
 
 
@@ -116,14 +117,18 @@ def create_app(overrides=None):
     smtp_on = app.extensions["mailer"].mode == "smtp"
     if smtp_on and not app.config["BASE_URL"].startswith("https://"):
         raise RuntimeError("Set CT_BASE_URL to the site's https:// address: e-mailed links use it")
-    app.jinja_env.globals["mail_on"] = mailing.mail_on
-    app.jinja_env.globals["no_login"] = NO_LOGIN
-    app.jinja_env.globals["access_classes"] = access.classes
-    app.jinja_env.globals["announce_on"] = access.announce_on
-    app.jinja_env.globals["access_colours"] = access.colours
-    app.jinja_env.globals["turnstile"] = turnstile.widget
-    app.jinja_env.globals["switches"] = switches.current
-    app.jinja_env.globals["can_register"] = switches.can_register
+    app.jinja_env.globals.update({  # what every template can use
+        "mail_on": mailing.mail_on,
+        "no_login": NO_LOGIN,
+        "access_classes": access.classes,
+        "announce_on": access.announce_on,
+        "access_colours": access.colours,
+        "turnstile": turnstile.widget,
+        "switches": switches.current,
+        "can_register": switches.can_register,
+        "notice_window": notices.window,
+        "unread_notices": notices.unread_count,
+    })
     app.teardown_appcontext(db.close_db)
     security.init_security(app)
     app.before_request(auth.load_user)
@@ -131,7 +136,7 @@ def create_app(overrides=None):
     app.before_request(switches.gate)
     timing.init_timing(app)
     for blueprint in (auth.bp, quiz.bp, account.bp, reference.bp, recover.bp,
-                      twofactor.bp, passkey.bp, access.bp, panel.bp):
+                      twofactor.bp, passkey.bp, access.bp, panel.bp, notices.bp):
         app.register_blueprint(blueprint)
 
     app.add_url_rule("/palette.css", "palette_css", looks.palette_css)

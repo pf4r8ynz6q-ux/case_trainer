@@ -337,15 +337,15 @@ def test_maintenance_lock_lets_only_the_super_user_in(staffed):
 def test_switches_are_read_from_the_database_only_now_and_then(staffed):
     """Ordinary pages do not pay for the switches with an extra database call each time."""
     calls, data = [], type(repo_of(staffed).admin)
-    original = data.settings
-    data.settings = lambda self: calls.append(1) or original(self)
+    original = data.site
+    data.site = lambda self, now: calls.append(1) or original(self, now)
     try:
         staffed.extensions.pop("switches", None)
         client = staffed.test_client()
         for _ in range(5):
             client.get("/login")
     finally:
-        data.settings = original
+        data.site = original
     assert len(calls) == 1
 
 
@@ -362,7 +362,7 @@ def test_command_line_is_the_way_back_in(staffed, monkeypatch, capsys):
     root = repo_of(staffed).users.by_name(ROOT)  # a lost phone: both ways are off again
     assert not root["totp_enabled"] and repo_of(staffed).passkeys.for_user(root["id"]) == []
     assert "alice" in capsys.readouterr().out
-    assert repo_of(staffed).admin.settings().get("locked") is None
+    assert repo_of(staffed).admin.site(0)[0].get("locked") is None
     assert [role_of(staffed, name) for name in (ROOT, HELPER, ALICE)] == [
         ("user", 0), ("admin", 0), ("super", 0)]
     assert repo_of(staffed).admin.recent_log(1)[0]["actor"] == "command line"

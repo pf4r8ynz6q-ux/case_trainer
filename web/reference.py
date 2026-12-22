@@ -1,4 +1,6 @@
 """Reference tables (with example sentences) and the grammar guide."""
+from datetime import datetime, timezone
+
 from flask import (Blueprint, abort, current_app, redirect, render_template,
                    request, url_for)
 from markupsafe import Markup, escape
@@ -60,6 +62,12 @@ def bold_filter(text):
 def marked_filter(text):
     """Template filter: [highlight] markup."""
     return marked_html(text)
+
+
+@bp.app_template_filter("utc")
+def utc_filter(seconds, pattern):
+    """Template filter: seconds since 1970 as text."""
+    return datetime.fromtimestamp(seconds, timezone.utc).strftime(pattern)
 
 
 @bp.app_template_filter("aloud")

@@ -40,6 +40,10 @@
   <a class="brand" href="{{ url_for('quiz.menu') if g.user else url_for('home') }}"><span class="logo" aria-hidden="true">Ä</span>Case Trainer</a>
   {% if not g.user %}<a class="a11y-link" href="{{ url_for('access.page') }}">Accessibility</a>{% endif %}
   {% if g.user %}
+  {% set unread = unread_notices() %}
+  <a class="bell" href="{{ url_for('notices.inbox') }}" aria-label="Notifications{{ ', ' ~ unread ~ ' unread' if unread }}"{% if request.endpoint == 'notices.inbox' %} aria-current="page"{% endif %}>
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 10a5.5 5.5 0 0111 0c0 5 2 6.5 2 6.5h-15s2-1.5 2-6.5zM10 19.5a2.2 2.2 0 004 0"/></svg>
+    <span class="count" aria-hidden="true"{% if not unread %} hidden{% endif %}>{{ unread }}</span></a>
   <button id="menu-toggle" class="hamburger" type="button" aria-label="Menu" aria-expanded="false"
           aria-controls="site-menu"><span></span><span></span><span></span></button>
   <div id="site-menu" class="menu">
@@ -50,7 +54,7 @@
       {{ link(['ref.index', 'ref.show_tab'], url_for('ref.index'), 'ref', 'Reference') }}
       {{ link(['ref.guide'], url_for('ref.guide'), 'guide', 'Guide') }}
       {{ link(['account.page', 'account.security', 'account.your_data', 'account.email', 'account.password', 'account.delete', 'access.page', 'twofactor.page'], url_for('account.page'), 'account', g.user['username'], 'Settings') }}
-      {% if g.user['role'] != 'user' %}{{ link(['panel.home', 'panel.users', 'panel.user', 'panel.log'], url_for('panel.home'), 'admin', 'Admin') }}{% endif %}
+      {% if g.user['role'] != 'user' %}{{ link(['panel.home', 'panel.users', 'panel.user', 'panel.notifications', 'panel.notification', 'panel.log'], url_for('panel.home'), 'admin', 'Admin') }}{% endif %}
     </nav>
     <div class="tools">
       <form method="post" action="{{ url_for('account.theme') }}" class="inline">
@@ -67,6 +71,21 @@
 </header>
 <div id="menu-backdrop" class="menu-backdrop"></div>
 <main id="main" tabindex="-1" class="{% block main_class %}{% endblock %}">
+  {% set notice = notice_window() %}
+  {% if notice %}
+  <section class="notice {{ notice.kind }}" aria-label="Notification">
+    <div>
+      <p class="notice-title">{% if notice.kind == 'important' %}<span class="pill off">Important</span> {% endif %}<strong>{{ notice.title }}</strong></p>
+      {% if notice.body %}<p class="notice-body">{{ notice.body|bold|urlize(target='_blank', rel='noopener') }}</p>{% endif %}
+      {% if unread > 1 %}<p class="small"><a href="{{ url_for('notices.inbox') }}">See all {{ unread }} notifications</a></p>{% endif %}
+    </div>
+    <form method="post" action="{{ url_for('notices.act', notice_id=notice.id, action='read') }}" data-close-notice>
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="stay" value="{{ request.full_path.rstrip('?') }}">
+      <button class="close" aria-label="Close this notification" title="Close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+    </form>
+  </section>
+  {% endif %}
   {% for category, text in get_flashed_messages(with_categories=true) %}
   <p class="flash {{ category }}"{% if announce_on() %} role="status"{% endif %}>{{ text }}</p>
   {% endfor %}
