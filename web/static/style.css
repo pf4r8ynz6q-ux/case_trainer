@@ -36,7 +36,7 @@ html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; min-height: 100vh; color: var(--fg);
   background: radial-gradient(70rem 22rem at 50% -9rem, var(--glow), transparent) no-repeat,
     var(--bg);
-  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   -webkit-font-smoothing: antialiased; }
 a { color: var(--accent); text-underline-offset: .15em; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -94,7 +94,7 @@ form.inline { display: inline; margin: 0; }
 .card { padding: 1.6rem 1.8rem; }
 label { display: block; margin: .8rem 0; font-weight: 500; }
 input:not([type=hidden]):not([type=checkbox]) { display: block; width: 100%; min-height: 2.75rem;
-  padding: .55rem .8rem; margin-top: .3rem; font: inherit; font-size: 16px;
+  padding: .55rem .8rem; margin-top: .3rem; font: inherit; font-size: max(16px, 1rem);
   background: var(--field); color: var(--fg); border: 1px solid var(--edge);
   border-radius: 10px; -webkit-appearance: none; appearance: none; }
 input:focus { outline: none; border-color: var(--accent);
@@ -197,7 +197,7 @@ button.tile::after { content: ""; position: absolute; right: 2.6rem; bottom: -3.
 .tile-wrap.has-weak button.tile { padding-bottom: 3.1rem; }
 .t-main, .t-stat { position: relative; z-index: 1; display: block; min-width: 0; }
 .t-title { display: block; font-weight: 700; font-size: 1.08rem; line-height: 1.25; }
-.t-desc { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical;
+.t-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   overflow: hidden; font-size: .84rem; opacity: .88; margin-top: .25rem; line-height: 1.35; }
 .t-meta { display: block; font-size: .78rem; opacity: .8; margin-top: .35rem; font-weight: 600; }
 .t-stat { text-align: right; white-space: nowrap; }
@@ -667,7 +667,7 @@ html.a11y-reading body { font-family: Verdana, Tahoma, Arial, sans-serif; letter
 html.a11y-targets button, html.a11y-targets .button, html.a11y-targets a,
 html.a11y-targets input:not([type=radio]):not([type=checkbox]):not([type=hidden]),
 html.a11y-targets select { min-height: 44px; min-width: 44px; box-sizing: border-box; }
-html.a11y-targets label { min-height: 44px; display: flex; align-items: center; gap: .5rem; }
+html.a11y-targets .access label { min-height: 44px; }
 html.a11y-focus :is(a, button, input, select, textarea, [tabindex]):focus { outline: 4px solid var(--fg);
   outline-offset: 3px; }
 .a11y-link { font-size: .95rem; margin-left: auto; color: var(--accent); }
@@ -694,3 +694,5 @@ html.a11y-focus :is(a, button, input, select, textarea, [tabindex]):focus { outl
 .access input[type=checkbox]:checked { box-shadow: inset 0 0 0 .3rem var(--field); }
 .access input[type=radio]:focus-visible, .access input[type=checkbox]:focus-visible {
   outline: 3px solid var(--accent); outline-offset: 3px; box-shadow: none; }
+/* min-height does nothing on a link inside a line of text, so those become boxes of their own */
+html.a11y-targets main p a:not(.button) { display: inline-flex; align-items: center; }

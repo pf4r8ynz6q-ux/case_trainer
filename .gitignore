@@ -94,3 +94,4 @@ backups/
 node_modules/
 .wrangler/
 .dev.vars
+tools/*.xlsx
