@@ -679,3 +679,18 @@ html.a11y-focus :is(a, button, input, select, textarea, [tabindex]):focus { outl
 .access label { display: flex; align-items: center; gap: .7rem; margin: .7rem 0; }
 .access input[type=radio], .access input[type=checkbox] { flex: none; width: 1.35rem; height: 1.35rem;
   min-height: 0; margin: 0; padding: 0; accent-color: var(--accent); cursor: pointer; }
+
+/* Accessibility page: radios and checkboxes drawn so the chosen one is obvious on phones */
+.access input[type=radio], .access input[type=checkbox] {
+  -webkit-appearance: none; appearance: none; display: inline-block; flex: none;
+  width: 1.6rem; height: 1.6rem; min-height: 0; margin: 0; padding: 0;
+  background: var(--field); border: 2px solid var(--fg); box-shadow: none; cursor: pointer;
+}
+.access input[type=radio] { border-radius: 50%; }
+.access input[type=checkbox] { border-radius: 6px; }
+.access input[type=radio]:checked, .access input[type=checkbox]:checked {
+  background: var(--accent); border-color: var(--accent); }
+.access input[type=radio]:checked { box-shadow: inset 0 0 0 .35rem var(--field); }
+.access input[type=checkbox]:checked { box-shadow: inset 0 0 0 .3rem var(--field); }
+.access input[type=radio]:focus-visible, .access input[type=checkbox]:focus-visible {
+  outline: 3px solid var(--accent); outline-offset: 3px; box-shadow: none; }
