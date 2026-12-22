@@ -41,6 +41,12 @@ def app_fixture(tmp_path):
         app.fake_d1.stop()
 
 
+@pytest.fixture(name="client")
+def client_fixture(app):
+    """A browser with an empty cookie jar."""
+    return app.test_client()
+
+
 @pytest.fixture(name="d1_app")
 def d1_app_fixture(tmp_path):
     """The website on the D1 code path, whatever CT_TEST_BACKEND says."""

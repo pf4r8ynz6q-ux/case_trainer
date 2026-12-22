@@ -59,12 +59,6 @@ def repo_of(app):
     return open_repo(connect(app.config["DATABASE"]))
 
 
-@pytest.fixture(name="client")
-def client_fixture(app):
-    """A browser with an empty cookie jar."""
-    return app.test_client()
-
-
 @pytest.fixture(name="outbox")
 def outbox_fixture(app):
     """The list of e-mails the site has sent."""

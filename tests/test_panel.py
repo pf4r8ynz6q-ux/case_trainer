@@ -10,12 +10,6 @@ from web import admin, totp
 ROOT, HELPER, ALICE = "root", "helper", "alice"
 
 
-@pytest.fixture(name="client")
-def client_fixture(app):
-    """A browser with an empty cookie jar."""
-    return app.test_client()
-
-
 def sign_in(app, name, strong=True):
     """A browser logged in as ``name``; ``strong`` = through the authenticator app."""
     client = app.test_client()

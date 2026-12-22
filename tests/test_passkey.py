@@ -12,12 +12,6 @@ from test_web import PASSWORD, db_of, post, register, repo_of, token  # noqa: E4
 from web import passkey  # noqa: E402
 
 
-@pytest.fixture(name="client")
-def client_fixture(app):
-    """A browser with an empty cookie jar (the same as in test_web.py)."""
-    return app.test_client()
-
-
 def test_a_passkey_counter_must_count_up():
     """A counter that stands still or goes back means a copied key; zero counters are allowed."""
     assert passkey.counter_moved_on(0, 0)
