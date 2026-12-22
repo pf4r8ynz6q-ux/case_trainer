@@ -2,7 +2,7 @@
 {% import "_admin.html" as a with context %}
 {% block title %}Admin log{% endblock %}
 {% block body %}
-<section class="panel admin">
+<section class="panel settings">
   <h1>Admin log</h1>
   {{ a.tabs('log') }}
   <p class="muted small">The latest {{ log|length }} actions.</p>

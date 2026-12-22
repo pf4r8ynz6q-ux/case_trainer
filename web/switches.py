@@ -16,7 +16,7 @@ MAX_NOTE = 300
 # What still answers while the site is locked: the way in for the super user, and the look
 OPEN_WHEN_LOCKED = ("static", "palette_css", "manifest", "access.page", "access.save",
                     "auth.login", "auth.logout", "twofactor.login_step",
-                    "passkey.login_options", "passkey.login_verify")
+                    "twofactor.resend", "passkey.login_options", "passkey.login_verify")
 
 
 def _defaults():

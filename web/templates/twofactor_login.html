@@ -1,15 +1,25 @@
 {% extends "base.html" %}
-{% block title %}Two-factor login{% endblock %}
+{% block title %}Enter your code{% endblock %}
 {% block body %}
+{% set recovery = not sent_to and request.args.get('recovery') %}
 <section class="panel narrow">
-  <h1>Enter your code</h1>
+  <h1>{{ 'Check your e-mail' if sent_to else 'Enter your code' }}</h1>
+  <p>{% if sent_to %}We sent a 6-digit code to <strong>{{ sent_to }}</strong>. It works for 10 minutes.{% else %}{{ 'Type one of the recovery codes you saved. Each works once.' if recovery else 'Type the 6-digit code from your authenticator app.' }}{% endif %}</p>
   <form method="post">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-    <label>6-digit code from your authenticator app
-      <input name="code" inputmode="numeric" autocomplete="one-time-code" required autofocus maxlength="20"></label>
+    <label>{{ 'Recovery code' if recovery else 'Code' }}
+      <input name="code" inputmode="{{ 'text' if recovery else 'numeric' }}" autocomplete="{{ 'off' if recovery else 'one-time-code' }}" autocapitalize="none" required autofocus maxlength="20"></label>
     <button class="primary">Log in</button>
   </form>
-  <p class="muted small">Lost your phone? Type one of your recovery codes instead (each works once).</p>
-  <p class="muted"><a href="{{ url_for('auth.login') }}">Start again</a></p>
+  {% if sent_to %}
+  <form method="post" action="{{ url_for('twofactor.resend') }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <p class="muted">Nothing there after a minute? Look in the spam folder.</p>
+    <button>Send a new code</button>
+  </form>
+  {% elif not recovery %}
+  <p class="muted">Lost your phone? <a href="?recovery=1">Use a recovery code</a></p>
+  {% endif %}
+  <p class="muted"><a href="{{ url_for('auth.login') }}">Back to the login</a></p>
 </section>
 {% endblock %}

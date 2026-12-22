@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Your data{% endblock %}
+{% block body %}
+<section class="panel settings">
+  <h1>Settings</h1>
+  {{ ui.settings_tabs('data') }}
+
+  <div class="switch-row">
+    <div><strong>Download your data</strong><p class="muted small">Your profile and every finished round, as a JSON file.</p></div>
+    <a class="button" href="{{ url_for('account.export') }}">Download</a>
+  </div>
+
+  <h2>Cannot be undone</h2>
+  <div class="danger-zone">
+    <h3>Delete learning history</h3>
+    <p>Deletes your results and statistics. Your account and settings stay.</p>
+    <form method="post" action="{{ url_for('account.clear_history') }}" data-confirm="Delete your whole learning history?">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <label>Type <code>clear</code> <input name="confirm" autocomplete="off" autocapitalize="none" required></label>
+      <button class="danger">Delete history</button>
+    </form>
+  </div>
+  <div class="danger-zone">
+    <h3>Delete account</h3>
+    <p>Deletes your account and everything stored with it. The next page asks for your password.</p>
+    <a class="button" href="{{ url_for('account.delete') }}">Delete account…</a>
+  </div>
+</section>
+{% endblock %}

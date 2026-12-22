@@ -431,3 +431,142 @@ def test_reset_leaves_a_trace_without_secrets(client, caplog):
     post(client, "/forgot", {"email": "nobody@example.org"}, page="/forgot")
     assert "no account with that address" in caplog.text
     assert "nobody@example.org" not in caplog.text and "/reset/" not in caplog.text
+
+
+# ---------- a code by e-mail when Face ID is on ----------
+def add_device(app, name="alice"):
+    """Switch Face ID on for an account (one stored device)."""
+    user = repo_of(app).users.by_name(name)
+    repo_of(app).passkeys.add(user["id"], {"cred_id": f"cred-{name}", "public_key": "k",
+                                           "sign_count": 0, "name": "Added today",
+                                           "created": "2026-12-21"})
+
+
+def code_in(outbox):
+    """The six digits of the last e-mail."""
+    return re.search(r"login code is (\d{6})\n", outbox[-1]["body"]).group(1)
+
+
+def enter(client, code):
+    """Type a code on the second page of the login."""
+    return post(client, "/login/2fa", {"code": code}, page="/login/2fa")
+
+
+def not_code(code):
+    """Six digits that are certainly not this code."""
+    return f"{(int(code) + 1) % 10 ** 6:06d}"
+
+
+@pytest.fixture(name="face_id")
+def face_id_fixture(app, client):
+    """The site with alice: confirmed address, Face ID on, nobody logged in."""
+    register(client)
+    confirm(app, client)
+    add_device(app)
+    return app
+
+
+def test_password_with_face_id_on_needs_the_mailed_code(face_id, outbox):
+    """The password alone gives no session; the code does, once, and only the right one."""
+    browser = face_id.test_client()
+    assert login(browser).headers["Location"].endswith("/login/2fa")
+    assert browser.get("/quizzes").status_code == 302
+    page = browser.get("/login/2fa").get_data(as_text=True)
+    assert "a…@example.org" in page and EMAIL not in page
+    code = code_in(outbox)
+    assert code not in outbox[-1]["subject"]  # subjects are logged
+    enter(browser, not_code(code))
+    assert browser.get("/quizzes").status_code == 302
+    assert enter(browser, code).status_code == 302
+    assert browser.get("/quizzes").status_code == 200
+    again = face_id.test_client()
+    login(again)
+    enter(again, code)  # used up
+    assert again.get("/quizzes").status_code == 302
+
+
+def test_mailed_code_does_not_open_the_admin_pages(face_id, outbox):
+    """Whoever reads the mailbox could reset the password too, so it is not the extra sign-in."""
+    conn = connect(face_id.config["DATABASE"])
+    conn.execute("UPDATE users SET role = 'super'")
+    conn.commit()
+    browser = face_id.test_client()
+    login(browser)
+    enter(browser, code_in(outbox))
+    assert browser.get("/quizzes").status_code == 200
+    assert browser.get("/admin/").status_code == 403
+
+
+def test_nobody_is_locked_out_without_a_confirmed_address(app, client, outbox):
+    """No confirmed address: the password is enough, and the Security tab says so."""
+    register(client)
+    add_device(app)
+    sent = len(outbox)
+    browser = app.test_client()
+    login(browser)
+    assert browser.get("/quizzes").status_code == 200 and len(outbox) == sent
+    page = browser.get("/account/security").get_data(as_text=True)
+    assert "password alone is enough" in page
+    confirm(app, client)
+    page = browser.get("/account/security").get_data(as_text=True)
+    assert "with a code we e-mail you" in page and "password alone is enough" not in page
+
+
+def test_without_face_id_nothing_changes(app, client, outbox):
+    """Neither Face ID nor the authenticator app: the password logs in as before."""
+    register(client)
+    confirm(app, client)
+    sent = len(outbox)
+    browser = app.test_client()
+    login(browser)
+    assert browser.get("/quizzes").status_code == 200
+    assert not any("login code" in mail["subject"] for mail in outbox[sent:])
+
+
+def test_a_new_code_replaces_the_old_one_and_there_is_a_limit(face_id, outbox):
+    """Send again: only the newest code works, and nobody can flood the mailbox."""
+    browser = face_id.test_client()
+    login(browser)
+    first = code_in(outbox)
+    post(browser, "/login/2fa/resend", page="/login/2fa")
+    second = code_in(outbox)
+    if first != second:  # one in a million they are the same
+        enter(browser, first)
+        assert browser.get("/quizzes").status_code == 302
+    enter(browser, second)
+    assert browser.get("/quizzes").status_code == 200
+    flood = face_id.test_client()
+    sent = len(outbox)
+    for _ in range(8):
+        login(flood)
+    assert len(outbox) - sent == 3  # five in 15 minutes, two were sent above
+
+
+def test_a_code_expires_and_belongs_to_one_user(face_id, outbox, monkeypatch):
+    """Ten minutes later it is worthless, and it never fits another account."""
+    other = face_id.test_client()
+    register(other, "bob", "bob@example.org")
+    confirm(face_id, other)
+    add_device(face_id, "bob")
+    alice, bob = face_id.test_client(), face_id.test_client()
+    login(alice)
+    code = code_in(outbox)
+    login(bob, "bob")
+    if code_in(outbox) != code:
+        enter(bob, code)
+        assert bob.get("/quizzes").status_code == 302
+    real = time.time
+    monkeypatch.setattr(time, "time", lambda: real() + 601)
+    assert alice.get("/login/2fa").headers["Location"].endswith("/login")
+    assert alice.get("/quizzes").status_code == 302
+
+
+def test_five_wrong_mailed_codes_lock_the_step(face_id, outbox):
+    """Trying out codes stops after five; then even the right one is refused for a while."""
+    browser = face_id.test_client()
+    login(browser)
+    code = code_in(outbox)
+    for _ in range(5):
+        enter(browser, not_code(code))
+    assert enter(browser, code).status_code == 429
+    assert browser.get("/quizzes").status_code == 302

@@ -297,11 +297,6 @@ button.pw.picked { border-color: var(--accent); box-shadow: 0 0 0 3px var(--acce
   flex-wrap: wrap; }
 .legend { margin: 0; display: flex; gap: .3rem; flex-wrap: wrap; }
 .swatch { padding: .15rem .65rem; border-radius: 99px; font-size: .85rem; color: var(--fg); }
-.tabs { display: flex; flex-wrap: wrap; gap: .35rem; margin: .8rem 0 1rem; }
-a.tab { padding: .5rem 1rem; background: var(--tab-off); color: var(--tab-fg); border-radius: 10px;
-  text-decoration: none; font-weight: 600; font-size: .95rem; white-space: nowrap; }
-a.tab:hover { background: var(--tab-hover); }
-a.tab[aria-current="page"] { background: var(--tab-on); color: #fff; }
 table.ref, table.guide-table { border: 1px solid var(--edge); border-radius: 10px; }
 table.ref th, table.ref td, table.guide-table th, table.guide-table td {
   border: 1px solid var(--edge); padding: .4rem .75rem; }
@@ -345,12 +340,6 @@ mark { background: var(--mark-default); color: var(--mark-fg); font-weight: 600;
 .tips li { margin: .5rem 0; }
 .guide { display: grid; grid-template-columns: minmax(13rem, 18rem) 1fr; gap: 1.8rem;
   align-items: start; }
-.topics { display: flex; flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 0;
-  border: 1px solid var(--edge); border-radius: 10px; max-height: 78vh; overflow-y: auto;
-  position: sticky; top: 4.2rem; background: var(--field); padding: .3rem; }
-.topics a { padding: .45rem .8rem; color: var(--fg); text-decoration: none; border-radius: 8px; }
-.topics a:hover { background: var(--tab-hover); }
-.topics a[aria-current="page"] { background: var(--tab-on); color: #fff; }
 .guide article p, .guide article li { max-width: 80ch; }
 .topic-title { color: var(--accent-text); font-size: 1.6rem; margin-top: 0; }
 .guide h3 { color: var(--accent-text); margin: 1.4rem 0 .4rem; }
@@ -391,10 +380,6 @@ table.guide-table tbody tr:nth-child(odd):not([class*="case-"]) { background: no
     padding-right: max(.9rem, env(safe-area-inset-right)); }
   .main-nav a { padding: .4rem .6rem; }
   .guide, .ref-panel .guide { grid-template-columns: 1fr; gap: .8rem; }
-  .topics { position: static; flex-direction: row; overflow-x: auto; max-height: none;
-    border: 0; background: none; padding: 0; gap: .35rem; }
-  .topics a { background: var(--tab-off); white-space: nowrap; padding: .45rem .9rem; }
-  .tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: .5rem; }
 }
 /* the reference is a bottom sheet on phones and on iPads up to 13-inch portrait */
 @media (max-width: 1100px) {
@@ -409,10 +394,6 @@ table.guide-table tbody tr:nth-child(odd):not([class*="case-"]) { background: no
   .backdrop { display: block; position: fixed; inset: 0; z-index: 35; background: rgba(8, 12, 20, .5); }
   body.has-panel { overflow: hidden; }
   .ref-panel .guide { grid-template-columns: 1fr; gap: .8rem; }
-  .ref-panel .topics { position: static; flex-direction: row; overflow-x: auto; max-height: none;
-    border: 0; background: none; padding: 0; gap: .35rem; }
-  .ref-panel .topics a { background: var(--tab-off); white-space: nowrap; }
-  .ref-panel .tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: .5rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
   @media (max-width: 1100px) {
@@ -462,7 +443,7 @@ table.guide-table tbody tr:nth-child(odd):not([class*="case-"]) { background: no
     font-size: .92rem; }
   /* reference sheet: spend the space on the table and the examples */
   .ref-panel .ref-top h1, .ref-panel .legend, .ref-panel .ref-note { display: none; }
-  .ref-panel .tabs { margin: .2rem 0 .6rem; }
+  .ref-panel .tabs.seg-tabs { margin: .2rem 0 .6rem; }
   .ref-body .tabled .scroll td.label, .ref-body .tabled .scroll th:first-child {
     position: sticky; left: 0; background: inherit; z-index: 1; box-shadow: 1px 0 0 var(--edge); }
   .ref-body .tabled .scroll th:first-child { background: var(--zebra); }
@@ -487,42 +468,37 @@ table.guide-table tbody tr:nth-child(odd):not([class*="case-"]) { background: no
 }
 @media (pointer: coarse) { .kbd-hint { display: none; } }
 /* rows that scroll sideways keep a thin visible bar for mouse users; touch screens hide it */
-.tabs, .topics { scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
-.tabs::-webkit-scrollbar, .topics::-webkit-scrollbar { height: 8px; width: 8px; }
-.tabs::-webkit-scrollbar-thumb, .topics::-webkit-scrollbar-thumb { background: var(--muted);
-  border-radius: 99px; }
-.tabs::-webkit-scrollbar-track, .topics::-webkit-scrollbar-track { background: transparent; }
+.slides { scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
+.slides::-webkit-scrollbar { height: 8px; width: 8px; }
+.slides::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 99px; }
+.slides::-webkit-scrollbar-track { background: transparent; }
 @media (pointer: coarse) {
-  .tabs { scrollbar-width: none; } .tabs::-webkit-scrollbar { display: none; }
+  .slides { scrollbar-width: none; } .slides::-webkit-scrollbar { display: none; }
 }
 @media (pointer: coarse) {
   tr.datarow td { padding-top: .55rem; padding-bottom: .55rem; }
-  .topics a, a.tab { min-height: 2.5rem; display: inline-flex; align-items: center; }
+  .slides a { min-height: 2.5rem; display: inline-flex; align-items: center; }
 }
 
-/* ---- colorblind-friendly colours (Account page) ----
-   Blue means right and orange means wrong, never green against red. The case colours come from
-   palette.css. Shapes and patterns back the colours up: a check mark or cross on the answer, and
-   a different left edge on each case. */
-[data-cb="1"] { --ok-bg: #dcecf8; --ok-fg: #0b5a8f; --bad-bg: #fbe4d2; --bad-fg: #a64400;
-  --warn: #e69f00; }
-[data-theme="dark"][data-cb="1"] { --ok-bg: #12324a; --ok-fg: #56b4e9; --bad-bg: #4a2a10;
-  --bad-fg: #ffa24d; --warn: #f0e442; }
-[data-cb="1"] details.shelf[data-level="daily-practice"] {
+/* ---- colour choices (Accessibility page) ----
+   The colours themselves come from palette.css (web/looks.py). Shapes and patterns back them up in
+   every choice but the standard one: a check mark or cross on the answer, and a different left
+   edge on each case. */
+[data-cb="redgreen"] details.shelf[data-level="daily-practice"] {
   --tile-bg: linear-gradient(135deg, #7a4fa3, #4b2a73); }
-[data-cb="1"] details.shelf[data-level="a2"] {
+[data-cb="redgreen"] details.shelf[data-level="a2"] {
   --tile-bg: linear-gradient(135deg, #2f84c4, #145b91); }
-[data-cb="1"] details.shelf[data-level="b1"] {
+[data-cb="redgreen"] details.shelf[data-level="b1"] {
   --tile-bg: linear-gradient(135deg, #c2500a, #8f3a00); }
-[data-cb="1"] .swatch { border-radius: 4px 99px 99px 4px; }
-[data-cb="1"] .swatch, [data-cb="1"] tr[class*="case-"] > :first-child {
+[data-cb] .swatch { border-radius: 4px 99px 99px 4px; }
+[data-cb] .swatch, [data-cb] tr[class*="case-"] > :first-child {
   border-left: 6px solid var(--fg); }
-[data-cb="1"] .case-Akkusativ, [data-cb="1"] tr.case-Akkusativ > :first-child {
+[data-cb] .case-Akkusativ, [data-cb] tr.case-Akkusativ > :first-child {
   border-left-style: double; border-left-width: 8px; }
-[data-cb="1"] .case-Dativ, [data-cb="1"] tr.case-Dativ > :first-child { border-left-style: dashed; }
-[data-cb="1"] .case-Genitiv, [data-cb="1"] tr.case-Genitiv > :first-child {
+[data-cb] .case-Dativ, [data-cb] tr.case-Dativ > :first-child { border-left-style: dashed; }
+[data-cb] .case-Genitiv, [data-cb] tr.case-Genitiv > :first-child {
   border-left-style: dotted; }
-[data-cb="1"] .case-Wechsel, [data-cb="1"] tr.case-Wechsel > :first-child {
+[data-cb] .case-Wechsel, [data-cb] tr.case-Wechsel > :first-child {
   border-left-style: ridge; border-left-width: 8px; }
 
 .cf-turnstile { margin: .9rem 0; min-height: 65px; max-width: 100%; }
@@ -668,44 +644,43 @@ html.a11y-reading body { font-family: Verdana, Tahoma, Arial, sans-serif; letter
 html.a11y-targets button, html.a11y-targets .button, html.a11y-targets a,
 html.a11y-targets input:not([type=radio]):not([type=checkbox]):not([type=hidden]),
 html.a11y-targets select { min-height: 44px; min-width: 44px; box-sizing: border-box; }
-html.a11y-targets .access label { min-height: 44px; }
 html.a11y-focus :is(a, button, input, select, textarea, [tabindex]):focus { outline: 4px solid var(--fg);
   outline-offset: 3px; }
 .a11y-link { font-size: .95rem; margin-left: auto; color: var(--accent); }
-.access fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
-.access legend { font-weight: 700; margin-bottom: .4rem; }
-.access .quiet { margin-left: .5rem; }
-
-/* the choice rows on the Accessibility page: radios and checkboxes sit beside their text */
-.access label { display: flex; align-items: center; gap: .7rem; margin: .7rem 0; }
-.access input[type=radio], .access input[type=checkbox] { flex: none; width: 1.35rem; height: 1.35rem;
-  min-height: 0; margin: 0; padding: 0; accent-color: var(--accent); cursor: pointer; }
-
-/* Accessibility page: radios and checkboxes drawn so the chosen one is obvious on phones */
-.access input[type=radio], .access input[type=checkbox] {
-  -webkit-appearance: none; appearance: none; display: inline-block; flex: none;
-  width: 1.6rem; height: 1.6rem; min-height: 0; margin: 0; padding: 0;
-  background: var(--field); border: 2px solid var(--fg); box-shadow: none; cursor: pointer;
-}
-.access input[type=radio] { border-radius: 50%; }
-.access input[type=checkbox] { border-radius: 6px; }
-.access input[type=radio]:checked, .access input[type=checkbox]:checked {
-  background: var(--accent); border-color: var(--accent); }
-.access input[type=radio]:checked { box-shadow: inset 0 0 0 .35rem var(--field); }
-.access input[type=checkbox]:checked { box-shadow: inset 0 0 0 .3rem var(--field); }
-.access input[type=radio]:focus-visible, .access input[type=checkbox]:focus-visible {
-  outline: 3px solid var(--accent); outline-offset: 3px; box-shadow: none; }
 /* min-height does nothing on a link inside a line of text, so those become boxes of their own */
 html.a11y-targets main p a:not(.button) { display: inline-flex; align-items: center; }
 
-/* ---- admin pages (web/panel.py) ---- */
-.admin { max-width: 44rem; margin-left: auto; margin-right: auto; }
-.admin h3 { margin: 0 0 .3rem; font-size: 1rem; }
-.admin-tabs { display: flex; gap: .3rem; padding: .25rem; margin: .8rem 0 1.2rem;
+/* ---- settings and admin pages ---- */
+.settings { max-width: 44rem; margin-left: auto; margin-right: auto; }
+.settings h3 { margin: 0 0 .3rem; font-size: 1rem; }
+.seg-tabs { display: flex; flex-wrap: wrap; gap: .3rem; padding: .25rem; margin: .8rem 0 1.2rem;
   border-radius: 12px; background: var(--button); }
-.admin-tabs a { flex: 1; padding: .55rem .6rem; border-radius: 9px; text-align: center;
+.seg-tabs a { flex: 1 1 auto; padding: .55rem .6rem; border-radius: 9px; text-align: center;
   font-weight: 600; text-decoration: none; color: var(--fg); }
-.admin-tabs a[aria-current="page"] { background: var(--card); box-shadow: var(--shadow); }
+.seg-tabs a[aria-current="page"] { background: var(--card); box-shadow: var(--shadow); }
+/* reference sections and guide topics: too many for one line, so the bar slides sideways */
+.seg-tabs.slides { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain;
+  /* a shadow at an edge says there is more: covers that move with the tabs hide it at the ends */
+  background: linear-gradient(to right, var(--button) 40%, transparent) left / 2rem 100% local,
+    linear-gradient(to left, var(--button) 40%, transparent) right / 2rem 100% local,
+    linear-gradient(to right, rgba(0, 0, 0, .17), transparent) left / .8rem 100% scroll,
+    linear-gradient(to left, rgba(0, 0, 0, .17), transparent) right / .8rem 100% scroll,
+    var(--button); background-repeat: no-repeat; }
+.seg-tabs.slides a { flex: 1 0 auto; justify-content: center; white-space: nowrap;
+  padding: .5rem .7rem; font-size: .9rem; }
+.tabs.seg-tabs { margin: .8rem 0 1rem; }
+.topics.seg-tabs { margin: 0; }
+@media (min-width: 901px) {  /* beside the text there is room for a list of topics */
+  .topics.seg-tabs { flex-direction: column; position: sticky; top: 4.2rem; max-height: 78vh;
+    overflow: hidden auto; gap: .1rem; background: var(--button); }
+  .topics.seg-tabs a { flex: none; justify-content: flex-start; text-align: left;
+    white-space: normal; }
+}
+@media (max-width: 1100px) {  /* but not in the sheet over a quiz question */
+  .ref-panel .topics.seg-tabs { flex-direction: row; position: static; max-height: none;
+    overflow: auto hidden; gap: .3rem; }
+  .ref-panel .topics.seg-tabs a { flex: 1 0 auto; justify-content: center; white-space: nowrap; }
+}
 .switch-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem;
   padding: .8rem 0; border-bottom: 1px solid var(--edge); }
 .switch-row p { margin: .15rem 0 0; }
@@ -733,7 +708,7 @@ ul.user-list, ul.admin-log { list-style: none; margin: .4rem 0; padding: 0; }
 ul.user-list a { display: flex; flex-direction: column; gap: .15rem; padding: .7rem .5rem;
   border-bottom: 1px solid var(--edge); color: var(--fg); text-decoration: none; }
 ul.user-list a:active { background: var(--accent-soft); }
-.user-list .who, .admin h1, .user-facts dd { overflow-wrap: anywhere; }
+.user-list .who, .settings h1, .user-facts dd { overflow-wrap: anywhere; }
 .user-list .none { padding: .8rem 0; }
 ul.admin-log li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1rem .8rem;
   padding: .55rem 0; border-bottom: 1px solid var(--edge); overflow-wrap: anywhere; }
@@ -743,6 +718,73 @@ ul.admin-log li { display: flex; flex-wrap: wrap; justify-content: space-between
   border-radius: 12px; }
 .danger-zone p { margin: .3rem 0 .6rem; }
 @media (hover: hover) {
-  .admin-tabs a:not([aria-current]):hover { background: var(--button-hover); }
+  .seg-tabs a:not([aria-current]):hover { background: var(--button-hover); }
   ul.user-list a:hover { background: var(--accent-soft); }
+}
+
+.switch-row { flex-wrap: wrap; }  /* large text: the control moves below its label */
+.switch-row > div { flex: 1 1 8.5rem; min-width: 0; overflow-wrap: anywhere; }
+.switch-row > .button, .switch-row > button { flex: none; }
+.settings > h2 { margin-top: 1.7rem; }
+button.switch:disabled { opacity: 1; }
+button.switch:disabled span { opacity: .55; border-style: dashed; }
+button.switch:hover { background: none; }
+.settings .setup { margin: .2rem 0 .8rem; padding: .3rem 1rem 1rem; border-radius: 12px;
+  border: 1px solid var(--accent); }
+[id^="set-"] { scroll-margin-top: 40vh; }  /* after a change without JavaScript: stay in view */
+.picks { display: grid; gap: .6rem; margin: .6rem 0; }
+.picks form { display: grid; }
+.picks.sizes { grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); }
+.picks.colours { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+button.choice-card { position: relative; flex-direction: column; justify-content: flex-start;
+  height: 100%; padding: .8rem; border: 2px solid var(--edge); border-radius: 14px;
+  background: var(--card); }
+.picks.sizes button.choice-card { justify-content: flex-end; }
+.picks.colours button.choice-card { align-items: flex-start; text-align: left; }
+button.choice-card[aria-pressed="true"] { border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
+button.choice-card[aria-pressed="true"]::after { content: "\2713"; position: absolute; top: .45rem;
+  right: .45rem; width: 1.4rem; height: 1.4rem; border-radius: 50%; line-height: 1.4rem;
+  font-size: .85rem; text-align: center; background: var(--accent); color: var(--on-accent); }
+/* fixed sizes: the three samples show the steps whatever is chosen now */
+.aa { line-height: 1; } .aa-normal { font-size: 20px; } .aa-large { font-size: 27px; }
+.aa-largest { font-size: 34px; }
+.choice-card .about { font-weight: 400; color: var(--muted); }
+.choice-card .sample { display: flex; flex-wrap: wrap; gap: .25rem; }
+.choice-card .sample b, .choice-card .sample i { width: 1.6rem; height: 1.6rem; border-radius: 7px; line-height: 1.6rem;
+  text-align: center; border: 1px solid var(--edge); box-sizing: content-box; }
+.reset-row { margin-top: 1rem; }
+
+/* High contrast: outlines instead of shades (the colours are in palette.css) */
+[data-cb="contrast"] body { background: var(--bg); }
+[data-cb="contrast"] details.shelf[data-level] { --tile-bg: var(--card); --tile-fg: var(--fg);
+  --tile-deco: transparent; --tile-chip: var(--button); }
+[data-cb="contrast"] button.tile { border: 2px solid var(--edge); box-shadow: none; }
+[data-cb="contrast"] button.tile-weak { border: 1px solid var(--edge); }
+[data-cb="contrast"] button.tile * { opacity: 1; }
+[data-cb="contrast"] .level-name::before { border: 2px solid var(--edge); }
+[data-cb="contrast"] :is(.panel, .card, input, button:not(.link, .quiet, .switch), a.button) {
+  border-width: 2px; }
+[data-cb="contrast"] .banner { background: var(--card); color: var(--fg);
+  border: 2px solid var(--edge); }
+[data-cb="contrast"] .banner::after { display: none; }
+[data-cb="contrast"] .banner .muted { color: var(--fg); }
+[data-cb="contrast"] .banner button.primary { background: var(--accent); color: var(--on-accent);
+  border-color: var(--accent); }
+[data-cb="contrast"] .banner input { background: var(--field); color: var(--fg);
+  border-color: var(--edge); }
+[data-cb="contrast"] :is(.feedback, .flash) { border: 2px solid currentColor;
+  border-left-width: 8px; }
+[data-cb="contrast"] .seg-tabs { background: none; border: 2px solid var(--edge); }
+[data-cb="contrast"] .seg-tabs a[aria-current="page"] { background: var(--accent);
+  color: var(--on-accent); }
+[data-cb="contrast"] ::placeholder { color: var(--muted); opacity: 1; }
+
+/* four settings tabs on a phone: one tight row, or two by two where that is too narrow */
+@media (max-width: 480px) {
+  .seg-tabs a { padding: .55rem .35rem; font-size: .9rem; }
+}
+@media (max-width: 385px) {
+  html:not(.a11y-largest) .seg-tabs:not(.slides):has(a:nth-child(4)) { display: grid;
+    grid-template-columns: 1fr 1fr; }
 }

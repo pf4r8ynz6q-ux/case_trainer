@@ -35,7 +35,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   // A mouse wheel over the tab rows scrolls them sideways (they have no vertical scroll).
   document.addEventListener("wheel", (event) => {
-    const row = event.target.closest(".tabs, .topics");
+    const row = event.target.closest(".slides");
     if (!row || row.scrollWidth <= row.clientWidth) { return; }
     if (getComputedStyle(row).flexDirection !== "row") { return; }
     if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) { return; }
@@ -61,6 +61,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   initQuizCard(document);
   liveQuiz();
+  liveSettings();
   const filter = document.getElementById("filter");
   if (filter) {
     filter.addEventListener("input", () => {
@@ -73,16 +74,18 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 });
 
-// Reference tables: click a row (or press Enter) to show its examples in the box under the table.
-// Without JavaScript the examples of every row stay listed below the table instead.
+// Bring the chosen section and the chosen guide topic into view in the bars that slide.
 function showCurrentTab(root) {
-  const current = root.querySelector(".tabs a[aria-current], .topics a[aria-current]");
-  if (!current) { return; }
-  const row = current.parentElement;
-  const gap = current.getBoundingClientRect().left - row.getBoundingClientRect().left;
-  row.scrollLeft += gap - (row.clientWidth - current.offsetWidth) / 2;
+  root.querySelectorAll(".slides a[aria-current]").forEach((current) => {
+    const bar = current.parentElement;
+    const [from, to] = [bar.getBoundingClientRect(), current.getBoundingClientRect()];
+    bar.scrollLeft += to.left - from.left - (bar.clientWidth - to.width) / 2;
+    bar.scrollTop += to.top - from.top - (bar.clientHeight - to.height) / 2;
+  });
 }
 
+// Reference tables: click a row (or press Enter) to show its examples in the box under the table.
+// Without JavaScript the examples of every row stay listed below the table instead.
 function initReference(root) {
   showCurrentTab(root);
   root.querySelectorAll("table.ref").forEach((table) => {
@@ -306,6 +309,47 @@ function liveQuiz() {
     const fresh = page.querySelector("section.quiz");
     if (!fresh) { window.location.href = response.url; return; }  // an unexpected page
     showCard(document.adoptNode(fresh), fresh.dataset.title || page.title);
+  });
+}
+
+// Switches and choices on the settings pages (form[data-live]) without a page load: the form is
+// sent in the background, then the page takes over the new look and content, and the focus stays
+// where it was. If anything goes wrong the form is sent the ordinary way.
+function liveSettings() {
+  if (!window.fetch || !window.DOMParser) { return; }
+  document.addEventListener("submit", async (event) => {
+    const form = event.target;
+    const submitter = event.submitter;
+    if (event.defaultPrevented || !form.matches("form[data-live]")) { return; }
+    event.preventDefault();
+    if (form.getAttribute("aria-busy") === "true") { return; }
+    form.setAttribute("aria-busy", "true");
+    const data = new FormData(form);
+    if (submitter && submitter.name) { data.append(submitter.name, submitter.value); }
+    let page;
+    try {
+      const response = await fetch(form.getAttribute("action"),
+        { method: "POST", body: data, credentials: "same-origin" });
+      if (!response.ok) { throw new Error(String(response.status)); }
+      page = new DOMParser().parseFromString(await response.text(), "text/html");
+      if (!page.querySelector("main .settings")) { throw new Error("another page"); }
+    } catch (error) {
+      plainSubmit(form, submitter);
+      return;
+    }
+    const root = document.documentElement;
+    root.className = `${page.documentElement.className} js`;
+    ["data-theme", "data-cb"].forEach((name) => {
+      const value = page.documentElement.getAttribute(name);
+      if (value === null) { root.removeAttribute(name); } else { root.setAttribute(name, value); }
+    });
+    ["#main", ".tools"].forEach((part) => {
+      const old = document.querySelector(part);
+      const fresh = page.querySelector(part);
+      if (old && fresh) { old.replaceWith(document.adoptNode(fresh)); }
+    });
+    const pressed = submitter && submitter.id && document.getElementById(submitter.id);
+    if (pressed) { pressed.focus({ preventScroll: true }); }
   });
 }
 

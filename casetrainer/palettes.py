@@ -64,14 +64,70 @@ COLORBLIND_DARK = {
     },
     "bands": ["#1d4a66", "#6b4318", "#5f3a55", "#5e5a24", "#3f454c"],
 }
+# For tritanopia (blue looks like green, yellow like pink): teal against red, and case colours that
+# differ in red, teal or lightness.
+BLUEYELLOW_LIGHT = {
+    "ok_tint": "#d9f1ed", "bad_tint": "#fbdfe5", "ok_fg": "#0a6b62", "bad_fg": "#b3123a",
+    "cases": {
+        "Nominativ": "#f4aba4", "Akkusativ": "#9adfc6", "Dativ": "#eadb8f",
+        "Genitiv": "#d9a3e6", "Wechsel": "#e3eef2",
+    },
+    "heat": {"red": "#f4aba4", "yellow": "#eadb8f", "green": "#9adfc6"},
+}
+BLUEYELLOW_DARK = {
+    "ok_tint": "#0f3f3a", "bad_tint": "#4d1c29", "ok_fg": "#6fe0d0", "bad_fg": "#ff8fa3",
+    "cases": {
+        "Nominativ": "#5c2226", "Akkusativ": "#17605a", "Dativ": "#6b6330",
+        "Genitiv": "#8a3a63", "Wechsel": "#26303f",
+    },
+    "heat": {"red": "#5c2226", "yellow": "#6b6330", "green": "#17605a"},
+}
+# High contrast: the cases step evenly in lightness, so they stay apart without any colour vision,
+# and black (or white) text on them has a contrast of 7 or more.
+CONTRAST_LIGHT = {
+    "fg": "#000000", "edge": "#000000", "muted": "#333333", "dim": "#1a1a1a", "box": "#ffffff",
+    "ok_tint": "#e6eeff", "bad_tint": "#ffeceb", "ok_fg": "#003a8c", "bad_fg": "#8f0000",
+    "cases": {
+        "Nominativ": "#ffffff", "Akkusativ": "#ffe0ad", "Dativ": "#a3cdf2",
+        "Genitiv": "#d49bd8", "Wechsel": "#96987a",
+    },
+    "heat": {"red": "#d49bd8", "yellow": "#ffe0ad", "green": "#ffffff"},
+    "bands": ["#ffffff", "#ececec", "#ffffff", "#ececec", "#ffffff"],
+    "zebra": "#ececec", "accent": "#00308f",
+}
+CONTRAST_DARK = {
+    "fg": "#ffffff", "field": "#000000", "card": "#000000", "edge": "#ffffff",
+    "muted": "#dddddd", "dim": "#f2f2f2", "box": "#000000", "tab_fg": "#ffffff",
+    "ok_tint": "#00284a", "bad_tint": "#4a1000", "ok_fg": "#8fd3ff", "bad_fg": "#ffb4a3",
+    "cases": {
+        "Nominativ": "#000000", "Akkusativ": "#2c1a05", "Dativ": "#0c3156",
+        "Genitiv": "#66306a", "Wechsel": "#5f5b12",
+    },
+    "heat": {"red": "#66306a", "yellow": "#2c1a05", "green": "#000000"},
+    "marks": {
+        "Nominativ": "#1f5fa8", "Akkusativ": "#8a4b00", "Dativ": "#2a6f97",
+        "Genitiv": "#8f3f94", "Wechsel": "#6b6710", "default": "#4a4a4a",
+    },
+    "bands": ["#000000", "#262626", "#000000", "#262626", "#000000"],
+    "zebra": "#262626", "accent": "#ffe14d",
+}
+CHANGES = {  # name of a look: what it changes in LIGHT and in DARK
+    "redgreen": (COLORBLIND_LIGHT, COLORBLIND_DARK),
+    "blueyellow": (BLUEYELLOW_LIGHT, BLUEYELLOW_DARK),
+    "contrast": (CONTRAST_LIGHT, CONTRAST_DARK),
+}
 
 
 def palette(dark=False, colorblind=False):
-    """The colours for a look: LIGHT or DARK, with the colorblind changes laid over if asked."""
+    """The colours for a look: LIGHT or DARK, with the changes of a colorblind look laid over.
+
+    ``colorblind`` is a name from CHANGES, or True for the red-green one (the desktop option).
+    """
     base = DARK if dark else LIGHT
-    if not colorblind:
+    look = "redgreen" if colorblind is True else colorblind
+    if look not in CHANGES:
         return base
-    changes = COLORBLIND_DARK if dark else COLORBLIND_LIGHT
+    changes = CHANGES[look][int(bool(dark))]
     merged = dict(base)
     for key, value in changes.items():
         merged[key] = {**base.get(key, {}), **value} if isinstance(value, dict) else value

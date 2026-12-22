@@ -34,6 +34,7 @@ CHALLENGE = "passkey_challenge"  # the session's one open challenge: kind, value
 CHALLENGE_SECONDS = 5 * 60
 MAX_PASSKEYS = 10
 SITE_NAME = "Case Trainer"
+ONE_AT_A_TIME = "Turn two-factor login off first. Only one of the two can be on."
 SIGN_IN_FAILED = "Face ID sign-in did not work. Use your password."
 # what a bad or forged answer raises, from the library or from reading the request
 REFUSED = (InvalidAuthenticationResponse, InvalidJSONStructure, InvalidRegistrationResponse,
@@ -80,6 +81,17 @@ def counter_moved_on(stored, new):
     return True
 
 
+def _cannot_add():
+    """Why this account may not add a device now, or None."""
+    if must_prove(g.user):
+        return PROVE_FIRST
+    if g.user["totp_enabled"]:
+        return ONE_AT_A_TIME
+    if len(get_repo().passkeys.for_user(g.user["id"])) >= MAX_PASSKEYS:
+        return f"You can add up to {MAX_PASSKEYS} devices. Remove one first."
+    return None
+
+
 @bp.post("/account/passkey/options")
 @login_required
 def add_options():
@@ -87,11 +99,10 @@ def add_options():
     the options for a new passkey."""
     if not check_password_hash(g.user["pw_hash"], request.form.get("current", "")):
         return _fail("The password is not right.")
-    if must_prove(g.user):
-        return _fail(PROVE_FIRST, 403)
+    problem = _cannot_add()
+    if problem:
+        return _fail(problem, 403)
     existing = get_repo().passkeys.for_user(g.user["id"])
-    if len(existing) >= MAX_PASSKEYS:
-        return _fail(f"You can add up to {MAX_PASSKEYS} devices. Remove one first.")
     rp_id, _ = _site()
     options = generate_registration_options(
         rp_id=rp_id, rp_name=SITE_NAME, user_id=str(g.user["id"]).encode(),
@@ -112,8 +123,9 @@ def add():
     challenge = _open_challenge("add")
     if challenge is None:
         return _fail("That took too long. Try again.")
-    if must_prove(g.user):
-        return _fail(PROVE_FIRST, 403)
+    problem = _cannot_add()
+    if problem:
+        return _fail(problem, 403)
     rp_id, origin = _site()
     try:
         verified = verify_registration_response(
@@ -129,6 +141,9 @@ def add():
         "sign_count": verified.sign_count, "name": f"Added {now:%d %b %Y}",
         "created": now.isoformat()})
     session["strong"] = True  # the device just confirmed its owner
+    mailing.notify(g.user, "Face ID sign-in was added", [
+        "A device can now sign in to your account with Face ID or a fingerprint."])
+    flash("Face ID is on for this device.", "info")
     return jsonify(ok=True)
 
 
@@ -173,6 +188,20 @@ def login_verify():
     log_in(user, strong=True)
     mailing.login_alert(user)
     return jsonify(next=safe_next(request.args.get("next")))
+
+
+@bp.post("/account/passkey/off")
+@login_required
+def turn_off():
+    """Switch Face ID sign-in off: forget every device. The password still signs in."""
+    if must_prove(g.user):
+        flash(PROVE_FIRST, "error")
+    else:
+        get_repo().passkeys.delete_all(g.user["id"])
+        mailing.notify(g.user, "Face ID sign-in was switched off", [
+            "No device can sign in to your account with Face ID or a fingerprint any more."])
+        flash("Face ID is off. You can remove the passkey from your password app, too.", "info")
+    return redirect(url_for("account.security"))
 
 
 @bp.post("/account/passkey/<int:key_id>/delete")

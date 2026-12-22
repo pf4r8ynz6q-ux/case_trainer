@@ -1,5 +1,5 @@
 """Reference tables (with example sentences) and the grammar guide."""
-from flask import (Blueprint, Response, abort, current_app, redirect, render_template,
+from flask import (Blueprint, abort, current_app, redirect, render_template,
                    request, url_for)
 from markupsafe import Markup, escape
 
@@ -177,34 +177,7 @@ def link_for(quiz, question):
     return None
 
 
-def _css_block(selector, pal):
-    """CSS custom properties for one palette."""
-    lines = [f"  --accent-text: {pal['accent']};", f"  --tab-hover: {pal['tab_hover']};",
-             f"  --mark-fg: {pal['mark_fg']};", f"  --mark-default: {pal['marks']['default']};",
-             f"  --tab-on: {pal['tab_on']};", f"  --tab-off: {pal['tab_off']};",
-             f"  --tab-fg: {pal['tab_fg']};", f"  --box: {pal['box']};", f"  --dim: {pal['dim']};"]
-    lines += [f"  --case-{name}: {colour};" for name, colour in pal["cases"].items()]
-    lines += [f"  --mark-{name}: {colour};" for name, colour in pal["marks"].items()
-              if name != "default"]
-    lines += [f"  --band{idx}: {colour};" for idx, colour in enumerate(pal["bands"])]
-    lines.append(f"  --zebra: {pal['zebra']};")
-    return f"{selector} {{\n" + "\n".join(lines) + "\n}\n"
-
-
 @bp.app_context_processor
 def inject_links():
     """Make ``reference_link`` available to every template."""
     return {"reference_link": link_for}
-
-
-def palette_text():
-    """The colours of casetrainer/palettes.py as CSS variables (site and desktop stay alike)."""
-    return (_css_block(":root", palettes.palette(False))
-            + _css_block('[data-theme="dark"]', palettes.palette(True))
-            + _css_block('[data-cb="1"]', palettes.palette(False, True))
-            + _css_block('[data-theme="dark"][data-cb="1"]', palettes.palette(True, True)))
-
-
-def palette_css():
-    """The palette as a style sheet."""
-    return Response(palette_text(), mimetype="text/css")

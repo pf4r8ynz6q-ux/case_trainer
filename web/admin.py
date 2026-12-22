@@ -79,14 +79,16 @@ def _access(conn, args):
     print(f"Done: {done} {target}".rstrip() + ".")
 
 
-def _one_user(users, user, args):
+def _one_user(repo, user, args):
     """The commands that change one existing account."""
+    users = repo.users
     if args.command == "delete-user":
         users.delete_by_name(args.username)
     elif args.command == "set-email":
         _set_email(users, user, args.value or "")
     elif args.command == "disable-2fa":
         users.set_totp(user["id"], None, False)
+        repo.passkeys.delete_all(user["id"])
     else:
         _change_password(users, args)
 
@@ -103,7 +105,8 @@ def main(argv=None):
         config["DATABASE"] = database_path()
     db.init_backend(config)
     conn = db.open_backend(config)
-    users = db.open_repo(conn).users
+    repo = db.open_repo(conn)
+    users = repo.users
     if args.command == "list-users":
         return _list(users)
     if args.command == "unlock-site":
@@ -117,7 +120,7 @@ def main(argv=None):
         sys.exit("No such user.")
     if args.command.startswith("make-") or args.command == "enable-user":
         return _access(conn, args)
-    return _one_user(users, user, args)
+    return _one_user(repo, user, args)
 
 
 if __name__ == "__main__":

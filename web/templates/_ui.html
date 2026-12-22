@@ -1,0 +1,24 @@
+{# Pieces the settings and admin pages share: the tabs and the on/off switch. #}
+{% macro tabs(items, here, label) %}
+<nav class="seg-tabs" aria-label="{{ label }}">
+  {% for name, target, text in items %}
+  <a href="{{ target }}"{% if here == name %} aria-current="page"{% endif %}>{{ text }}</a>
+  {% endfor %}
+</nav>
+{% endmacro %}
+
+{% macro settings_tabs(here) %}
+{{ tabs([('account', url_for('account.page'), 'Account'), ('security', url_for('account.security'), 'Security'),
+         ('access', url_for('access.page'), 'Accessibility'), ('data', url_for('account.your_data'), 'Data')], here, 'Settings') }}
+{% endmacro %}
+
+{# One setting with a switch. ``fields`` are sent with the press; ``ask`` is a question to confirm
+   first; ``locked`` disables the switch; ``live`` applies it without reloading (app.js). #}
+{% macro switch(key, action, on, label, note, fields={}, ask='', locked=False, live=False, method='post') %}
+<form method="{{ method }}" action="{{ action }}" class="switch-row"{% if ask %} data-confirm="{{ ask }}"{% endif %}{% if live %} data-live{% endif %}>
+  {% if method == 'post' %}<input type="hidden" name="_csrf" value="{{ csrf_token() }}">{% endif %}
+  {% for name, value in fields.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  <div><strong id="label-{{ key }}">{{ label }}</strong><p class="muted small" id="note-{{ key }}">{{ note }}</p></div>
+  <button class="switch" id="set-{{ key }}" role="switch" aria-checked="{{ 'true' if on else 'false' }}" aria-labelledby="label-{{ key }}" aria-describedby="note-{{ key }}"{% if locked %} disabled{% endif %}><span aria-hidden="true">{{ 'On' if on else 'Off' }}</span></button>
+</form>
+{% endmacro %}

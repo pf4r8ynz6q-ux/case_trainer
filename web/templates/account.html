@@ -1,61 +1,33 @@
 {% extends "base.html" %}
-{% block title %}Account{% endblock %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Settings{% endblock %}
 {% block body %}
-<section class="panel narrow">
-  <h1 tabindex="-1" autofocus>Account: {{ g.user['username'] }}</h1>
+<section class="panel settings">
+  <h1>Settings</h1>
+  {{ ui.settings_tabs('account') }}
 
-  <h2>Sign-in and security</h2>
-  <p>Password, Face ID and two-factor login.</p>
-  <p><a class="button" href="{{ url_for('account.security') }}">Open sign-in and security</a></p>
-
-  <h2>E-mail</h2>
-  <p>{% if g.user['email'] %}{{ g.user['email'] }}
-    {% if g.user['email_verified'] %}<strong>(confirmed)</strong>{% else %}<strong>(not confirmed yet)</strong>{% endif %}
-    {% else %}No address on file.{% endif %}</p>
+  <div class="switch-row">
+    <div><strong>Username</strong><p>{{ g.user['username'] }}</p></div>
+  </div>
+  <div class="switch-row">
+    <div><strong>E-mail</strong>
+      <p>{{ g.user['email'] or 'None. Without one you cannot reset a forgotten password.' }}</p>
+      {% if g.user['email'] %}<p><span class="pill {{ 'staff' if g.user['email_verified'] else 'off' }}">{{ 'Confirmed' if g.user['email_verified'] else 'Not confirmed yet' }}</span></p>{% endif %}
+    </div>
+    <a class="button" href="{{ url_for('account.email') }}" aria-label="{{ 'Change' if g.user['email'] else 'Add' }} e-mail address">{{ 'Change' if g.user['email'] else 'Add' }}</a>
+  </div>
   {% if g.user['email'] and not g.user['email_verified'] and mail_on() %}
-  <form method="post" action="{{ url_for('account.resend') }}" class="inline">
+  <form method="post" action="{{ url_for('account.resend') }}" class="switch-row">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-    <button>Send the confirmation link again</button>
+    <div><strong>Confirmation link</strong><p class="muted small">Open the link we sent to confirm the address.</p></div>
+    <button>Send again</button>
   </form>
   {% endif %}
-  <form method="post" action="{{ url_for('account.email') }}">
-    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-    <label>New address (leave empty to remove it) <input name="email" type="email" autocomplete="email" maxlength="254"></label>
-    <label>Password <input name="current" type="password" autocomplete="current-password" required></label>
-    <button>Save address</button>
-  </form>
-  {% if mail_on() and g.user['email_verified'] %}
-  <form method="post" action="{{ url_for('account.alerts') }}">
-    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-    <p>E-mail me when someone logs in from a new browser: <strong>{{ 'on' if g.user['login_alerts'] else 'off' }}</strong>
-      <button>Turn {{ 'off' if g.user['login_alerts'] else 'on' }}</button></p>
-  </form>
+  {% if mail_on() %}
+  {% set ready = g.user['email'] and g.user['email_verified'] %}
+  {{ ui.switch('alerts', url_for('account.alerts'), g.user['login_alerts'] and ready, 'Login alerts',
+               'An e-mail when somebody logs in from a new browser.' if ready else 'Confirm an e-mail address first.',
+               locked=not ready, live=True) }}
   {% endif %}
-
-  <h2>Appearance</h2>
-  <p><a href="{{ url_for('access.page') }}">Accessibility settings</a></p>
-  <form method="post" action="{{ url_for('account.colorblind') }}">
-    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-    <p>Colorblind-friendly colours: <strong>{{ 'on' if g.user['colorblind'] else 'off' }}</strong>
-      <button>Turn {{ 'off' if g.user['colorblind'] else 'on' }}</button></p>
-    <p class="note">Blue means right and orange means wrong instead of green and red. The five
-      cases get colours that stay apart for all common kinds of colour blindness, and a check
-      mark or cross and a different edge pattern back the colours up.</p>
-  </form>
-
-  <h2>Your data</h2>
-  <p><a class="button" href="{{ url_for('account.export') }}">Download everything as JSON</a></p>
-  <form method="post" action="{{ url_for('account.clear_history') }}" data-confirm="Delete your whole learning history?">
-    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-    <label>Type <code>clear</code> to delete your history <input name="confirm" autocomplete="off"></label>
-    <button>Delete history</button>
-  </form>
-
-  <h2>Delete account</h2>
-  <form method="post" action="{{ url_for('account.delete') }}" data-confirm="Delete your account and all its data for good?">
-    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-    <label>Password <input name="current" type="password" autocomplete="current-password" required></label>
-    <button class="danger">Delete my account</button>
-  </form>
 </section>
 {% endblock %}

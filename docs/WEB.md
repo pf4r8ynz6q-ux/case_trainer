@@ -17,7 +17,7 @@ code (below) or close registration and create users with `python -m web.admin cr
 
 Other admin commands: `reset-password NAME`, `delete-user NAME`, `list-users`,
 `set-email NAME ADDRESS` (the address counts as confirmed), `disable-2fa NAME` (for a user who
-lost both phone and recovery codes). `create-user NAME ADDRESS` also takes an address.
+lost the phone and the recovery codes; it switches the authenticator app and Face ID off). `create-user NAME ADDRESS` also takes an address.
 For roles and the site lock see "Admin pages".
 
 ## Settings (environment variables)
@@ -322,8 +322,14 @@ already set in the Dockerfile. Fly provides HTTPS; set `force_https = true`.
 
 ## Face ID sign-in (passkeys)
 
-Users can add a device on the Account page (after their password) and then sign in on the login
-page with Face ID or a fingerprint. The password always still works. The site stores only each
+Users switch this on under Settings, Security (after their password) and then sign in on the login
+page with Face ID or a fingerprint. The password still works, but then a six-digit
+code is e-mailed and asked for (once, valid 10 minutes), so that a stolen password is not a way
+around Face ID. That needs a confirmed address: without one the password alone is enough, and the
+Security tab says so. An e-mailed code does not open the admin pages. Face ID and
+two-factor login exclude each other: the switch of one is locked, on the page and on the server,
+until the other is off. Accounts that had both before keep both until they turn one off. Switching
+Face ID off forgets all devices of the account. The site stores only each
 device's public key, in the `passkeys` table; `web/passkey.py` does the checks with the `webauthn`
 library from `web/requirements.txt`. A passkey sign-in skips the authenticator code, because the
 device's own check (Face ID, fingerprint or PIN) already proves who is there. Passkeys work only on
@@ -354,7 +360,8 @@ the `CT_BASE_URL` address, so a change of domain means the devices must be added
 
 - **Extra sign-in:** the pages open only for a session that was started with Face ID or an
   authenticator code. An admin who used only the password is asked to log out and sign in again,
-  and cannot add or remove Face ID devices until then.
+  and cannot add or remove Face ID devices until then. An admin who lost the device can
+  be helped with `python -m web.admin disable-2fa NAME`.
 - **Disabled accounts** are logged out on their next request, and password, Face ID and reset links
   stop working for them. Their data stays until a super user deletes the account.
 - **Maintenance lock:** everyone but super users gets a "closed for maintenance" page (HTTP 503).
@@ -364,3 +371,16 @@ the `CT_BASE_URL` address, so a change of domain means the devices must be added
   `"DELETE FROM settings WHERE name='locked'"`. The site notices within 20 seconds.
 - Clearing data and deleting accounts cannot be undone in the app. They ask for the admin's
   password and a typed confirmation. D1's own history (see "backups") is the only way back.
+
+## Settings pages
+
+Settings has four tabs: Account, Security, Accessibility and Data. Switches on Account and
+Accessibility apply at once (`liveSettings` in `web/static/app.js`; without JavaScript the page
+reloads). Everything that needs a password has its own page, so password managers do not offer to
+fill something in when a tab opens.
+
+The Accessibility tab (`web/access.py`) also works before login. Its settings are kept in a cookie
+and, for logged-in users, in the column `users.access`, so they follow the account. The colour
+choices are defined in `casetrainer/palettes.py` and written to `/palette.css` by `web/looks.py`;
+`tests/test_palettes.py` checks their contrast and that they stay apart for each kind of colour
+blindness. The desktop app offers the red-green choice only.

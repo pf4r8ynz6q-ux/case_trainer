@@ -1,4 +1,9 @@
-"""Account pages: profile and e-mail, the sign-in and security page, data and deletion."""
+"""The settings of an account: profile and e-mail, sign-in, and the user's data.
+
+Everything that asks for a password has a page of its own. So the settings pages themselves have no
+password box, and phones and password managers do not offer to fill one in as they open. The
+Accessibility tab is web/access.py, because it also works without an account.
+"""
 import json
 from datetime import datetime
 
@@ -16,7 +21,7 @@ bp = Blueprint("account", __name__, url_prefix="/account")
 @bp.get("/")
 @login_required
 def page():
-    """Show the account forms."""
+    """The first settings tab: name, e-mail address and login alerts."""
     return render_template("account.html")
 
 
@@ -24,7 +29,8 @@ def page():
 @login_required
 def security():
     """Sign-in and security: password, Face ID and two-factor login."""
-    return render_template("security.html", passkeys=get_repo().passkeys.for_user(g.user["id"]))
+    return render_template("security.html", passkeys=get_repo().passkeys.for_user(g.user["id"]),
+                           by_mail=mailing.can_mail(g.user))
 
 
 @bp.post("/theme")
@@ -36,14 +42,6 @@ def theme():
     return redirect(request.referrer or url_for("account.page"))
 
 
-@bp.post("/colorblind")
-@login_required
-def colorblind():
-    """Switch the colorblind-friendly colours (blue / orange, with ✓ and ✗) on or off."""
-    get_repo().users.set_colorblind(g.user["id"], not g.user["colorblind"])
-    return redirect(url_for("account.page"))
-
-
 @bp.post("/alerts")
 @login_required
 def alerts():
@@ -52,10 +50,12 @@ def alerts():
     return redirect(url_for("account.page"))
 
 
-@bp.post("/password")
+@bp.route("/password", methods=["GET", "POST"])
 @login_required
 def password():
     """Change the password (needs the current one); other devices are logged out."""
+    if request.method == "GET":
+        return render_template("account_password.html")
     form = request.form
     problem = password_problem(g.user["username"], form.get("new", ""))
     if not check_password_hash(g.user["pw_hash"], form.get("current", "")):
@@ -71,21 +71,25 @@ def password():
         log_in(user, session.get("strong", False))
         mailing.notify(user, "your password was changed", ["The password of your account was "
                                                            "just changed."])
-        flash("Password changed.", "info")
-    return redirect(url_for("account.security"))
+        flash("Password changed. Other devices were logged out.", "info")
+        return redirect(url_for("account.security"))
+    return redirect(url_for("account.password"))
 
 
-@bp.post("/email")
+@bp.route("/email", methods=["GET", "POST"])
 @login_required
 def email():
     """Set, change or remove the e-mail address (needs the password; must be confirmed again)."""
+    if request.method == "GET":
+        return render_template("account_email.html")
     new = request.form.get("email", "").strip()
     problem = email_problem(new, g.user["id"])
     if not check_password_hash(g.user["pw_hash"], request.form.get("current", "")):
-        flash("The password is not right.", "error")
-    elif problem:
+        problem = "The password is not right."
+    if problem:
         flash(problem, "error")
-    elif new.lower() != (g.user["email"] or "").lower():
+        return redirect(url_for("account.email"))
+    if new.lower() != (g.user["email"] or "").lower():
         users = get_repo().users
         users.set_email(g.user["id"], new, verified=False)
         mailing.notify(g.user, "your e-mail address was changed", [
@@ -112,6 +116,13 @@ def resend():
     return redirect(url_for("account.page"))
 
 
+@bp.get("/data")
+@login_required
+def your_data():
+    """Download or delete what the site stores about the user."""
+    return render_template("account_data.html")
+
+
 @bp.get("/export")
 @login_required
 def export():
@@ -135,16 +146,18 @@ def clear_history():
         flash("History deleted.", "info")
     else:
         flash('Type "clear" to confirm.', "error")
-    return redirect(url_for("account.page"))
+    return redirect(url_for("account.your_data"))
 
 
-@bp.post("/delete")
+@bp.route("/delete", methods=["GET", "POST"])
 @login_required
 def delete():
     """Delete the account and everything stored with it."""
+    if request.method == "GET":
+        return render_template("account_delete.html")
     if not check_password_hash(g.user["pw_hash"], request.form.get("current", "")):
         flash("The password is not right, nothing was deleted.", "error")
-        return redirect(url_for("account.page"))
+        return redirect(url_for("account.delete"))
     get_repo().users.delete(g.user["id"])
     session.clear()
     flash("Your account and all its data were deleted.", "info")

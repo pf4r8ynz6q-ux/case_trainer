@@ -1,16 +1,17 @@
 {% extends "base.html" %}
 {% import "_admin.html" as a with context %}
+{% import "_ui.html" as ui with context %}
 {% block title %}Admin{% endblock %}
 {% block body %}
 {% set super = g.user['role'] == 'super' %}
 {% set now = switches() %}
-<section class="panel admin">
+<section class="panel settings">
   <h1>Admin</h1>
   {{ a.tabs('home') }}
 
   <h2>Site switches</h2>
-  {{ a.switch('registration', now.registration, 'New registrations', 'Off: nobody can create an account. Existing users are not affected.') }}
-  {{ a.switch('logins', now.logins, 'Logins', 'Off: users cannot log in and new accounts are paused. Admins still can, and people already logged in stay logged in.') }}
+  {{ ui.switch('registration', url_for('panel.switch', name='registration'), now.registration, 'New registrations', 'Off: nobody can create an account. Existing users are not affected.', {'on': 0 if now.registration else 1}) }}
+  {{ ui.switch('logins', url_for('panel.switch', name='logins'), now.logins, 'Logins', 'Off: users cannot log in and new accounts are paused. Admins still can, and people already logged in stay logged in.', {'on': 0 if now.logins else 1}) }}
 
   <h2>Accounts</h2>
   <ul class="facts">

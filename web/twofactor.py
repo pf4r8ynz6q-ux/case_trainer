@@ -1,4 +1,8 @@
-"""Two-factor login with an authenticator app (TOTP) and one-time recovery codes."""
+"""Two-factor login with an authenticator app (TOTP) and one-time recovery codes.
+
+The second step of the login also takes the code that is e-mailed when Face ID is on and somebody
+logs in with the password instead (``auth.second_step``).
+"""
 import hashlib
 import hmac
 import json
@@ -12,8 +16,9 @@ from web import auth, mailing, totp
 from web.db import get_repo
 
 bp = Blueprint("twofactor", __name__)
-PENDING_SECONDS = 5 * 60  # time allowed between the password and the code
+PENDING_SECONDS = {"app": 5 * 60, "mail": mailing.TTL["login"]}  # from the password to the code
 RECOVERY_CODES = 8
+ONE_AT_A_TIME = "Turn Face ID off first. Only one of the two can be on."
 
 
 def _hash(code):
@@ -44,13 +49,16 @@ def accept_code(user, code):
     return None
 
 
-def _check(user, code):
-    """Throttled code check: 'ok', 'wrong' or 'locked'."""
+def _check(user, code, how="app"):
+    """Throttled check of an app (or recovery) code, or an e-mailed one: 'ok', 'wrong', 'locked'."""
     guard, key = get_repo().guard, f"2fa:{user['id']}"
     ip_address = request.remote_addr or "?"
     if auth.throttled(guard, key, ip_address):
         return "locked"
-    kind = accept_code(user, code)
+    if how == "mail":
+        kind = "mail" if mailing.accept_login_code(user, code) else None
+    else:
+        kind = accept_code(user, code)
     if kind is None:
         auth.record_attempt(guard, key, ip_address)
         return "wrong"
@@ -60,35 +68,73 @@ def _check(user, code):
     return "ok"
 
 
-@bp.route("/login/2fa", methods=["GET", "POST"])
-def login_step():
-    """Second step of the login: the code from the authenticator app (or a recovery code)."""
-    pending = session.get("pending")
-    if not pending or time.time() - pending["ts"] > PENDING_SECONDS:
-        session.pop("pending", None)
-        flash("The login timed out. Please start again.", "error")
-        return redirect(url_for("auth.login"))
-    user = get_repo().users.by_id(pending["uid"])
-    problem = auth.refusal(user) if user else "Please log in again."
-    if problem:  # disabled, deleted or locked out since the password was checked
+def _pending():
+    """(login that waits for its code, its user), or (None, None) if it has to start again."""
+    pending = session.get("pending") or {}
+    problem, user = "The login timed out. Please start again.", None
+    if pending and time.time() - pending["ts"] <= PENDING_SECONDS[pending.get("how", "app")]:
+        user = get_repo().users.by_id(pending["uid"])
+        problem = auth.refusal(user) if user else "Please log in again."
+    if problem:  # too late, or disabled, deleted or locked out since the password was checked
         session.pop("pending", None)
         flash(problem, "error")
+        return None, None
+    return pending, user
+
+
+def _masked(address):
+    """An address for somebody who only knows the password: 'j…@example.org'."""
+    return f"{address[:1]}…@{address.rsplit('@', 1)[-1]}"
+
+
+@bp.route("/login/2fa", methods=["GET", "POST"])
+def login_step():
+    """Second step of the login: a code from the authenticator app, or an e-mailed one.
+
+    An e-mailed code does not open the admin pages (``strong``): whoever reads the mailbox could
+    reset the password as well, so it would not prove more than that.
+    """
+    pending, user = _pending()
+    if pending is None:
         return redirect(url_for("auth.login"))
+    how, status = pending.get("how", "app"), 200
     if request.method == "POST":
-        result = _check(user, request.form.get("code", ""))
+        result = _check(user, request.form.get("code", ""), how)
         if result == "ok":
-            return auth.finish_login(user, pending["next"], strong=True)
-        if result == "locked":
-            flash("Too many wrong codes. Please wait 15 minutes.", "error")
-            return render_template("twofactor_login.html"), 429
-        flash("That code is not right.", "error")
-    return render_template("twofactor_login.html")
+            return auth.finish_login(user, pending["next"], strong=how == "app")
+        status = 429 if result == "locked" else 200
+        flash("Too many wrong codes. Please wait 15 minutes." if result == "locked"
+              else "That code is not right.", "error")
+    sent_to = _masked(user["email"]) if how == "mail" else ""
+    return render_template("twofactor_login.html", sent_to=sent_to), status
+
+
+@bp.post("/login/2fa/resend")
+def resend():
+    """E-mail a new code; the one before stops working."""
+    pending, user = _pending()
+    if pending is None:
+        return redirect(url_for("auth.login"))
+    if pending.get("how") == "mail":
+        if auth.mail_code(user):
+            session["pending"] = {**pending, "ts": time.time()}
+            flash("We sent a new code. The old one no longer works.", "info")
+        else:
+            flash("We already sent several codes. Please wait 15 minutes.", "error")
+    return redirect(url_for("twofactor.login_step"))
+
+
+def _face_id_is_on():
+    """True while two-factor login cannot be switched on, because Face ID is in use."""
+    return not g.user["totp_enabled"] and bool(get_repo().passkeys.for_user(g.user["id"]))
 
 
 @bp.get("/account/2fa")
 @auth.login_required
 def page():
     """Status, set-up and switch-off of two-factor login."""
+    if _face_id_is_on():
+        return redirect(url_for("account.security"))
     secret = g.user["totp_secret"]
     pending = bool(secret) and not g.user["totp_enabled"]
     return render_template(
@@ -100,9 +146,12 @@ def page():
 @auth.login_required
 def start():
     """Create a secret to add to the authenticator app (not active until a code is confirmed)."""
-    if auth.must_prove(g.user):
-        flash(auth.PROVE_FIRST, "error")
-    elif not g.user["totp_enabled"]:
+    problem = (auth.PROVE_FIRST if auth.must_prove(g.user)
+               else ONE_AT_A_TIME if _face_id_is_on() else None)
+    if problem:
+        flash(problem, "error")
+        return redirect(url_for("account.security"))
+    if not g.user["totp_enabled"]:
         get_repo().users.set_totp(g.user["id"], totp.new_secret(), False)
     return redirect(url_for("twofactor.page"))
 
@@ -112,7 +161,7 @@ def start():
 def enable():
     """Switch two-factor login on once the app shows a correct code; show recovery codes."""
     user, users = g.user, get_repo().users
-    if not user["totp_secret"] or user["totp_enabled"] or auth.must_prove(user):
+    if not user["totp_secret"] or user["totp_enabled"] or _face_id_is_on():
         return redirect(url_for("twofactor.page"))
     counter = totp.check(user["totp_secret"], request.form.get("code", ""), 0)
     if counter is None:
@@ -143,7 +192,7 @@ def disable():
         mailing.notify(user, "two-factor login was switched off", [
             "Logging in no longer needs a code from an authenticator app."])
         flash("Two-factor login is off.", "info")
-    else:
-        flash("Too many wrong codes. Please wait." if result == "locked"
-              else "That code is not right.", "error")
+        return redirect(url_for("account.security"))
+    flash("Too many wrong codes. Please wait." if result == "locked"
+          else "That code is not right.", "error")
     return redirect(url_for("twofactor.page"))

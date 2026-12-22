@@ -4,7 +4,7 @@
 <section class="panel narrow">
   <h1>One more step</h1>
   {% if ready %}
-  <p>You signed in with your password only. The admin pages need Face ID or a code from your authenticator app.</p>
+  <p>You signed in with your password. The admin pages need Face ID or a code from your authenticator app.</p>
   <p>Log out, then sign in that way.</p>
   <form method="post" action="{{ url_for('auth.logout') }}">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">

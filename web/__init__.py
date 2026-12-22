@@ -13,8 +13,8 @@ from flask import Flask, redirect, render_template, url_for
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from casetrainer import core
-from web import (access, account, auth, d1, db, mailer, mailing, panel, passkey, pwa, quiz,
-                 recover, reference, security, switches, timing, turnstile, twofactor)
+from web import (access, account, auth, d1, db, looks, mailer, mailing, panel, passkey, pwa,
+                 quiz, recover, reference, security, switches, timing, turnstile, twofactor)
 from web.catalog import Catalog
 
 
@@ -58,7 +58,7 @@ def _version_addresses(app):
     def add_version(endpoint, values):
         """Called by ``url_for`` for every address."""
         if endpoint == "palette_css":
-            values.setdefault("v", digest("palette", lambda: reference.palette_text().encode()))
+            values.setdefault("v", digest("palette", lambda: looks.palette_text().encode()))
         elif endpoint == "static" and "filename" in values:
             path = Path(app.static_folder) / values["filename"]
             if path.is_file():
@@ -113,6 +113,7 @@ def create_app(overrides=None):
     app.jinja_env.globals["mail_on"] = mailing.mail_on
     app.jinja_env.globals["access_classes"] = access.classes
     app.jinja_env.globals["announce_on"] = access.announce_on
+    app.jinja_env.globals["access_colours"] = access.colours
     app.jinja_env.globals["turnstile"] = turnstile.widget
     app.jinja_env.globals["switches"] = switches.current
     app.jinja_env.globals["can_register"] = switches.can_register
@@ -126,7 +127,7 @@ def create_app(overrides=None):
                       twofactor.bp, passkey.bp, access.bp, panel.bp):
         app.register_blueprint(blueprint)
 
-    app.add_url_rule("/palette.css", "palette_css", reference.palette_css)
+    app.add_url_rule("/palette.css", "palette_css", looks.palette_css)
     app.add_url_rule("/manifest.webmanifest", "manifest", pwa.manifest)
     _version_addresses(app)
 

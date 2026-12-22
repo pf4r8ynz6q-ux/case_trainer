@@ -93,6 +93,30 @@ def has_second_factor(user):
     return bool(user["totp_enabled"]) or bool(get_repo().passkeys.for_user(user["id"]))
 
 
+def second_step(user):
+    """What a login with the password needs as well: 'app', 'mail' or None.
+
+    An authenticator app asks for its code. With Face ID on, the password alone would be a way
+    around it, so a code goes to the confirmed e-mail address. Without such an address the
+    password has to be enough: otherwise a device without Face ID would lock its user out.
+    """
+    if user["totp_enabled"]:
+        return "app"
+    if mailing.can_mail(user) and get_repo().passkeys.for_user(user["id"]):
+        return "mail"
+    return None
+
+
+def mail_code(user):
+    """Send a login code, but not again and again; False if there were too many already."""
+    guard, key, ip_address = get_repo().guard, f"code:{user['id']}", request.remote_addr or "?"
+    if throttled(guard, key, ip_address):
+        return False
+    record_attempt(guard, key, ip_address)
+    mailing.send_login_code(user)
+    return True
+
+
 def must_prove(user):
     """True for an admin who has Face ID or an authenticator app but used only the password.
 
@@ -218,11 +242,15 @@ def _password_accepted(user):
     if problem:
         flash(problem, "error")
         return render_template("login.html"), 403
-    target = request.args.get("next")
-    if not user["totp_enabled"]:
+    target, how = request.args.get("next"), second_step(user)
+    if how is None:
         return finish_login(user, target)
+    if how == "mail" and not mail_code(user):
+        flash("We already sent several codes. Please wait 15 minutes and try again.", "error")
+        return render_template("login.html"), 429
     session.clear()
-    session["pending"] = {"uid": user["id"], "ts": time.time(), "next": safe_next(target)}
+    session["pending"] = {"uid": user["id"], "ts": time.time(), "next": safe_next(target),
+                          "how": how}
     return redirect(url_for("twofactor.login_step"))
 
 

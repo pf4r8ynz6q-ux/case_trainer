@@ -1,6 +1,6 @@
 <!doctype html>
 {% set dark = g.user and g.user['theme'] == 'dark' %}
-<html lang="en" class="{{ access_classes() }}"{% if g.user %} data-theme="{{ g.user['theme'] }}"{% if g.user['colorblind'] %} data-cb="1"{% endif %}{% endif %}>
+<html lang="en" class="{{ access_classes() }}"{% if g.user %} data-theme="{{ g.user['theme'] }}"{% endif %}{% if access_colours() %} data-cb="{{ access_colours() }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -49,7 +49,7 @@
       {{ link(['quiz.stats'], url_for('quiz.stats'), 'stats', 'Statistics', 'Stats') }}
       {{ link(['ref.index', 'ref.show_tab'], url_for('ref.index'), 'ref', 'Reference') }}
       {{ link(['ref.guide'], url_for('ref.guide'), 'guide', 'Guide') }}
-      {{ link(['account.page', 'account.security', 'twofactor.page'], url_for('account.page'), 'account', g.user['username'], 'Account') }}
+      {{ link(['account.page', 'account.security', 'account.your_data', 'account.email', 'account.password', 'account.delete', 'access.page', 'twofactor.page'], url_for('account.page'), 'account', g.user['username'], 'Settings') }}
       {% if g.user['role'] != 'user' %}{{ link(['panel.home', 'panel.users', 'panel.user', 'panel.log'], url_for('panel.home'), 'admin', 'Admin') }}{% endif %}
     </nav>
     <div class="tools">

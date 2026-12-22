@@ -1,23 +1,29 @@
 {% extends "base.html" %}
-{% block title %}Sign-in and security{% endblock %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Security{% endblock %}
 {% block body %}
-<section class="panel narrow">
-  <h1 tabindex="-1" autofocus>Sign-in and security</h1>
-  <p class="muted"><a href="{{ url_for('account.page') }}">Back to your account</a></p>
+{% set face = passkeys|length > 0 %}
+{% set app = g.user['totp_enabled'] %}
+<section class="panel settings">
+  <h1>Settings</h1>
+  {{ ui.settings_tabs('security') }}
 
-  <h2>Change password</h2>
-  <form method="post" action="{{ url_for('account.password') }}">
-    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-    <label>Current password <input name="current" type="password" autocomplete="current-password" required></label>
-    <label>New password <input name="new" type="password" autocomplete="new-password" required minlength="10"></label>
-    <label>Repeat new password <input name="confirm" type="password" autocomplete="new-password" required></label>
-    <button class="primary">Change password</button>
-  </form>
+  <div class="switch-row">
+    <div><strong>Password</strong><p class="muted small">Changing it logs your other devices out.</p></div>
+    <a class="button" href="{{ url_for('account.password') }}" aria-label="Change password">Change</a>
+  </div>
 
-  <h2>Sign in with Face ID</h2>
-  <p class="muted">Sign in on a device you add here with Face ID or a fingerprint instead of your
-    password. The password keeps working.</p>
-  {% if passkeys %}
+  <h2>Extra sign-in</h2>
+  <p>{% if face and app %}Both are on from before. Only one is needed: turn off the one you do not want.{% else %}Choose one. To change to the other, turn off the one that is on.{% endif %}</p>
+
+  {% if face %}
+  {{ ui.switch('face', url_for('passkey.turn_off'), True, 'Face ID or fingerprint',
+               'On for ' ~ passkeys|length ~ ' device' ~ ('' if passkeys|length == 1 else 's') ~ '. ' ~ (
+                 'Your password still works too, with a code from your authenticator app.' if app else
+                 'Your password still works too, with a code we e-mail you.' if by_mail else
+                 'Your password still works too.'),
+               ask='Turn Face ID off? It is removed from every device. You then sign in with your password.') }}
+  {% if not app and not by_mail and mail_on() %}<p class="flash">Your password alone is enough to log in, so Face ID does not protect a stolen password yet. <a href="{{ url_for('account.page') }}">Confirm an e-mail address</a> and we will also ask for an e-mailed code.</p>{% endif %}
   <ul class="devices">
     {% for key in passkeys %}
     <li><span>{{ key['name'] }}</span>
@@ -28,16 +34,30 @@
       </form></li>
     {% endfor %}
   </ul>
-  {% else %}<p class="muted">No device set up yet.</p>{% endif %}
-  <div data-passkey-add hidden>
-    <label>Current password <input type="password" name="current" autocomplete="current-password" data-passkey-current></label>
-    <button type="button" class="primary" data-passkey-add-go>Add Face ID on this device</button>
-    <p class="muted small" data-passkey-note role="status"></p>
+  {% if not app %}<p><button type="button" data-passkey-open aria-expanded="false" aria-controls="face-setup" hidden>Add this device</button></p>{% endif %}
+  {% else %}
+  <div class="switch-row">
+    <div><strong id="label-face">Face ID or fingerprint</strong>
+      <p class="muted small" id="note-face"{% if not app %} data-passkey-why{% endif %}>{{ 'To use Face ID, turn two-factor login off first.' if app else 'Sign in on this device without typing your password.' }}</p></div>
+    <button type="button" class="switch" id="set-face" role="switch" aria-checked="false" aria-labelledby="label-face" aria-describedby="note-face" disabled{% if not app %} data-passkey-open aria-expanded="false" aria-controls="face-setup"{% endif %}><span aria-hidden="true">Off</span></button>
   </div>
+  {% endif %}
+  {% if not app %}
+  <form id="face-setup" class="setup" data-passkey-add hidden>
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <input type="text" name="username" value="{{ g.user['username'] }}" autocomplete="username" hidden>
+    <label>Your password, to make sure it is you <input type="password" name="current" autocomplete="current-password" required data-passkey-current></label>
+    <button class="primary">Turn on for this device</button>
+    <p class="small" data-passkey-note role="status"></p>
+  </form>
+  {% endif %}
 
-  <h2>Two-factor login</h2>
-  <p>{{ 'On' if g.user['totp_enabled'] else 'Off' }}. <a href="{{ url_for('twofactor.page') }}">{{ 'Manage' if g.user['totp_enabled'] else 'Set up' }}</a></p>
-
+  {% if app %}
+  {{ ui.switch('app', url_for('twofactor.page'), True, 'Two-factor login', 'On. Logging in with your password also needs a code from your authenticator app.', method='get') }}
+  {% else %}
+  {{ ui.switch('app', url_for('twofactor.start'), False, 'Two-factor login',
+               'To use an authenticator app, turn Face ID off first.' if face else 'After your password, a code from an authenticator app is needed as well.', locked=face) }}
+  {% endif %}
 </section>
 <script src="{{ url_for('static', filename='passkey.js') }}" defer></script>
 {% endblock %}

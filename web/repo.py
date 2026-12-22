@@ -65,9 +65,10 @@ class UserStore:
         """Remember the light or dark look."""
         self._update("UPDATE users SET theme = ? WHERE id = ?", (theme, user_id))
 
-    def set_colorblind(self, user_id, on):
-        """Remember whether the colorblind-friendly colours are wanted."""
-        self._update("UPDATE users SET colorblind = ? WHERE id = ?", (1 if on else 0, user_id))
+    def set_access(self, user_id, text):
+        """Remember the accessibility settings (web/access.py). They replace the colorblind
+        switch of earlier versions, which is only read once, to carry the choice over."""
+        self._update("UPDATE users SET access = ?, colorblind = 0 WHERE id = ?", (text, user_id))
 
     def set_password(self, user_id, pw_hash):
         """Store a new password hash."""
@@ -149,6 +150,10 @@ class PasskeyStore:
     def delete(self, user_id, key_id):
         """Forget one device of this user (never somebody else's)."""
         self._update("DELETE FROM passkeys WHERE id = ? AND user_id = ?", (key_id, user_id))
+
+    def delete_all(self, user_id):
+        """Forget every device of this user."""
+        self._update("DELETE FROM passkeys WHERE user_id = ?", (user_id,))
 
 
 class Guard:

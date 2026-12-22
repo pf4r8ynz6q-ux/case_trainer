@@ -7,7 +7,7 @@
   <h1>{{ ref.title }}</h1>
   {% include "_tabs.html" %}
   <div class="guide">
-    <nav class="topics" aria-label="Guide topics">
+    <nav class="topics seg-tabs slides" aria-label="Guide topics">
       {% for entry in ref.topics %}
       <a href="{{ url_for('ref.topic', idx=loop.index0) }}" {% if loop.index0 == current %}aria-current="page"{% endif %}>{{ entry.title }}</a>
       {% endfor %}

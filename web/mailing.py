@@ -10,7 +10,7 @@ from flask import current_app, request
 from web.db import get_repo
 from web.repo import Token
 
-TTL = {"verify": 24 * 3600, "reset": 30 * 60}  # seconds a link keeps working
+TTL = {"verify": 24 * 3600, "reset": 30 * 60, "login": 10 * 60}  # seconds a link or code works
 
 
 def mail_on():
@@ -65,9 +65,42 @@ def send_reset(user):
         "If that was not you, ignore this message: your password stays as it is."])
 
 
+def can_mail(user):
+    """True when e-mail reaches this user: the site can send, and the address is confirmed."""
+    return bool(mail_on() and user["email"] and user["email_verified"])
+
+
+def _code_hash(user, code):
+    """What is stored for a login code: keyed, because six digits are quickly tried out."""
+    key = current_app.config["SECRET_KEY"]
+    key = key.encode() if isinstance(key, str) else key
+    digits = "".join(ch for ch in code if ch.isdigit())
+    return hmac.new(key, f"login|{user['id']}|{digits}".encode(), "sha256").hexdigest()
+
+
+def send_login_code(user):
+    """E-mail a six-digit code for the second step of a login; an older code stops working.
+
+    The code is not in the subject: subjects are written to the log.
+    """
+    code = f"{secrets.randbelow(10 ** 6):06d}"
+    get_repo().guard.add_token(Token(user["id"], "login", _code_hash(user, code), "",
+                                     time.time() + TTL["login"]))
+    _send(user["email"], "your login code", [
+        f"Hello {user['username']},", "", f"Your login code is {code}", "",
+        "It works once, for 10 minutes. Somebody just used your password to log in. If that was",
+        "not you, do not pass the code on, and change your password."])
+
+
+def accept_login_code(user, code):
+    """True if this is the user's current code. It is used up by this."""
+    found = get_repo().guard.take_token("login", _code_hash(user, code), time.time())
+    return found is not None
+
+
 def notify(user, subject, lines):
     """A short notice to a verified address (password changed, e-mail changed ...)."""
-    if mail_on() and user["email"] and user["email_verified"]:
+    if can_mail(user):
         _send(user["email"], subject, [f"Hello {user['username']},", ""] + lines + [
             "", "If this was not you, reset your password now and contact the site owner."])
 

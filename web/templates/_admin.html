@@ -1,19 +1,7 @@
-{# Pieces the admin pages share: the tabs, a switch, the status labels and the log lines. #}
+{# Pieces the admin pages share: their tabs, the status labels and the log lines. #}
+{% import "_ui.html" as ui with context %}
 {% macro tabs(here) %}
-<nav class="admin-tabs" aria-label="Admin">
-  {% for name, target, label in [('home', 'panel.home', 'Site'), ('users', 'panel.users', 'Users'), ('log', 'panel.log', 'Log')] %}
-  <a href="{{ url_for(target) }}"{% if here == name %} aria-current="page"{% endif %}>{{ label }}</a>
-  {% endfor %}
-</nav>
-{% endmacro %}
-
-{% macro switch(name, on, label, note, ask='') %}
-<form method="post" action="{{ url_for('panel.switch', name=name) }}" class="switch-row"{% if ask %} data-confirm="{{ ask }}"{% endif %}>
-  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-  <input type="hidden" name="on" value="{{ 0 if on else 1 }}">
-  <div><strong id="label-{{ name }}">{{ label }}</strong><p class="muted small">{{ note }}</p></div>
-  <button class="switch" role="switch" aria-checked="{{ 'true' if on else 'false' }}" aria-labelledby="label-{{ name }}"><span aria-hidden="true">{{ 'On' if on else 'Off' }}</span></button>
-</form>
+{{ ui.tabs([('home', url_for('panel.home'), 'Site'), ('users', url_for('panel.users'), 'Users'), ('log', url_for('panel.log'), 'Log')], here, 'Admin') }}
 {% endmacro %}
 
 {% macro labels(u) %}

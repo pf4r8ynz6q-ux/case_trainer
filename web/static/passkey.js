@@ -23,6 +23,7 @@ async function post(address, fields) {
 
 function friendly(error) {
   if (error && error.name === "NotAllowedError") { return "Face ID was cancelled or timed out."; }
+  if (error && error.name === "InvalidStateError") { return "This device is already set up."; }
   return (error && error.message) || "Something went wrong. Please try again.";
 }
 
@@ -62,12 +63,21 @@ async function signInPage(box) {
   box.hidden = !(await passkeysOnThisDevice());
 }
 
-// Account page: add a device, after the password is checked on the server.
-async function accountPage(box) {
-  const current = box.querySelector("[data-passkey-current]");
-  const add = box.querySelector("[data-passkey-add-go]");
-  add.addEventListener("click", async () => {
-    showNote(box, "");
+// Settings, Security: the switch (or "Add this device") opens a small form. The password is checked
+// on the server, then the device asks for Face ID.
+async function settingsPage(form) {
+  const opener = document.querySelector("[data-passkey-open]");
+  const current = form.querySelector("[data-passkey-current]");
+  opener.addEventListener("click", () => {
+    form.hidden = !form.hidden;
+    opener.setAttribute("aria-expanded", String(!form.hidden));
+    if (!form.hidden) { current.focus(); }
+  });
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const go = form.querySelector("button");
+    showNote(form, "");
+    go.disabled = true;  // one question at a time
     try {
       const options = await post("/account/passkey/options",
         { _csrf: csrfToken(), current: current.value });
@@ -79,15 +89,22 @@ async function accountPage(box) {
         { _csrf: csrfToken(), credential: JSON.stringify(credential) });
       window.location.reload();
     } catch (error) {
-      showNote(box, friendly(error));
+      showNote(form, friendly(error));
+      go.disabled = false;
     }
   });
-  box.hidden = !(await passkeysOnThisDevice());
+  if (await passkeysOnThisDevice()) {
+    opener.disabled = false;
+    opener.hidden = false;
+  } else {
+    const why = document.querySelector("[data-passkey-why]");
+    if (why) { why.textContent = "This browser or device does not offer Face ID or a fingerprint."; }
+  }
 }
 
 document.addEventListener("DOMContentLoaded", () => {
   const login = document.querySelector("[data-passkey-login]");
   if (login) { signInPage(login); }
-  const account = document.querySelector("[data-passkey-add]");
-  if (account) { accountPage(account); }
+  const setup = document.querySelector("[data-passkey-add]");
+  if (setup) { settingsPage(setup); }
 });

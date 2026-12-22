@@ -22,7 +22,8 @@ CREATE TABLE IF NOT EXISTS users (
     recovery TEXT NOT NULL DEFAULT '[]',
     colorblind INTEGER NOT NULL DEFAULT 0,
     role TEXT NOT NULL DEFAULT 'user',
-    disabled INTEGER NOT NULL DEFAULT 0
+    disabled INTEGER NOT NULL DEFAULT 0,
+    access TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS runs (
     id INTEGER PRIMARY KEY,
@@ -96,6 +97,7 @@ NEW_USER_COLUMNS = (
     ("colorblind", "INTEGER NOT NULL DEFAULT 0"),
     ("role", "TEXT NOT NULL DEFAULT 'user'"),  # user, admin or super (web/panel.py)
     ("disabled", "INTEGER NOT NULL DEFAULT 0"),
+    ("access", "TEXT NOT NULL DEFAULT ''"),  # accessibility settings (web/access.py)
 )
 INDEXES = "CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users (lower(email));"
 

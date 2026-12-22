@@ -9,6 +9,12 @@ from web import admin, totp
 ROOT, HELPER, ALICE = "root", "helper", "alice"
 
 
+@pytest.fixture(name="client")
+def client_fixture(app):
+    """A browser with an empty cookie jar."""
+    return app.test_client()
+
+
 def sign_in(app, name, strong=True):
     """A browser logged in as ``name``; ``strong`` = through the authenticator app."""
     client = app.test_client()
@@ -82,7 +88,7 @@ def test_password_alone_does_not_open_the_admin_pages(app):
     repo_of(app).passkeys.add(admin_row, {"cred_id": "c1", "public_key": "k", "sign_count": 0,
                                           "name": "Added today", "created": "2026-12-21"})
     page = client.get("/admin/")
-    assert page.status_code == 403 and "password only" in page.get_data(as_text=True)
+    assert page.status_code == 403 and "signed in with your password" in page.get_data(as_text=True)
     # with the password only, the real device cannot be swapped for another one
     key = repo_of(app).passkeys.for_user(admin_row)[0]["id"]
     post(client, f"/account/passkey/{key}/delete", page="/account/")
@@ -109,6 +115,65 @@ def test_setting_up_the_authenticator_app_opens_the_pages_at_once(app):
     post(client, "/account/password", {"current": PASSWORD, "new": new, "confirm": new},
          page="/account/security")
     assert client.get("/admin/").status_code == 200
+
+
+# ---------- one extra sign-in at a time ----------
+def add_device(app, name):
+    """Store a Face ID device for an account."""
+    repo_of(app).passkeys.add(uid(app, name), {
+        "cred_id": f"cred-{name}", "public_key": "k", "sign_count": 0, "name": "Added today",
+        "created": "2026-12-21"})
+
+
+def test_two_factor_login_waits_until_face_id_is_off(app, client):
+    """With Face ID on, two-factor login cannot be started or finished; switching off frees it."""
+    register(client, ALICE)
+    add_device(app, ALICE)
+    page = client.get("/account/security").get_data(as_text=True)
+    assert "On for 1 device." in page and "turn Face ID off first" in page
+    post(client, "/account/2fa/start", page="/account/")
+    assert repo_of(app).users.by_name(ALICE)["totp_secret"] is None
+    assert client.get("/account/2fa").status_code == 302
+    repo_of(app).users.set_totp(uid(app, ALICE), totp.new_secret(), False)  # started before
+    secret = repo_of(app).users.by_name(ALICE)["totp_secret"]
+    code = totp.code_at(secret, int(time.time()) // 30)
+    post(client, "/account/2fa/enable", {"code": code}, page="/account/")
+    assert not repo_of(app).users.by_name(ALICE)["totp_enabled"]
+    post(client, "/account/passkey/off", page="/account/")
+    assert repo_of(app).passkeys.for_user(uid(app, ALICE)) == []
+    post(client, "/account/2fa/enable", {"code": code}, page="/account/")
+    assert repo_of(app).users.by_name(ALICE)["totp_enabled"]
+
+
+def test_face_id_waits_until_two_factor_login_is_off(staffed):
+    """With two-factor login on, no device can be added, whatever the page shows."""
+    helper = sign_in(staffed, HELPER)
+    page = helper.get("/account/security").get_data(as_text=True)
+    assert "turn two-factor login off first" in page and "data-passkey-add" not in page
+    reply = post(helper, "/account/passkey/options", {"current": PASSWORD}, page="/account/")
+    assert reply.status_code == 403 and "two-factor" in reply.get_json()["error"]
+
+
+def test_whoever_has_both_can_turn_off_either(staffed):
+    """Accounts from before the rule keep working and get both switches."""
+    add_device(staffed, HELPER)
+    helper = sign_in(staffed, HELPER)
+    page = helper.get("/account/security").get_data(as_text=True)
+    assert "Both are on from before" in page and page.count('aria-checked="true"') == 2
+    post(helper, "/account/passkey/off", page="/account/")
+    assert repo_of(staffed).passkeys.for_user(uid(staffed, HELPER)) == []
+    assert helper.get("/admin/").status_code == 200  # still has the authenticator app
+
+
+def test_a_password_alone_cannot_turn_an_admins_face_id_off(app, client):
+    """Otherwise a stolen admin password could replace the device with another one."""
+    register(client, ROOT)
+    add_device(app, ROOT)
+    conn = db_of(app)
+    conn.execute("UPDATE users SET role = 'super'")
+    conn.commit()
+    post(client, "/account/passkey/off", page="/account/")
+    assert len(repo_of(app).passkeys.for_user(uid(app, ROOT))) == 1
 
 
 # ---------- accounts ----------
@@ -289,9 +354,12 @@ def test_command_line_is_the_way_back_in(staffed, monkeypatch, capsys):
     monkeypatch.setattr(admin, "database_path", lambda: staffed.config["DATABASE"])
     repo_of(staffed).admin.set_setting("locked", "1")
     repo_of(staffed).admin.set_disabled(uid(staffed, HELPER), "admin", True)
+    add_device(staffed, ROOT)
     for command in (["unlock-site"], ["enable-user", HELPER], ["make-super", ALICE],
-                    ["make-user", ROOT], ["list-users"]):
+                    ["make-user", ROOT], ["disable-2fa", ROOT], ["list-users"]):
         admin.main(command)
+    root = repo_of(staffed).users.by_name(ROOT)  # a lost phone: both ways are off again
+    assert not root["totp_enabled"] and repo_of(staffed).passkeys.for_user(root["id"]) == []
     assert "alice" in capsys.readouterr().out
     assert repo_of(staffed).admin.settings().get("locked") is None
     assert [role_of(staffed, name) for name in (ROOT, HELPER, ALICE)] == [

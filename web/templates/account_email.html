@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}E-mail address{% endblock %}
+{% block body %}
+<section class="panel narrow">
+  <h1>E-mail address</h1>
+  <p>{% if g.user['email'] %}Now: <strong>{{ g.user['email'] }}</strong>. {% endif %}We use it to reset a forgotten password and for login alerts.</p>
+  <form method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>New address{% if g.user['email'] %} (leave empty to remove it){% endif %} <input name="email" type="email" autocomplete="email" maxlength="254"></label>
+    <input type="text" name="username" value="{{ g.user['username'] }}" autocomplete="username" hidden>
+    <label>Your password <input name="current" type="password" autocomplete="current-password" required></label>
+    <div class="buttons"><button class="primary">Save</button> <a class="button" href="{{ url_for('account.page') }}">Cancel</a></div>
+  </form>
+</section>
+{% endblock %}
