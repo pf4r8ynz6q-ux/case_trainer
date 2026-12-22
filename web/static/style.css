@@ -197,7 +197,7 @@ button.tile::after { content: ""; position: absolute; right: 2.6rem; bottom: -3.
 .tile-wrap.has-weak button.tile { padding-bottom: 3.1rem; }
 .t-main, .t-stat { position: relative; z-index: 1; display: block; min-width: 0; }
 .t-title { display: block; font-weight: 700; font-size: 1.08rem; line-height: 1.25; }
-.t-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+.t-desc { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical;
   overflow: hidden; font-size: .84rem; opacity: .88; margin-top: .25rem; line-height: 1.35; }
 .t-meta { display: block; font-size: .78rem; opacity: .8; margin-top: .35rem; font-weight: 600; }
 .t-stat { text-align: right; white-space: nowrap; }
