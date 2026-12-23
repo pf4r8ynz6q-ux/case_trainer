@@ -18,7 +18,8 @@ RETYPE_NOTE = "Now give the correct answer to lock it in."
 
 # Menu grouping (shared by the desktop menu and the website)
 LEVEL_ORDER = ("A1", "A2", "B1", "B2", "C1", "C2")
-LEVEL_NAMES = {"A1": "A1 - Beginner", "A2": "A2 - Elementary", "B1": "B1 - Intermediate"}
+LEVEL_NAMES = {"A1": "A1 - Beginner", "A2": "A2 - Elementary", "B1": "B1 - Intermediate",
+               "B2": "B2 - Upper intermediate", "C1": "C1 - Advanced", "C2": "C2 - Proficient"}
 DAILY = "Daily practice"
 KINDS = {"vocab": "Vocabulary", "pairs": "Vocabulary", "dictation": "Listening and reading",
          "reading": "Listening and reading"}  # menu sections; everything else is grammar

@@ -339,6 +339,27 @@ def test_vocabulary_in_the_daily_mix_is_a_setting(env):
     assert type(mix)(path, cfg).restore_round(mix.round_state())  # the switch is off again here
 
 
+@pytest.mark.parametrize("tried, highest", [(None, "A1"), ("102_a1_articles_accusative", "A1"),
+                                            ("315_b1_genitive", "B1")])
+def test_the_daily_mix_brings_new_quizzes_from_the_own_level(env, tmp_path, tried, highest):
+    """Nobody meets B2 before having practiced it, or everything below is used up."""
+    cfg, quizzes = env
+    history = core.History(tmp_path / "h.json")
+    if tried:
+        history.data = [{"quiz": tried, "lang": cfg.lang, "ts": "2026-12-01T10:00:00", "score": 1,
+                         "total": 1, "items": [{"q": quizzes[tried].questions[0]["prompt"],
+                                                "ok": True, "tags": {}}]}]
+    mix = type(quizzes["950_mix_daily"])(
+        core.BASE / cfg.content_dir / cfg.lang / "950_mix_daily.ini", cfg)
+    for _ in range(5):
+        mix.pick(history=history)
+        levels = {q["_quiz"].level for q in mix.questions}
+        assert len(mix.questions) == cfg.questions_per_round and max(levels) <= highest
+    mix.size = 4000
+    mix.pick(history=history)
+    assert max(q["_quiz"].level for q in mix.questions) == "B2"
+
+
 def test_a_replaced_file_left_behind_is_ignored(env, tmp_path, monkeypatch):
     """Unzipping an update keeps old files: one that renames.json replaces must not show up."""
     cfg, _quizzes = env

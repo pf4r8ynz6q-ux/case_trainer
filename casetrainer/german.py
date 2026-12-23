@@ -56,7 +56,10 @@ def determiner(word):
         word = "euer" + word[3:]
     for stem, (endings, _meaning) in MEANS.items():
         if stem != "der" and word.startswith(stem) and word[len(stem):] in endings:
-            return stem, endings[word[len(stem):]]
+            cells = endings[word[len(stem):]]
+            if stem == "ein":  # there is no "einen Kinder": ein has no plural
+                cells = {cell for cell in cells if cell[1] != "plural"}
+            return stem, cells
     return None
 
 
@@ -365,6 +368,7 @@ def _index():
 
 
 VERB_OF = _index()
+VERBS = tuple(sorted({*REGULAR, *STRONG, *FULL}))
 COMPARED = {"gut": "besser", "viel": "mehr", "gern": "lieber", "hoch": "höher", "nah": "näher"}
 
 
@@ -376,25 +380,32 @@ PAIRS = {
     "zwar": ("aber", "it is true that ... but"), "je": ("desto", "the more ... the more"),
 }
 SMALL_WORDS = {
-    "ab": "from ... on", "aber": "but", "als": "when (one time in the past), as or than",
-    "am": "an + dem", "an": "at or on (the side of)", "auf": "on top of", "aus": "out of, from",
-    "außer": "except", "bei": "at, near, with", "bevor": "before", "bis": "until",
-    "da": "there, since", "damit": "so that", "dann": "then",
+    "ab": "from ... on", "aber": "but", "allerdings": "however",
+    "als": "when (one time in the past), as or than", "am": "an + dem",
+    "an": "at or on (the side of)", "andernfalls": "otherwise", "anstatt": "instead of",
+    "anstelle": "in place of", "auf": "on top of", "aufgrund": "because of (formal)",
+    "aus": "out of, from", "außer": "except", "außerdem": "besides", "bei": "at, near, with",
+    "bevor": "before", "bezüglich": "regarding", "bis": "until", "da": "there, since",
+    "dagegen": "on the other hand", "damit": "so that", "dann": "then",
     "das": "the, this (article or pronoun, one s)", "dass": "that (starts a clause, two s)",
-    "denn": "because (normal word order)", "deshalb": "that is why", "doch": "but, still",
-    "durch": "through", "entweder": "either", "falls": "in case", "für": "for",
-    "gegen": "against", "hinter": "behind", "in": "in, into", "je": "the (more)",
-    "mit": "with", "nach": "after, to (a city or country)", "nachdem": "after (+ clause)",
-    "neben": "next to", "nicht": "not", "noch": "still, yet (after weder: nor)", "ob": "whether",
-    "obwohl": "although", "oder": "or", "ohne": "without", "seit": "since, for (still going on)",
-    "sobald": "as soon as", "sondern": "but rather", "sonst": "otherwise",
-    "statt": "instead of", "trotz": "despite", "trotzdem": "nevertheless", "über": "over, about",
-    "um": "around, at (a time)", "und": "and", "unter": "under", "von": "from, of, by",
-    "vor": "ago, before, in front of", "während": "during, while", "wann": "when (in a question)",
-    "warum": "why", "was": "what", "weder": "neither", "wegen": "because of",
-    "weil": "because (verb at the end)", "welcher": "which", "wem": "to whom", "wen": "whom",
-    "wenn": "if, whenever", "wer": "who", "wie": "how, or as in so ... wie",
-    "wie lange": "how long", "wie viel": "how much", "wie viele": "how many", "wo": "where",
-    "woher": "where from", "wohin": "where to", "zu": "to", "zwar": "it is true that",
-    "zwischen": "between",
+    "denn": "because (normal word order)", "dennoch": "nevertheless (formal)",
+    "deshalb": "that is why", "doch": "but, still", "durch": "through", "entweder": "either",
+    "falls": "in case", "folglich": "consequently", "für": "for", "gegen": "against",
+    "hingegen": "on the other hand", "hinter": "behind", "in": "in, into",
+    "indem": "by doing something", "innerhalb": "within, inside", "je": "the (more)",
+    "kaum": "hardly", "laut": "according to", "mit": "with", "mithilfe": "with the help of",
+    "nach": "after, to (a city or country)", "nachdem": "after (+ clause)", "neben": "next to",
+    "nicht": "not", "noch": "still, yet (after weder: nor)", "ob": "whether", "obwohl": "although",
+    "oder": "or", "ohne": "without", "seit": "since, for (still going on)", "sobald": "as soon as",
+    "sodass": "so that (a result)", "sofern": "provided that", "solange": "as long as",
+    "sondern": "but rather", "sonst": "otherwise", "soviel": "as far as (ich weiß)",
+    "statt": "instead of", "stattdessen": "instead (with a main clause)", "trotz": "despite",
+    "trotzdem": "nevertheless", "über": "over, about", "um": "around, at (a time)", "und": "and",
+    "unter": "under", "von": "from, of, by", "vor": "ago, before, in front of",
+    "während": "during, while", "wann": "when (in a question)", "warum": "why", "was": "what",
+    "weder": "neither", "wegen": "because of", "weil": "because (verb at the end)",
+    "welcher": "which", "wem": "to whom", "wen": "whom", "wenn": "if, whenever", "wer": "who",
+    "wie": "how, or as in so ... wie", "wie lange": "how long", "wie viel": "how much",
+    "wie viele": "how many", "wo": "where", "woher": "where from", "wohin": "where to", "zu": "to",
+    "zugunsten": "in favor of", "zwar": "it is true that", "zwischen": "between",
 }

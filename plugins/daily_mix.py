@@ -3,6 +3,7 @@ import random
 
 from casetrainer import core
 from casetrainer.core import Quiz, register
+from casetrainer.engine import level_rank
 
 # a mix of mixes makes no sense; texts are too long; listening and matching are their own games
 NEVER_MIXED = {"mix", "cloze", "reading", "dictation", "pairs"}
@@ -23,7 +24,8 @@ class DailyMix(Quiz):  # pylint: disable=too-many-instance-attributes
 
     Fill order: due questions (lowest Leitner box first), then other weak spots, then
     other questions from quizzes you have already practiced, then (only if still short)
-    questions from quizzes you have not tried yet.
+    questions from quizzes you have not tried yet. Of these, levels above the highest one you
+    have practiced come last, the easiest first, so that a beginner does not meet B2.
     Every answer is also recorded under its own quiz, so weak spots and vocabulary
     boxes keep up to date.
     """
@@ -106,6 +108,14 @@ class DailyMix(Quiz):  # pylint: disable=too-many-instance-attributes
                 tiers["practiced"], tiers["untried"])
 
     @staticmethod
+    def _by_level(untried, practiced):
+        """Untried questions in groups: up to the highest level practiced, then level by level."""
+        reach = max((level_rank(entry[1].level) for entry in practiced), default=0)
+        ranks = {quiz.id: max(level_rank(quiz.level), reach) for _label, quiz, _q in untried}
+        return [[entry for entry in untried if ranks[entry[1].id] == rank]
+                for rank in sorted(set(ranks.values()))]
+
+    @staticmethod
     def _key(quiz, question):
         """Identity of a question across decks that contain the same card."""
         return (quiz.type_id, question["prompt"], question["answer"])
@@ -131,7 +141,8 @@ class DailyMix(Quiz):  # pylint: disable=too-many-instance-attributes
         if only is not None:
             return list(only)
         due, weak, practiced, untried = self._pool(history)
-        groups = [due] if self.due_only else [due, weak, practiced, untried]
+        groups = [due] if self.due_only else [due, weak, practiced,
+                                              *self._by_level(untried, practiced)]
         for group in groups[1:]:
             random.shuffle(group)
         chosen = self._choose(groups)

@@ -18,7 +18,7 @@ A lightweight, desktop-based language trainer built with Python and Tkinter, des
 - **Menu Bar Navigation & Safe Exit:** Top menu bar with File operations (reload quizzes, clear history), Review options (weak spots, stats), and an in-round Back button with confirmation.
 - **Spaced repetition for every quiz:** each answered question has a Leitner box (1-5). Wrong answers come back at once, right ones after 1, 3, 7 and 14 days. The menu shows how many are due today, and *Due for review* plays only those.
 - **Learning loop on the question screen:** *I don't know* (counts as wrong, no guessing), retype the correct answer after a miss, a scored-free *second chance* for missed questions at the end of the round, and *See in reference* to jump to the matching row of the case reference.
-- **Find and organise quizzes:** grouped by level (A1/A2/B1) with progress per level, search box, level check boxes, sortable columns, right-click menu (take, weak spots, stats), and the app remembers your choices between runs.
+- **Find and organise quizzes:** grouped by level (A1/A2/B1/B2) with progress per level, search box, level check boxes, sortable columns, right-click menu (take, weak spots, stats), and the app remembers your choices between runs.
 - **Hear it (website):** a speaker button reads the whole German sentence once a question is answered, also in the results, the reference and the guide. Settings has a switch to hear every answer without a tap.
 - **Notifications (website):** admins can write news or an important message for all users, with a time limit. It shows at the top of the page until it is closed; the bell keeps the list, with *mark as read*, *mark as unread* and *delete*.
 - **Welcome message (website):** new users get a short tour of the pages once: as an e-mail when their address is confirmed, else as a page before the first quiz. It stays under Settings, *How the app works*. The text is in `web/welcome.ini`.
@@ -142,7 +142,7 @@ The English line can also be placed inline in question prompts using `[en: ...]`
 
 - **First hint:** texts in `content/<Lang_Code>/hints.ini`, one section per quiz file. `tag` names a column of the quiz, and every line below is the text for one value of that column (`*` = all others). A new quiz without a section still gets the second hint, and with a `case` column also the general texts under `[case]`.
 - **Second hint:** worked out from the answer by `casetrainer/hints.py`.
-- **Explanations:** `casetrainer/coach.py` has the rules, `casetrainer/german.py` the tables behind them (articles, endings, pronouns, verb forms). When no rule is certain, only the note of the question is shown. Other languages get the messages about spelling, order and missing words.
+- **Explanations:** `casetrainer/coach.py` has the rules, `casetrainer/coach_b2.py` the ones for the B2 quizzes, `casetrainer/german.py` the tables behind them (articles, endings, pronouns, verb forms). When no rule is certain, only the note of the question is shown. Other languages get the messages about spelling, order and missing words.
 - `tests/test_help.py` checks that every question has hints, that no hint contains the answer, and that every text in `hints.ini` is used.
 
 ---

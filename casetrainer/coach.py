@@ -8,12 +8,10 @@ messages about spelling, order and missing words.
 import re
 from collections import Counter
 from difflib import SequenceMatcher
-from typing import NamedTuple
 
-from casetrainer import core, german
+from casetrainer import coach_b2, core, german
+from casetrainer.coach_parts import FOLD, Blank, Reason, distance, join, plain, words_of
 
-FOLD = str.maketrans({"ä": "a", "ö": "o", "ü": "u"})
-ENDS = ".,;:!?"
 TENSES = {"Präsens": "the Präsens", "Präteritum": "the Präteritum",
           "Konjunktiv II": "the Konjunktiv II", "Partizip II": "the Partizip II",
           "infinitive": "the infinitive", "infinitive with zu": "the infinitive with zu",
@@ -40,58 +38,6 @@ IN_ORDER_TO = {"um ... zu": "in order to", "ohne ... zu": "without doing somethi
                "statt ... zu": "instead of doing something"}
 
 
-class Reason(NamedTuple):
-    """What to tell the learner; ``close`` = nearly right (spelling, umlaut, article)."""
-
-    text: str
-    close: bool = False
-
-
-class Blank(NamedTuple):
-    """One blank: what was typed, what is accepted, and what the quiz knows about it."""
-
-    typed: str
-    options: tuple
-    tags: dict
-    prompt: str
-
-    @property
-    def right(self):
-        """The first accepted answer."""
-        return self.options[0]
-
-
-# ---------- small helpers ----------
-def _join(words, last="and"):
-    """'a', 'a and b', 'a, b and c'."""
-    words = list(words)
-    return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} {last} {words[-1]}"
-
-
-def _plain(text):
-    """Lower case, umlauts typed as ae / oe / ue stay as they are, single spaces."""
-    return " ".join(text.split()).strip(ENDS).lower()
-
-
-def words_of(text):
-    """The words of a sentence without punctuation."""
-    return [word for word in re.sub(r"[.,;:!?]", " ", text).split() if word]
-
-
-def _distance(first, second):
-    """How many letters differ (a swap of two neighbours counts as one)."""
-    before, row = [], list(range(len(second) + 1))
-    for i, char in enumerate(first, 1):
-        new = [i]
-        for j, other in enumerate(second, 1):
-            cost = min(row[j] + 1, new[j - 1] + 1, row[j - 1] + (char != other))
-            if before and i > 1 and j > 1 and char == second[j - 2] and first[i - 2] == other:
-                cost = min(cost, before[j - 2] + 1)
-            new.append(cost)
-        before, row = row, new
-    return row[-1]
-
-
 def _cells(cells):
     """{(case, gender)} in words: 'Akkusativ for masculine nouns and Dativ in the plural'."""
     by_gender = {}
@@ -105,29 +51,29 @@ def _cells(cells):
     parts = []
     for cases, genders in grouped.items():
         singular = [gender for gender in genders if gender != "plural"]
-        where = [f"for {_join(singular)} nouns"] if singular else []
+        where = [f"for {join(singular)} nouns"] if singular else []
         if "plural" in genders:
             where.append("in the plural")
-        parts.append(f"{_join(cases)} {_join(where)}")
-    return _join(parts)
+        parts.append(f"{join(cases)} {join(where)}")
+    return join(parts)
 
 
 def _kind(genders):
     """'feminine', 'masculine or neuter', 'plural'."""
-    return _join([gender for gender in german.GENDERS if gender in genders], "or")
+    return join([gender for gender in german.GENDERS if gender in genders], "or")
 
 
 # ---------- spelling ----------
 def _capitals(blank):
     """Only the capital letters differ (they count when Case_Sensitive is on)."""
-    if _plain(blank.typed) in {_plain(option) for option in blank.options}:
+    if plain(blank.typed) in {plain(option) for option in blank.options}:
         return Reason(f"The right word. Check the capital letters: **{blank.right}**.", True)
     return None
 
 
 def _umlaut(blank):
     """Only the dots are missing, or there are too many."""
-    typed, right = _plain(blank.typed), _plain(blank.right)
+    typed, right = plain(blank.typed), plain(blank.right)
     if typed == right or typed.translate(FOLD) != right.translate(FOLD):
         return None
     dots = [sum(char in "äöü" for char in word) for word in (typed, right)]
@@ -144,20 +90,20 @@ def _exists(word):
 
 def _typo(blank):
     """One or two letters differ in a longer word."""
-    typed = _plain(blank.typed)
+    typed = plain(blank.typed)
     if _exists(typed):
         return None
     for option in blank.options:
-        right = _plain(option)
+        right = plain(option)
         limit = 0 if len(right) < 4 else 1 if len(right) < 8 else 2
-        if typed and 0 < _distance(typed, right) <= limit:
+        if typed and 0 < distance(typed, right) <= limit:
             return Reason(f"Only the spelling is off: **{option}**.", True)
     return None
 
 
 def _too_much(blank):
     """The right word is there, with words around it."""
-    typed, right = _plain(blank.typed).split(), _plain(blank.right).split()
+    typed, right = plain(blank.typed).split(), plain(blank.right).split()
     extra = len(typed) - len(right)
     if extra > 0 and any(typed[i:i + len(right)] == right for i in range(extra + 1)):
         return Reason(f"The right word is in there. Type only what is missing: **{blank.right}**.",
@@ -185,11 +131,13 @@ def _wrong_cell(shown, typed, need):
     case, genders = need
     here = {cell for cell in typed if cell[1] in genders and cell[0] != case}
     other = {cell for cell in typed if cell[0] == case and cell[1] not in genders}
+    if other == {(case, "plural")} != typed:
+        here = typed  # "mit meinen Kind": was it the plural, or the wrong case?
     if other and not here:
         return (f"{shown} is {_cells(other)}. The case is right, but this noun is "
                 f"{_kind(genders)}.")
     if here and not other:
-        names = _join([name for name in german.CASES if name in {c for c, _g in here}], "or")
+        names = join([name for name in german.CASES if name in {c for c, _g in here}], "or")
         return f"{shown} is the {names}. This sentence needs the {case}."
     kind = _kind(genders)
     wanted = f"the {case} in the plural" if kind == "plural" else f"the {case} for a {kind} noun"
@@ -217,7 +165,7 @@ def _determiner(blank):
 
 def _nicht_or_kein(blank):
     """nicht and kein- mixed up."""
-    typed, right = _plain(blank.typed), _plain(blank.right)
+    typed, right = plain(blank.typed), plain(blank.right)
     if typed == "nicht" and right.startswith("kein"):
         return Reason("**nicht** cannot replace an article. A noun with ein, or without any "
                       "article, takes **kein-**.")
@@ -229,7 +177,7 @@ def _nicht_or_kein(blank):
 
 def _with_article(text):
     """zum or zu dem -> ('zu', 'dem'); ('', '') for anything else."""
-    word = _plain(text)
+    word = plain(text)
     prep, _space, article = " ".join(german.SHORT.get(word, (word,))).partition(" ")
     return (prep, article) if article in german.DEFINITE else ("", "")
 
@@ -244,7 +192,7 @@ def _contraction(blank):
         return Reason(f"Not wrong, but German normally shortens **{prep} {article}** to "
                       f"**{blank.right}**.", True)
     shown = ""
-    if _plain(blank.typed) in german.SHORT:
+    if plain(blank.typed) in german.SHORT:
         shown = f"**{blank.typed.lower()}** = {prep} + {article}. "
     if prep != wanted:
         return Reason(f"{shown}This phrase takes **{wanted}**, not {prep}.")
@@ -256,7 +204,7 @@ def _contraction(blank):
 
 def _relative(blank):
     """den / denen, der / dessen in a relative clause."""
-    typed, right = _plain(blank.typed), _plain(blank.right)
+    typed, right = plain(blank.typed), plain(blank.right)
     if right not in german.RELATIVE:
         return None
     if typed in german.RELATIVE:
@@ -280,7 +228,7 @@ DECLENSIONS = {"comparative": ("mixed",), "superlative": ("weak",), "after alle"
 def _adjective(blank):
     """-e / -en / -er after der, ein or nothing."""
     stem = re.search(r"(\w+)___", blank.prompt)
-    typed = _plain(blank.typed)
+    typed = plain(blank.typed)
     if stem and typed.startswith(stem.group(1).lower()):
         typed = typed[len(stem.group(1)):]
     case, gender = blank.tags.get("case", ""), blank.tags.get("gender", "")
@@ -293,7 +241,7 @@ def _adjective(blank):
     fits = [other for other, table in german.ADJECTIVES.items()
             if other != row and cell in table.get(typed, ())]
     if fits:
-        where = _join([german.AFTER[other] for other in fits], "or")
+        where = join([german.AFTER[other] for other in fits], "or")
         return Reason(f"**-{typed}** would be right {where}. Here the adjective stands "
                       f"{german.AFTER[row]}: **-{blank.right}**.")
     if typed not in german.ADJECTIVES[row]:
@@ -321,7 +269,7 @@ def _pronoun_cases(rows):
         cases.setdefault(person, []).append(case)
     for person, found in cases.items():
         groups.setdefault(tuple(found), []).append(person)
-    return _join([f"the {_join(found, 'or')} of {_join(persons, 'or')}"
+    return join([f"the {join(found, 'or')} of {join(persons, 'or')}"
                   for found, persons in groups.items()], "or")
 
 
@@ -331,7 +279,7 @@ def _pronoun(blank):
     cases = {found for _person, found in right}
     case = blank.tags.get("case") or (next(iter(cases)) if len(cases) == 1 else "")
     who = person_asked(blank, [person for person, found in right if found == case])
-    if case in cases and _plain(blank.typed) == "sich":
+    if case in cases and plain(blank.typed) == "sich":
         return Reason("**sich** only goes with er, sie, es and Sie.")
     if case not in cases or not who or not typed:
         return None
@@ -345,11 +293,11 @@ def _wrong_pronoun(blank, typed, case, who):
     if case in same:
         return None
     if same:
-        return Reason(f"{shown} is the {_join(same, 'or')}. This sentence needs the {case}.")
+        return Reason(f"{shown} is the {join(same, 'or')}. This sentence needs the {case}.")
     others = [person for person, found in typed if found == case]
     if others:
         owner = "" if blank.typed.lower() in others else \
-            f": {shown} belongs to {_join(others, 'or')}"
+            f": {shown} belongs to {join(others, 'or')}"
         return Reason(f"The case is right, but not the person{owner}. Here you need **{who}** in "
                       f"the {case}.")
     return Reason(f"{shown} is {_pronoun_cases(typed)}. Here you need the {case} of {who}.")
@@ -357,7 +305,7 @@ def _wrong_pronoun(blank, typed, case, who):
 
 def _reflexive(blank):
     """mich / mir / sich."""
-    typed, right, who = _plain(blank.typed), _plain(blank.right), blank.tags.get("person", "")
+    typed, right, who = plain(blank.typed), plain(blank.right), blank.tags.get("person", "")
     if right == "sich":
         if typed in ("ihn", "ihm", "ihr", "sie", "ihnen", "es"):
             return Reason("With er, sie, es and Sie the reflexive pronoun is always **sich**.")
@@ -410,20 +358,20 @@ def _tense_or_person(shown, typed, right):
                         for side in (typed, right))
         if set(mine) & set(wanted):
             return None
-        return f"{shown[0]} goes with {_join(mine)}, {shown[1]} with {_join(wanted)}."
+        return f"{shown[0]} goes with {join(mine)}, {shown[1]} with {join(wanted)}."
     if shared:
         return None
     order = list(TENSES)
     mine = sorted({tense for tense, _p in typed if tense != "imperative"} or {"imperative"},
                   key=order.index)
     wanted = sorted({tense for tense, _p in right}, key=order.index)
-    return (f"{shown[0]} is {_join([TENSES[t] for t in mine], 'or')}. Here you need "
-            f"{_join([TENSES[t] for t in wanted[:1]])}.")
+    return (f"{shown[0]} is {join([TENSES[t] for t in mine], 'or')}. Here you need "
+            f"{join([TENSES[t] for t in wanted[:1]])}.")
 
 
 def _helper(blank):
     """bin / habe, wurde / würde, kann / könnt."""
-    typed, right = _plain(blank.typed), _plain(blank.right)
+    typed, right = plain(blank.typed), plain(blank.right)
     if typed not in HELPERS or right not in HELPERS or blank.tags.get("quiz") == "110":
         return None
     if right in german.FULL and not blank.tags.get("person") and typed != right:
@@ -479,7 +427,7 @@ def _participle(verb, typed):
 
 def _verb(blank):
     """Another form of the right verb, or one that does not exist."""
-    typed, right = _plain(blank.typed), _plain(blank.right)
+    typed, right = plain(blank.typed), plain(blank.right)
     verb = _infinitive_of(blank.prompt)
     if not verb:  # a gap text does not name the verb: the only one that has both forms
         verbs = [name for name in german.VERB_OF.get(right, ())
@@ -519,7 +467,7 @@ def _other_form(typed, right, forms):
     mine = {tense for tense, _p in forms[typed]}
     if (mine & {tense for tense, _p in forms[right]}) - {"imperative"}:
         return None
-    names = _join([name for tense, name in TENSES.items() if tense in mine], "or")
+    names = join([name for tense, name in TENSES.items() if tense in mine], "or")
     return Reason(f"**{typed}** is {names}. Here you need **{right}**.")
 
 
@@ -547,7 +495,7 @@ def _plural(blank):
     found = re.match(r"(?:der|die|das) (\S+) -> die ___", blank.prompt)
     if not found:
         return None
-    one, typed, right = found.group(1), _plain(blank.typed), _plain(blank.right)
+    one, typed, right = found.group(1), plain(blank.typed), plain(blank.right)
     typed = typed.removeprefix("die ")
     if typed == one.lower() != right:
         return Reason(f"**{one}** is the singular.")
@@ -563,7 +511,7 @@ def _plural(blank):
 def _weak_noun(blank):
     """den Studenten, dem Kollegen."""
     noun, form = _named(blank.prompt), blank.tags.get("form", "")
-    typed, right = _plain(blank.typed), _plain(blank.right)
+    typed, right = plain(blank.typed), plain(blank.right)
     if form not in german.CASES or not noun or german.determiner(noun):
         return None
     if typed == noun.lower() != right:
@@ -579,7 +527,7 @@ def _weak_noun(blank):
 def _comparison(blank):
     """alt, älter, am ältesten."""
     base, form = _named(blank.prompt).lower(), blank.tags.get("form", "")
-    typed, right = _plain(blank.typed), _plain(blank.right)
+    typed, right = plain(blank.typed), plain(blank.right)
     if not base or blank.tags.get("quiz") != "230" or not form:
         return None
     top = right.endswith(("ste", "sten", "test"))
@@ -600,7 +548,7 @@ def _comparison(blank):
 
 def _number(blank):
     """Digits, or drei for the third."""
-    typed = _plain(blank.typed)
+    typed = plain(blank.typed)
     if typed.rstrip(".").isdigit() and not blank.right.isdigit():
         return Reason("Write the number as a word.")
     counting = ("eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn",
@@ -618,7 +566,7 @@ COMPOUND = re.compile(r"(da|wo)(r?)(an|auf|aus|bei|durch|für|gegen|in|mit|nach|
 
 def _da_wo(blank):
     """darauf / worauf, auf was."""
-    typed, right = _plain(blank.typed), _plain(blank.right)
+    typed, right = plain(blank.typed), plain(blank.right)
     kinds = {"wo": "asks a question", "da": "points back to something already named"}
     found = COMPOUND.match(right)
     if not found:
@@ -637,13 +585,14 @@ def _da_wo(blank):
 
 def _small_word(blank):
     """wenn / als / wann, seit / vor, wo / wohin: what both words mean."""
-    typed, right = _plain(blank.typed), _plain(blank.right)
+    typed, right = plain(blank.typed), plain(blank.right)
     words = german.SMALL_WORDS
     if typed == right or typed not in words or right not in words:
         return None
-    if blank.tags.get("verb"):  # warten auf, denken an: the preposition is part of the verb
+    pair = blank.tags.get("verb") or blank.tags.get("expression")
+    if pair:  # warten auf, stolz auf: the preposition is part of a fixed pair
         return Reason(f"**{typed}** does not fit here. Learn the preposition together with its "
-                      f"word: **{blank.tags['verb']}**.")
+                      f"word: **{pair}**.")
     phrase = blank.tags.get("structure", "")
     if phrase.startswith(right) and phrase in IN_ORDER_TO:
         return Reason(f"**{typed}** = {words[typed]}. Here you need **{phrase}** "
@@ -663,7 +612,7 @@ def _special_rules(quiz):
     names = {"132": _pronoun, "225": _reflexive, "320": _relative, "135": _determiner,
              "206": _determiner}
     first = names.get(quiz.id[:3])
-    return (first,) if first else (*RULES, _determiner)
+    return (first,) if first else (*coach_b2.rules_for(quiz.id[:3]), *RULES, _determiner)
 
 
 def _blank_reason(quiz, blank):
@@ -688,8 +637,8 @@ def _tags_of(question, idx, count):
 
 def _connector(question, given):
     """entweder ... oder instead of weder ... noch."""
-    first, second = (_plain(text) for text in given)
-    right = _plain(question["answer"].split(",")[0].split("/")[0])
+    first, second = (plain(text) for text in given)
+    right = plain(question["answer"].split(",")[0].split("/")[0])
     if first not in german.PAIRS or right not in german.PAIRS:
         return None
     (mate, meaning), (_other, wanted) = german.PAIRS[first], german.PAIRS[right]
@@ -736,7 +685,7 @@ def _fill(quiz, question, given):
             lines.append(f"({idx + 1}) {found.text}")
     right = [f"({idx + 1})" for idx in range(len(blanks)) if idx not in wrong]
     if right:
-        lines.insert(0, f"{_join(right)} {'is' if len(right) == 1 else 'are'} right.")
+        lines.insert(0, f"{join(right)} {'is' if len(right) == 1 else 'are'} right.")
     return Reason("\n".join(lines), close and bool(wrong)) if lines else None
 
 
@@ -760,9 +709,9 @@ def _shared_start(first, second):
     return count
 
 
-def _order(typed, words, plain):
+def _order(typed, words, bare):
     """All the words are there, but in another order."""
-    count = _shared_start(typed, plain)
+    count = _shared_start(typed, bare)
     if not count:
         return Reason(f"All the words are right, only the order is not. Start with "
                       f"**{words[0]}**.")
@@ -795,7 +744,7 @@ def _differences(quiz, typed, words, matcher):
             lines.append(f"**{wanted}** is missing.")
         elif kind == "replace":
             lines.append(f"**{mine}** should be **{wanted}**.")
-            close = close and _distance(quiz.norm(mine), quiz.norm(wanted)) <= 2
+            close = close and distance(quiz.norm(mine), quiz.norm(wanted)) <= 2
             continue
         close = close and kind == "equal"
     if len(lines) > 3:
@@ -887,7 +836,7 @@ def _cards(cfg):
 
 def _vocab(quiz, question, given):
     """A word of the vocabulary decks."""
-    typed = _plain(given[0])
+    typed = plain(given[0])
     options = [question["answer"], *question.get("also", [])]
     blank = Blank(given[0], tuple(options), {}, "")
     if not typed:
@@ -906,7 +855,7 @@ def _other_form_of_word(question, typed, right):
     """The verb without sich, a verb form, or the plural of the noun."""
     plural = re.search(r"Plural: (die [\wäöüÄÖÜß -]+)", question["note"])
     text = ""
-    if right.startswith("sich ") and typed == _plain(right)[5:]:
+    if right.startswith("sich ") and typed == plain(right)[5:]:
         text = f"The **sich** is missing: **{right}**."
     elif right in german.VERB_OF.get(typed, ()):
         text = f"The right verb, but the card asks for the infinitive: **{right}**."

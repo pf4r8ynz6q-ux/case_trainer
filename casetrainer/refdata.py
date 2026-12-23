@@ -67,11 +67,9 @@ def parse_guide(text):
             table.append([cell.strip() for cell in line.strip("|").split("|")])
             continue
         _flush(table, "table", blocks)
-        if not line:
-            _flush(paragraph, "p", blocks)
-        elif _line_block(line, blocks):
-            _flush(paragraph, "p", blocks)
-        else:
+        if not line or line.startswith(("## ", "- ", "! ", "> ")):
+            _flush(paragraph, "p", blocks)  # first the text above it, then the example
+        if line and not _line_block(line, blocks):
             paragraph.append(line)
     if topics:
         _flush(paragraph, "p", topics[-1]["blocks"])
@@ -109,6 +107,14 @@ GUIDE_TOPICS = {  # quiz file name -> topic of the Grammar guide tab (when no ta
     "380_b1_plusquamperfekt": "Plusquamperfekt", "107_a1_question_words": "Question words",
     "237_a2_partizip": "Perfekt", "357_b1_two_part_connectors": "Two-part connectors",
     "367_b1_lassen_brauchen": "lassen, brauchen",
+    "400_b2_passive_forms": "Passive", "402_b2_passive_alternatives": "Passive",
+    "405_b2_konjunktiv_i": "Konjunktiv I (", "410_b2_konjunktiv_ii_past": "Konjunktiv II",
+    "415_b2_participle_attributes": "Participles", "420_b2_connectors": "Connectors",
+    "425_b2_prepositions_formal": "Genitive",
+    "430_b2_adjectives_nouns_prepositions": "Adjectives and nouns",
+    "435_b2_noun_verb_phrases": "Noun and verb", "440_b2_modal_verbs_guessing": "Guesses",
+    "445_b2_two_kinds_of_prefix": "Separable", "450_b2_noun_style": "Noun style",
+    "455_b2_relative_clauses": "Relative clauses", "460_b2_word_order": "Word order",
 }
 PREP_CASES = {"akk": "Akkusativ", "dat": "Dativ", "gen": "Genitiv", "wechsel": "Wechsel"}
 TABLE_META_KEYS = ("title", "columns", "note", "label_cols")
@@ -136,11 +142,9 @@ def reference_target(quiz, question):
     tab = REFERENCE_TABS.get(quiz.id)
     if tab:
         return tab, _table_row(tab, quiz, question, case)
-    if case:
-        return "Articles", case
     if quiz.id in GUIDE_TOPICS:
         return GUIDE_TITLE, GUIDE_TOPICS[quiz.id]
-    return None
+    return ("Articles", case) if case else None
 
 
 def row_matches(cells, row):

@@ -64,7 +64,7 @@ def test_row_parameter_focuses_the_right_row(app, client):
 def test_guide_topics_and_topic_search(app, client):
     """34 topics; ?topic= jumps to the first title with that start."""
     ref = app.extensions["reference"]
-    assert len(ref.topics) == 34
+    assert len(ref.topics) == 40
     for idx, topic in enumerate(ref.topics):
         response = client.get(f"/guide/{idx}")
         assert response.status_code == 200 and topic["title"].split(" (")[0] in response.get_data(
@@ -74,6 +74,20 @@ def test_guide_topics_and_topic_search(app, client):
     assert target.lower().startswith("perfekt")
     assert client.get("/guide?topic=zzz").headers["Location"].endswith("/guide/0")
     assert client.get("/guide/999").status_code == 404
+
+
+def test_text_above_an_example_stays_above_it():
+    """Without an empty line between them, too."""
+    text = """# One
+        First this.
+        > Das [ist] ein Satz. :: That is a sentence.
+        Then this.
+        - point
+        | a | b |
+        ! tip"""
+    topics = refdata.parse_guide(text)
+    assert [kind for kind, _data in topics[0]["blocks"]] == ["p", "ex", "p", "bullet", "table",
+                                                             "note"]
 
 
 def test_guide_tables_and_lists(client):

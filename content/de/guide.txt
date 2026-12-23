@@ -260,6 +260,23 @@ Modal verbs express ability, duty, permission or a wish. The modal is conjugated
 > Du [darfst nicht] kommen. :: You are not allowed to come.
 ! Tip: ich and er/sie/es have the same form with modals (ich kann, er kann). There is no -t ending.
 
+# Guesses and claims with modal verbs
+At B2 the modal verbs get a second meaning. They say **how sure** the speaker is, or **who says so**.
+
+| Verb | Meaning | Example |
+| muss | I am sure | Er muss krank sein. |
+| dürfte | probably | Er dürfte krank sein. |
+| könnte | maybe | Er könnte krank sein. |
+| kann nicht | impossible | Er kann nicht krank sein. |
+| soll | people say so | Er soll krank sein. |
+| will | he says so himself | Er will krank sein. |
+
+About the past, the end of the sentence is **Partizip II + haben / sein**.
+> Es [muss] geregnet [haben]. :: It must have rained.
+> Er [soll] sehr reich gewesen [sein]. :: He is said to have been very rich.
+> Sie [will] nichts gewusst [haben]. :: She claims not to have known anything.
+! Tip: "Er will krank sein" sounds as if you do not quite believe him.
+
 # Separable and inseparable verbs
 Many German verbs have a prefix. With **separable** verbs, the prefix is stressed and separates in a main clause. With **inseparable** verbs, the prefix never separates.
 
@@ -275,6 +292,16 @@ Common prefixes: ab-, an-, auf-, aus-, ein-, mit-, vor-, zu-, zurück-, fern-, w
 The prefixes be-, emp-, ent-, er-, ge-, miss-, ver-, zer- never separate, and the Partizip II has **no ge-**.
 > Ich [besuche] meine Oma. :: I visit my grandma.
 > Er hat das Buch [verstanden]. :: He understood the book.
+
+## Prefixes of both kinds (B2)
+| Verb | Separable (stress on the prefix) | Inseparable (stress on the verb) |
+| umfahren | knock over: hat umgefahren | drive around: hat umfahren |
+| übersetzen | take across: hat übergesetzt | translate: hat übersetzt |
+| wiederholen | get back: hat wiedergeholt | repeat: hat wiederholt |
+- Mostly inseparable: unter- (unterschreiben, untersuchen), über- (überraschen, übernehmen).
+- Mostly separable: um- for a change (umziehen, sich umdrehen, umwerfen), durch- for from beginning to end (durchlesen).
+> Er bat mich, mich [umzudrehen]. :: He asked me to turn around. (separable)
+> Er bat mich, den Satz [zu wiederholen]. :: He asked me to repeat the sentence. (inseparable)
 ! Tip: a few prefixes (über-, unter-, um-, durch-, hinter-) can be either. A separable verb is stressed on the prefix (ÜBERsetzen = to take across); an inseparable verb is stressed on the stem (überSETzen = to translate).
 
 # Perfekt and participles
@@ -316,6 +343,19 @@ It shows a finished action, or a passive meaning: kochen > gekocht.
 
 ## As an adverb
 > Sie kam [lachend] herein. :: She came in laughing.
+
+## Long phrases before the noun (B2)
+In newspapers a whole relative clause can stand between the article and the noun. Read it from the noun backwards.
+> [Der] gestern von meiner Tante [geschriebene Brief] ist weg. :: The letter written by my aunt yesterday is gone.
+> [Die] neben mir [sitzende Frau] las ein Buch. :: The woman sitting next to me was reading a book.
+
+## zu + Partizip I (B2)
+It means **can be done** or **must be done**.
+> Das ist eine schwer [zu lösende] Aufgabe. :: That is a task that is hard to solve.
+> die noch [zu bezahlenden] Rechnungen :: the bills still to be paid
+
+## As a noun (B2)
+A participle can be a noun. It takes a capital letter but keeps the endings of an adjective: der Reisend**e**, ein Reisend**er**, viele Reisend**e**, der Angestellt**e**, ein Angestellt**er**.
 ! Tip: "die spielenden Kinder" = the children who are playing (Partizip I); "das gespielte Spiel" = the game that was played (Partizip II).
 
 # Word order
@@ -334,6 +374,12 @@ If you start with the time, the subject follows the verb: **Morgen fahre ich** m
 - Noun objects: Dativ before Akkusativ: Ich gebe **dem Mann das Buch**.
 - Pronouns come before nouns: Ich gebe **ihm das Buch**.
 - Two pronouns: Akkusativ before Dativ: Ich gebe **es ihm**.
+
+## Two infinitives at the end (B2)
+In the Perfekt and in the Konjunktiv II of the past, modal verbs do not use a participle. Two infinitives stand at the end, the modal verb last.
+> Du [hättest] mir das früher [sagen sollen]. :: You should have told me that earlier.
+In a subordinate clause haben does not go to the very end, but stands in front of the two infinitives.
+> Ich weiß, dass ich dich [hätte fragen sollen]. :: I know that I should have asked you.
 
 ## Joining sentences
 The words **und, aber, oder, denn, sondern** do not change the word order. They count as position 0.
@@ -375,6 +421,28 @@ Words like **deshalb, deswegen, trotzdem, außerdem, dann** are in position 1, s
 > Ich lerne Deutsch, [um] in Wien [zu] arbeiten. :: I learn German in order to work in Vienna.
 ! Tip: use um ... zu when both clauses have the same subject, and damit when the subjects are different.
 
+# Connectors for B2
+| Connector | Meaning | Verb |
+| indem; dadurch, dass | by doing | at the end |
+| sodass; so ..., dass | so that (result) | at the end |
+| als dass (after zu) | too ... for | at the end |
+| sobald, solange, bis | as soon as, as long as, until | at the end |
+| sofern, falls | provided that, in case | at the end |
+| während, wohingegen | whereas | at the end |
+| ohne dass, statt dass | without, instead of | at the end |
+| auch wenn, selbst wenn | even if | at the end |
+| dennoch, trotzdem | nevertheless | right after it |
+| folglich, deshalb | consequently | right after it |
+| stattdessen | instead | right after it |
+| sonst, andernfalls | otherwise | right after it |
+| kaum | hardly | right after it |
+
+> Man lernt eine Sprache, [indem] man viel spricht. :: You learn a language by speaking a lot.
+> Er ging weg, [ohne dass] ich es bemerkte. :: He left without my noticing it.
+> Er kam nicht zur Arbeit. [Stattdessen] blieb er im Bett. :: He did not come to work. Instead he stayed in bed.
+- **ohne ... zu** and **statt ... zu** need the same subject in both parts. With two subjects use **ohne dass** and **statt dass**.
+! Tip: dagegen and hingegen can stand after the subject: Mein Mann **dagegen** trinkt nur Kaffee.
+
 # Relative clauses
 A relative clause gives more information about a noun. It starts with a **relative pronoun** and ends with the verb. **Gender and number** come from the noun it refers to; the **case** comes from its job in the relative clause.
 
@@ -393,6 +461,20 @@ A relative clause gives more information about a noun. It starts with a **relati
 ## was
 After **alles, etwas, nichts, vieles** and after whole clauses, the pronoun is **was**.
 > Alles, [was] du sagst, ist wahr. :: Everything you say is true.
+
+## was, wofür, worüber for a whole sentence (B2)
+If the clause goes with everything that was said before, it starts with **was**. If its verb needs a preposition, that becomes **wo(r)- + preposition**.
+> Er hat bestanden, [was] mich sehr freut. :: He passed, which makes me very happy.
+> Sie haben uns eingeladen, [worüber] wir uns gefreut haben. :: They invited us, which we were happy about.
+
+## wo, wohin and wer (B2)
+> Er lebt in Berlin, [wo] er auch studiert hat. :: He lives in Berlin, where he also studied.
+> [Wer] nicht hören will, muss fühlen. :: He who will not listen must learn the hard way.
+> [Wem] es zu laut ist, der kann nach draußen gehen. :: Anyone who finds it too loud can go outside.
+
+## dessen and deren
+They only look at the noun **before** the comma, and they never change, not even after a preposition.
+> Der Mann, mit [dessen] Tochter ich befreundet bin, ist Pilot. :: The man whose daughter I am friends with is a pilot.
 ! Tip: ask two questions. 1) Which noun does it refer to? (gender and number). 2) What is its job in the relative clause? (case).
 
 # Passive voice
@@ -408,6 +490,10 @@ In the passive, the action is more important than the person doing it. The objec
 | Präteritum | Das Auto wurde repariert. |
 | Perfekt | Das Auto ist repariert worden. |
 | with modal | Das Auto muss repariert werden. |
+| Plusquamperfekt | Das Auto war repariert worden. |
+| modal, past | Das Auto musste repariert werden. |
+| Konjunktiv II, past | Das Auto wäre repariert worden. |
+| modal, not done | Das Auto hätte repariert werden müssen. |
 - The person doing the action is introduced with **von + Dativ** (a person) or **durch + Akkusativ** (a cause or a means).
 > Der Brief [wurde] gestern [geschrieben]. :: The letter was written yesterday.
 
@@ -417,6 +503,15 @@ In the passive, the action is more important than the person doing it. The objec
 > Die Tür [wird] geschlossen. :: The door is being closed. (the process)
 > Hier [wird] viel [getanzt]. :: There is a lot of dancing here. (no subject, impersonal)
 ! Tip: Perfekt of the passive uses worden, not geworden: Es ist gemacht worden.
+
+## Instead of the passive (B2)
+| Form | Example | Meaning |
+| sein + zu | Das Problem ist zu lösen. | can or must be done |
+| sich lassen | Das Problem lässt sich lösen. | can be done |
+| -bar | Das Problem ist lösbar. | can be done |
+| man | Man kann das Problem lösen. | people in general |
+| bekommen | Er bekommt ein Auto gestellt. | the person who gets something is the subject |
+- man only exists in the Nominativ. The Akkusativ is **einen**, the Dativ is **einem**.
 
 # Konjunktiv II
 The Konjunktiv II is used for things that are not real: wishes, unreal conditions and polite requests.
@@ -444,7 +539,35 @@ Use **würde + infinitive** for most verbs. A few common verbs have their own fo
 ## In the past
 **hätte** or **wäre + Partizip II** for things that did not happen.
 > Wenn ich das [gewusst hätte], [wäre] ich [gekommen]. :: If I had known that, I would have come.
+- With a modal verb: **hätte + infinitive + modal verb** (Du hättest kommen **sollen**), never wäre.
+- Without wenn: **Hätte** ich das gewusst, wäre ich gekommen. The verb takes the first place.
+- **beinahe** and **fast** take the Konjunktiv II: Beinahe **hätte** ich es vergessen.
 ! Tip: avoid würde with sein, haben and modals. Say "Ich wäre", not "Ich würde sein".
+
+# Konjunktiv I (reported speech)
+Newspapers and the news use the Konjunktiv I to show: somebody else said this, not I.
+
+## Forms
+Take **-en** off the infinitive and add **-e**. Only the forms for er, sie and es are common, and all the forms of sein.
+| Verb | er / sie / es | sie (plural) |
+| sein | sei | seien |
+| haben | habe | hätten |
+| werden | werde | würden |
+| können | könne | könnten |
+| wissen | wisse | wüssten |
+| kommen | komme | kämen |
+- In the plural the Konjunktiv I mostly looks like the normal form (sie haben). Then the **Konjunktiv II** takes its place: sie hätten.
+
+## Past, questions and requests
+There is only one past form: **habe or sei + Partizip II**.
+> „Ich war zu Hause.“ Er sagt, er [sei] zu Hause [gewesen]. :: He says that he was at home.
+> „Hat das Hotel einen Pool?“ Sie fragt, [ob] das Hotel einen Pool [habe]. :: She asks whether the hotel has a pool.
+> „Kommen Sie bitte!“ Sie sagt ihm, er [solle] kommen. :: She tells him to come.
+
+## Set phrases
+> Es [lebe] die Königin! :: Long live the queen!
+> Gott [sei] Dank! :: Thank God!
+! Tip: in everyday speech people mostly use the normal form: Er sagt, er ist krank. You need the Konjunktiv I for reading and for formal texts.
 
 # Comparatives and superlatives
 | Form | Pattern | Example |
@@ -509,6 +632,18 @@ The genitive shows possession and belonging ("of", "'s").
 ## Genitive prepositions
 **wegen** (because of), **trotz** (despite), **während** (during), **statt / anstatt** (instead of).
 > [Trotz des] Regens gehen wir spazieren. :: Despite the rain we go for a walk.
+
+## Formal prepositions (B2)
+| Preposition | Meaning |
+| aufgrund | because of |
+| mithilfe | with the help of |
+| anstelle | in place of |
+| innerhalb, außerhalb | within, outside |
+| bezüglich | regarding |
+| zugunsten | in favor of |
+| laut (also with Dativ) | according to |
+> [Aufgrund eines] Fehlers fällt der Zug aus. :: Because of a fault the train is canceled.
+- Before a number or a noun without an article: **innerhalb von** 14 Tagen, **anstelle von** Butter.
 ! Tip: in spoken German von + Dativ often replaces the genitive: das Auto von meinem Vater.
 
 # Verbs with prepositions (da- and wo-)
@@ -538,6 +673,71 @@ For **things** (not people) the preposition joins da- or wo-. If the preposition
 > [Worüber] sprecht ihr? :: What are you talking about?
 > Ich warte [darauf], dass du kommst. :: I am waiting for you to come. (da- introduces a dass-clause)
 ! Tip: wo(r)- + preposition is a question about a thing, da(r)- + preposition is the answer.
+
+# Adjectives and nouns with prepositions
+Many adjectives and nouns have a fixed preposition, just like verbs. The preposition decides the case.
+
+| Adjective | Case | Meaning |
+| stolz auf | Akkusativ | proud of |
+| neugierig auf | Akkusativ | curious about |
+| verantwortlich für | Akkusativ | responsible for |
+| zufrieden mit | Dativ | satisfied with |
+| abhängig von | Dativ | dependent on |
+| überzeugt von | Dativ | convinced of |
+| reich / arm an | Dativ | rich / poor in |
+| beliebt bei | Dativ | popular with |
+
+| Noun | Case | Meaning |
+| die Antwort auf | Akkusativ | answer to |
+| der Einfluss auf | Akkusativ | influence on |
+| der Grund für | Akkusativ | reason for |
+| das Vertrauen in | Akkusativ | trust in |
+| die Angst vor | Dativ | fear of |
+| das Interesse an | Dativ | interest in |
+| der Bedarf an | Dativ | need for |
+| die Suche nach | Dativ | search for |
+
+> Sie ist stolz [auf ihren] Sohn. :: She is proud of her son.
+> Die Suche [nach dem] Täter dauert an. :: The search for the culprit is still going on.
+! Tip: the noun often has the same preposition as its verb (antworten auf, die Antwort auf), but not always: sich interessieren **für**, das Interesse **an**.
+
+# Noun and verb phrases
+In some phrases the noun carries the meaning, and the verb only completes it. You have to learn which verb belongs to which noun.
+
+| Verb | Phrases | Meaning |
+| treffen | eine Entscheidung, Vorbereitungen, eine Auswahl | decide, prepare, choose |
+| stellen | eine Frage, einen Antrag, zur Verfügung, in Frage | ask, apply for, provide, question |
+| nehmen | Rücksicht, Stellung, in Anspruch, in Kauf | be considerate, comment, make use of, put up with |
+| kommen | zu einem Ergebnis, zur Sprache, in Frage | reach a result, be discussed, be a possibility |
+| bringen | zum Ausdruck, in Ordnung, in Gefahr | express, fix, endanger |
+| führen | ein Gespräch, ein Leben, zu etwas | have a talk, lead a life, lead to |
+| leisten | Hilfe, einen Beitrag, Gesellschaft | help, contribute, keep company |
+| ziehen | die Konsequenzen, einen Schluss, in Betracht | take the consequences, conclude, consider |
+
+> Wir müssen heute eine Entscheidung [treffen]. :: We have to make a decision today.
+> Das [kommt] nicht [in Frage]! :: That is out of the question!
+! Tip: "in Frage stellen" = to question, "in Frage kommen" = to be a possibility.
+
+# Noun style (Nominalstil)
+Letters, laws and newspapers like nouns better than verbs. A clause becomes a **preposition + noun**.
+
+| Clause with | Preposition | Example |
+| nachdem | nach + Dativ | nach dem Essen |
+| bevor | vor + Dativ | vor der Prüfung |
+| während | während + Genitiv | während der Fahrt |
+| seitdem | seit + Dativ | seit ihrer Hochzeit |
+| weil | wegen / aufgrund + Genitiv | wegen seiner Krankheit |
+| obwohl | trotz + Genitiv | trotz des Regens |
+| wenn | bei + Dativ | bei Regen |
+| indem | durch + Akkusativ | durch tägliches Üben |
+| um ... zu | zu + Dativ | zur Verbesserung der Aussprache |
+
+## Nouns from verbs and adjectives
+- **-ung** (always feminine): lösen, die Lösung; bearbeiten, die Bearbeitung.
+- Just the stem (mostly masculine): beginnen, der Beginn; verkaufen, der Verkauf; besuchen, der Besuch.
+- **-heit / -keit** (always feminine): zufrieden, die Zufriedenheit; müde, die Müdigkeit.
+> [Wegen der Verspätung] des Zuges kam ich zu spät. :: Because of the train's delay I was late.
+! Tip: the object of the verb becomes a Genitiv: den Antrag bearbeiten, die Bearbeitung **des Antrags**.
 
 # Negation: nicht and kein
 German has two main words for "not".

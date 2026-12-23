@@ -318,7 +318,7 @@ class App(tk.Tk):  # pylint: disable=too-many-ancestors,too-many-instance-attrib
                              values=(row["n"] or "-", row["tries"], best, avg))
 
     def _populate_tree(self, tree):
-        """Fill the menu: Daily practice first, then A1 / A2 / B1 with Grammar and Vocabulary."""
+        """Fill the menu: Daily practice first, then level by level, with Grammar and Vocabulary."""
         tree.delete(*tree.get_children())
         self.cover = self.hist.coverage(self.cfg.lang, self.quizzes)
         col, descending, chosen = self.menu_sort

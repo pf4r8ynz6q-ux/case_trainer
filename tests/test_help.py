@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 import pytest  # pylint: disable=import-error
 
-from casetrainer import coach, core, engine, german, hints
+from casetrainer import coach, coach_b2, core, engine, german, hints
 
 SENTENCES = ("word_order", "combine", "dictation")
 
@@ -158,6 +158,11 @@ def test_right_answers_need_no_explanation(quizzes):
      "der is the Nominativ. This sentence needs the Akkusativ."),
     ("200", "Ich sehe ___ Bahnhof", ["das"],
      "das is Akkusativ for neuter nouns. The case is right, but this noun is masculine."),
+    ("137", "Das Kind spielt mit ___ Hund", ["einen"],  # ein has no plural
+     "einen is the Akkusativ. This sentence needs the Dativ."),
+    ("137", "Kommst du mit ___ Fahrrad", ["deinen"],
+     "deinen is Akkusativ for masculine nouns and Dativ in the plural. Here you need the Dativ "
+     "for a neuter noun."),
     ("207", "Der alt___ Mann", ["er"],
      "-er would be right after a word like ein or without an article. Here the adjective stands "
      "after a word like der: -e."),
@@ -174,6 +179,45 @@ def test_right_answers_need_no_explanation(quizzes):
 def test_explanations_name_the_mistake(quizzes, number, prompt, given, text):
     """One example of each family of messages."""
     assert why(quizzes, number, prompt, *given) == text
+
+
+@pytest.mark.parametrize("number, prompt, given, text", [
+    ("340", "Das Fenster ___ schon", ["ist", "geöffnet", "geworden"], "In the passive"),
+    ("400", "Kinder wollen", ["worden"], "worden is a participle. Here you need the infinitive"),
+    ("402", "So viel Lärm", ["man"], "man is only the Nominativ. This sentence needs einen."),
+    ("402", "Die Formulare", ["sind", "zu abgeben"], "in one word: abzugeben."),
+    ("402", "Zum Glück", ["lösig"], "The ending is -bar"),
+    ("405", "„Ich bin krank", ["ist"], "Here you need the Konjunktiv I: sei."),
+    ("405", "„Ich komme später", ["käme"], "käme is the Konjunktiv II. It is only used where"),
+    ("405", "„Wir haben keine Zeit", ["haben"], "haben would look like the normal form."),
+    ("405", "„Wir haben keine Zeit", ["habe"], "habe is singular"),
+    ("405", "„Wann fährt", ["fährt ab"], "the verb stands in one word"),
+    ("410", "___ ich das gewusst", ["Wenn"], "Here wenn is left out, so the verb comes first"),
+    ("415", "Gib die Nudeln", ["gekochte"], "Here the noun is doing it: Partizip I, kochend."),
+    ("415", "Zum Fisch", ["kochende"], "Partizip II, gekocht."),
+    ("415", "Er verließ", ["lachende"], "so it takes no ending."),
+    ("415", "Der vom Sturm", ["gebeschädigte"], "No ge- here: the participle is beschädigt."),
+    ("430", "Sie ist sehr stolz", ["über"], "together with its word: stolz auf."),
+    ("440", "Sein Auto steht", ["soll"], "people say so. Here you need: the speaker is sure."),
+    ("445", "Der Autofahrer", ["umfahren"], "This verb is separable here"),
+    ("445", "Er hat den Vertrag", ["untergeschrieben"], "This verb is inseparable here"),
+    ("450", "___ seiner Krankheit", ["Weil"], "In front of a noun you need a preposition: wegen."),
+    ("455", "Er hat mir geholfen", ["was"], "With was it becomes one word: wofür."),
+    ("455", "Die Frau, ___ Sohn", ["dessen"], "deren with a feminine noun or a plural."),
+])
+def test_explanations_for_b2(quizzes, number, prompt, given, text):
+    """The rules of coach_b2.py, one example each."""
+    assert text in why(quizzes, number, prompt, *given)
+
+
+def test_b2_rules_know_every_verb_of_their_quizzes(quizzes):
+    """Reported speech and participles: the normal form and the other participle are explained."""
+    for question in quizzes["405"].questions:
+        first = question["answer"].split(",")[0].split("/")[0]
+        assert coach_b2._reported_verb(first), question["prompt"]  # pylint: disable=W0212
+    for question in quizzes["415"].questions:
+        last = question["answer"].split(",")[-1].lower()
+        assert coach_b2._participles(last), question["prompt"]  # pylint: disable=W0212
 
 
 @pytest.mark.parametrize("number, prompt, given, close", [
