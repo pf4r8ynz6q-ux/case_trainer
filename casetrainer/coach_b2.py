@@ -5,7 +5,7 @@ name). Each rule looks at one blank and returns a ``Reason``, or None when it ha
 to say; then the general rules take over.
 """
 from casetrainer import german
-from casetrainer.coach_parts import Reason, plain
+from casetrainer.coach_parts import Reason, join, plain
 
 ENDINGS = ("en", "em", "er", "es", "e", "")
 MORE_VERBS = (  # in the quiz about participles, but not in the tables of german.py
@@ -38,8 +38,10 @@ def passive_werden(blank):
 def _without_passive(blank):
     """man in the wrong case, -bar, and werden where bekommen is needed."""
     typed, right, form = plain(blank.typed), plain(blank.right), blank.tags.get("form")
-    if form == "man" and typed == "man" != right:
-        return Reason(f"**man** is only the Nominativ. This sentence needs **{right}**.")
+    if form == "man" and (typed == "man" or typed.startswith("ein")):
+        case = {"man": "Nominativ", "einen": "Akkusativ", "einem": "Dativ"}[right]
+        return Reason("**man** has only two other forms: **einen** (Akkusativ) and **einem** "
+                      f"(Dativ). This sentence needs the {case}.")
     if form == "-bar" and not typed.endswith("bar"):
         return Reason("The ending is **-bar**, right after the stem of the verb.")
     if form == "bekommen" and typed in ("wird", "werden", "wurde", "wurden"):
@@ -77,22 +79,39 @@ def _konjunktiv(blank):
     if not verb or typed == right or blank.tags.get("blank"):
         return None
     kinds = {tense for tense, _person in german.verb_forms(verb).get(typed, ())}
-    text = ""
+    kinds |= {"Konjunktiv II"} if verb == "kommen" and typed in ("käme", "kämen") else set()
     if verb == "sein" and typed in ("seie", "sei", "seien"):
-        text = "**sei** is singular and has no ending. **seien** is plural."
-    elif form == "use Konjunktiv II" and typed == reported(verb) and right.endswith("n"):
-        text = (f"**{typed}** is singular (er, sie or es). Here somebody reports about several "
-                f"people: **{right}**.")
-    elif form == "use Konjunktiv II" and "Präsens" in kinds:
-        text = (f"**{typed}** would look like the normal form. Then reported speech takes the "
-                f"Konjunktiv II: **{right}**.")
+        return Reason("**sei** is singular and has no ending. **seien** is plural.")
+    if form == "use Konjunktiv II":
+        text = _second_kind(typed, right, reported(verb), kinds)
     elif kinds & {"Präsens", "Präteritum"}:
         text = (f"**{typed}** is the normal form (Indikativ). Here you need the Konjunktiv I: "
                 f"**{right}**.")
-    elif "Konjunktiv II" in kinds or (verb, typed) == ("kommen", "käme"):
-        text = (f"**{typed}** is the Konjunktiv II. It is only used where the Konjunktiv I looks "
-                f"like the normal form. Here it does not: **{right}**.")
+    elif "Konjunktiv II" in kinds:
+        text = (f"**{typed}** is the Konjunktiv II. Written German uses it only where the "
+                f"Konjunktiv I looks like the normal form. Here it does not: **{right}**.")
+    else:
+        text = _no_reported_form(typed, right, kinds, "Konjunktiv I")
     return Reason(text) if text else None
+
+
+def _second_kind(typed, right, first_kind, kinds):
+    """Reported speech where the Konjunktiv I looks like the normal form: hätten, kämen."""
+    if right.endswith("n") and typed in (first_kind, "käme"):
+        return (f"**{typed}** is singular (er, sie or es). Here somebody reports about several "
+                f"people: **{right}**.")
+    if "Präsens" in kinds:
+        return (f"**{typed}** would look like the normal form. Then reported speech takes the "
+                f"Konjunktiv II: **{right}**.")
+    if "Konjunktiv II" in kinds:
+        return ""  # only the person is wrong: hätte / hätten
+    return _no_reported_form(typed, right, kinds, "Konjunktiv II")
+
+
+def _no_reported_form(typed, right, kinds, wanted):
+    """The Präteritum, a participle or an infinitive in reported speech."""
+    names = join([f"the {kind}" for kind in sorted(kinds)], "or") if kinds else ""
+    return f"**{typed}** is {names}. Here you need the {wanted}: **{right}**." if names else ""
 
 
 def _split_at_the_end(blank):
@@ -109,6 +128,18 @@ def _no_wenn(blank):
     if blank.tags.get("use") == "wenn left out" and plain(blank.typed) == "wenn":
         return Reason("With wenn the verb would have to stand at the end. Here **wenn** is left "
                       f"out, so the verb comes first: **{blank.right}**.")
+    return None
+
+
+def _needs_haben_or_sein(blank):
+    """Du konntest ... fragen können: the first part has to be hätte or wäre."""
+    typed, right = plain(blank.typed), plain(blank.right)
+    helpers = {form for verb in ("haben", "sein")
+               for form in german.FULL[verb]["Konjunktiv II"].split()}
+    verb = blank.prompt.rpartition("(")[2].rstrip(")")
+    if right in helpers and verb in german.VERBS and typed in german.verb_forms(verb):
+        return Reason("The Konjunktiv II of the past starts with a form of **hätte** or **wäre**: "
+                      f"here **{right}**. The form of {verb} stands at the end.")
     return None
 
 
@@ -173,12 +204,23 @@ def _prefix(blank):
             not typed.startswith(prefix + "ge")
         return Reason("This verb is separable here, so **ge** goes between the prefix and the "
                       f"verb: **{right}**.") if missing else None
-    if typed.startswith((prefix + "ge", prefix + "zu")):
-        return Reason("This verb is inseparable here, so nothing goes between the prefix and the "
-                      f"verb: **{right}**.")
-    if typed.endswith(" " + prefix):
-        return Reason(f"This verb is inseparable here, so the prefix stays in front: **{right}**.")
-    return None
+    why = ""
+    if typed == "ge" + right:
+        why = "so its participle has no **ge-**"
+    elif typed.startswith((prefix + "ge", prefix + "zu")):
+        why = "so nothing goes between the prefix and the verb"
+    elif typed.endswith(" " + prefix):
+        why = "so the prefix stays in front"
+    return Reason(f"This verb is inseparable here, {why}: **{right}**.") if why else None
+
+
+def _participle_like_infinitive(blank):
+    """umfahren, unterhalten: no ge- and the vowel of the infinitive."""
+    typed, right = plain(blank.typed), plain(blank.right)
+    if typed == right or f"({right})" not in blank.prompt:
+        return None
+    return Reason("This verb is inseparable here, so its participle has no ge-. It looks just like "
+                  f"the infinitive: **{right}**.")
 
 
 # ---------- fixed pairs, guesses, noun style ----------
@@ -219,9 +261,21 @@ def _which_relative(blank):
     return None
 
 
+def _case_and_gender(blank):
+    """Another form of der, die, das after the comma."""
+    typed, right = plain(blank.typed), plain(blank.right)
+    if typed == right or typed not in german.DEFINITE or right not in german.DEFINITE:
+        return None
+    if blank.tags.get("kind") == "nobody in particular":
+        return Reason(f"It points back to **wer**, the subject, so it is Nominativ: **{right}**.")
+    return Reason("The preposition decides the case, the noun before the comma decides the gender. "
+                  f"Together that is **{right}** here.")
+
+
 RULES = {"402": (_without_passive,), "405": (_split_at_the_end, _konjunktiv),
-         "410": (_no_wenn,), "415": (_participle,), "440": (_guess,), "445": (_prefix,),
-         "450": (_noun_style,), "455": (_which_relative,)}
+         "410": (_no_wenn, _needs_haben_or_sein), "415": (_participle,), "440": (_guess,),
+         "445": (_participle_like_infinitive, _prefix), "450": (_noun_style,),
+         "455": (_which_relative, _case_and_gender)}
 
 
 def rules_for(number):

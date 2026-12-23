@@ -3,7 +3,7 @@ import re
 
 import pytest  # pylint: disable=import-error
 
-from casetrainer import refdata
+from casetrainer import core, refdata
 from web import reference
 from web.catalog import Catalog
 from test_web import register, post, start  # pylint: disable=wrong-import-order
@@ -194,3 +194,11 @@ def test_tab_colours_come_from_the_palette(client):
     """Tab buttons use the desktop's tab colours."""
     css = client.get("/palette.css").get_data(as_text=True)
     assert "--tab-on: #2f6fb0;" in css and "--tab-off: #e6e6e6;" in css and "--box:" in css
+
+
+def test_cases_have_their_german_names_in_every_text():
+    """Nominativ, Akkusativ, Dativ, Genitiv: no text switches to the English names."""
+    english = re.compile(r"\b(nominative|accusative|dative|genitive)\b", re.I)
+    for path in sorted((core.BASE / "content" / "de").glob("*.*")):
+        found = english.search(path.read_text("utf-8"))
+        assert not found, f"{path.name}: {found.group()}"

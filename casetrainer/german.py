@@ -84,9 +84,10 @@ def pronoun(word):
 
 
 # ---------- verbs ----------
-SEPARABLE = ("zurück", "kennen", "weiter", "fern", "auf", "aus", "vor", "nach", "mit", "los", "her",
-             "hin", "weg", "ein", "an", "ab", "zu", "um", "bei")
+SEPARABLE = ("zurück", "kennen", "weiter", "fern", "fort", "auf", "aus", "vor", "nach", "mit",
+             "los", "her", "hin", "weg", "ein", "an", "ab", "zu", "um", "bei")
 NOT_SEPARABLE = ("antworten", "umarmen", "kennen")
+INSEPARABLE = ("umarmen", "wiederholen", "durchsuchen")  # um-, wieder- and durch- can also split
 WITHOUT_GE = ("be", "ge", "er", "ver", "zer", "ent", "emp", "miss", "über", "unter", "wider")
 FULL = {  # verb: tense: ich du er wir ihr sie
     "sein": {"Präsens": "bin bist ist sind seid sind",
@@ -277,9 +278,10 @@ def past(verb):
 
 def takes_ge(verb):
     """False for besuchen, verstehen, studieren."""
-    return not (verb.endswith("ieren") and verb not in STRONG and len(verb) > 7) and not (
-        any(verb.startswith(prefix) and len(verb) - len(prefix) >= 4 for prefix in WITHOUT_GE)
-        and verb not in ("geben", "gehen", "essen", "erben"))
+    if verb in INSEPARABLE or verb.endswith("ieren") and verb not in STRONG and len(verb) > 7:
+        return False
+    return verb in ("geben", "gehen", "essen", "erben") or not any(
+        verb.startswith(prefix) and len(verb) - len(prefix) >= 4 for prefix in WITHOUT_GE)
 
 
 def regular_participle(verb):

@@ -11,6 +11,7 @@ from difflib import SequenceMatcher
 
 from casetrainer import coach_b2, core, german
 from casetrainer.coach_parts import FOLD, Blank, Reason, distance, join, plain, words_of
+from casetrainer.sentences import MARK
 
 TENSES = {"Präsens": "the Präsens", "Präteritum": "the Präteritum",
           "Konjunktiv II": "the Konjunktiv II", "Partizip II": "the Partizip II",
@@ -19,19 +20,20 @@ TENSES = {"Präsens": "the Präsens", "Präteritum": "the Präteritum",
 FINITE = ("Präsens", "Präteritum", "Konjunktiv II", "imperative")
 CASE_QUESTIONS = {"Nominativ": "**wer?** (who or what does it)",
                   "Akkusativ": "**wen?** (who or what it is done to)",
-                  "Dativ": "**wem?** (to whom, for whom)", "Genitiv": "**wessen?** (whose)"}
+                  "Dativ": "**wem?** (to whom)", "Genitiv": "**wessen?** (whose)"}
 PREPOSITIONS = {
     "Akkusativ": "bis, durch, für, gegen, ohne, um",
     "Dativ": "aus, außer, bei, gegenüber, mit, nach, seit, von, zu",
     "Genitiv": "wegen, während, trotz, statt, innerhalb, außerhalb",
     "Wechsel": "an, auf, hinter, in, neben, über, unter, vor, zwischen",
 }
+TWO_WAY = ("Akkusativ", "Dativ")
 PREP_NAMES = {"akk": "Akkusativ", "dat": "Dativ", "gen": "Genitiv", "wechsel": "Wechsel"}
 
 # Which form a quiz asks for, where the word itself leaves it open (besucht: Präsens or Partizip?)
-EXPECTED = {"100": "Präsens", "110": "imperative", "237": "Partizip II", "250": "Präteritum",
-            "260": "infinitive", "340": "Partizip II", "380": "Partizip II",
-            "305": ("Präsens", "Präteritum", "Partizip II")}
+EXPECTED = {"100": "Präsens", "105": "Präsens", "110": "imperative", "250": "Präteritum",
+            "260": "infinitive", "305": ("Präsens", "Präteritum", "Partizip II"),
+            **dict.fromkeys(("237", "340", "380", "400", "410", "445"), "Partizip II")}
 EXPECTED_FORM = {"Perfekt": "Partizip II", "Präteritum": "Präteritum", "modal verb": "infinitive",
                  "imperative": "imperative"}
 IN_ORDER_TO = {"um ... zu": "in order to", "ohne ... zu": "without doing something",
@@ -88,6 +90,12 @@ def _exists(word):
             or word in german.SHORT or bool(german.determiner(word)) or bool(german.pronoun(word)))
 
 
+def _is_an_answer(quiz, text):
+    """Another answer of the same quiz is a word of its own: Hunde is not a misspelled Hände."""
+    return any(text == plain(option) for question in quiz.questions
+               for part in question["answer"].split(",") for option in part.split("/"))
+
+
 def _typo(blank):
     """One or two letters differ in a longer word."""
     typed = plain(blank.typed)
@@ -136,12 +144,13 @@ def _wrong_cell(shown, typed, need):
     if other and not here:
         return (f"{shown} is {_cells(other)}. The case is right, but this noun is "
                 f"{_kind(genders)}.")
-    if here and not other:
+    if here and not other and (len(genders) == 1 or here == typed):
         names = join([name for name in german.CASES if name in {c for c, _g in here}], "or")
         return f"{shown} is the {names}. This sentence needs the {case}."
     kind = _kind(genders)
     wanted = f"the {case} in the plural" if kind == "plural" else f"the {case} for a {kind} noun"
-    return f"{shown} is {_cells(here | other or typed)}. Here you need {wanted}."
+    found = here | other if len(genders) == 1 else typed
+    return f"{shown} is {_cells(found or typed)}. Here you need {wanted}."
 
 
 def _determiner(blank):
@@ -150,6 +159,8 @@ def _determiner(blank):
     if typed is None or right is None:
         return None
     shown, need = f"**{blank.typed.lower()}**", needed(right[1], blank.tags)
+    if blank.tags.get("quiz") == "245":  # after a two-way preposition only two cases matter
+        typed = typed[0], {cell for cell in typed[1] if cell[0] in TWO_WAY} or typed[1]
     fits = need is not None and any((need[0], gender) in typed[1] for gender in need[1])
     if typed[0] != right[0]:
         names = [german.shown_stem(stem) for stem in (typed[0], right[0])]
@@ -170,8 +181,8 @@ def _nicht_or_kein(blank):
         return Reason("**nicht** cannot replace an article. A noun with ein, or without any "
                       "article, takes **kein-**.")
     if typed.startswith("kein") and right == "nicht":
-        return Reason("**kein-** only stands in front of a noun without der, die, das. "
-                      "Everything else takes **nicht**.")
+        return Reason("**kein-** only stands in front of a noun, and never together with der, "
+                      "die, das or a word like mein. Everything else takes **nicht**.")
     return None
 
 
@@ -185,21 +196,26 @@ def _with_article(text):
 def _contraction(blank):
     """zum / zur, im / ins, and the long forms."""
     prep, article = _with_article(blank.typed)
-    wanted, target = _with_article(blank.right)
+    right = next((option for option in blank.options if _with_article(option)[0] == prep),
+                 blank.right)  # zur Schule or in die Schule: compare in der with in die
+    wanted, target = _with_article(right)
     if not prep or not wanted:
         return None
     if (prep, article) == (wanted, target):
         return Reason(f"Not wrong, but German normally shortens **{prep} {article}** to "
-                      f"**{blank.right}**.", True)
+                      f"**{right}**.", True)
     shown = ""
     if plain(blank.typed) in german.SHORT:
         shown = f"**{blank.typed.lower()}** = {prep} + {article}. "
     if prep != wanted:
         return Reason(f"{shown}This phrase takes **{wanted}**, not {prep}.")
-    need = needed(german.DEFINITE[target], blank.tags)
+    tags = blank.tags if right == blank.right else \
+        {**blank.tags, "case": "Akkusativ" if target in ("die", "das", "den") else "Dativ"}
+    need = needed(german.DEFINITE[target], tags)
     if need is None or article == target:
         return None
-    return Reason(shown + _wrong_cell(f"**{article}**", german.DEFINITE[article], need))
+    cells = {cell for cell in german.DEFINITE[article] if cell[0] in TWO_WAY}
+    return Reason(shown + _wrong_cell(f"**{article}**", cells, need)) if cells else None
 
 
 def _relative(blank):
@@ -443,6 +459,8 @@ def _verb(blank):
         return Reason(f"The prefix **{prefix}** already stands at the end. Type only "
                       f"**{blank.right}**.", True)
     wanted = _expected(blank.tags, forms[right])
+    if right == verb != "lassen" and blank.tags.get("quiz") in ("365", "367", "400", "410"):
+        wanted = {("infinitive", "")}
     if typed in (f"zu {verb}", german.with_zu(verb)) and right == verb and (
             wanted is None or ("infinitive", "") in wanted):
         return Reason("No **zu** here: this construction takes the plain infinitive.")
@@ -456,9 +474,12 @@ def _verb(blank):
 def _no_such_form(verb, typed, wanted):
     """A participle put together wrongly, or an irregular verb treated as a regular one."""
     text = _participle(verb, typed) if "Partizip II" in {tense for tense, _p in wanted} else ""
-    if not text and typed in german.irregular_guesses(verb):
-        text = (f"**{typed}** follows the regular rule, but {verb} is irregular: "
-                f"**{_principal_parts(verb)}**.")
+    guesses = german.irregular_guesses(verb)
+    if not text and typed in guesses:
+        start = "is not the participle:" \
+            if guesses[typed] == "Partizip II" and typed.endswith("en") else \
+            "follows the regular rule, but"
+        text = f"**{typed}** {start} {verb} is irregular: **{_principal_parts(verb)}**."
     return text
 
 
@@ -480,7 +501,10 @@ def _zu_missing(verb, typed):
                                       right.replace("zu", "zu ", 1)):
         return Reason(f"With separable verbs **zu** goes inside the verb, in one word: "
                       f"**{right}**.")
-    return None
+    kinds = {tense for tense, _p in german.verb_forms(verb).get(typed, ())}
+    names = [name for tense, name in TENSES.items() if tense in kinds]
+    return Reason(f"**{typed}** is {join(names, 'or')}. Here you need the infinitive with **zu**: "
+                  f"**{right}**.") if names else None
 
 
 # ---------- nouns, adjectives, numbers ----------
@@ -488,6 +512,9 @@ def _named(prompt):
     """The word in brackets at the end of a question: '(Student)', '(alt)'."""
     found = re.search(r"\(([\wäöüÄÖÜß]+)\)\s*$", prompt)
     return found.group(1) if found else ""
+
+
+PLURAL_ENDINGS = ("", "e", "n", "en", "er", "nen", "s", "se")
 
 
 def _plural(blank):
@@ -501,7 +528,8 @@ def _plural(blank):
         return Reason(f"**{one}** is the singular.")
     stem = one.lower().translate(FOLD)
     ends = [word.translate(FOLD)[len(stem):] for word in (typed, right)]
-    if all(word.translate(FOLD).startswith(stem) for word in (typed, right)) and ends[0] != ends[1]:
+    if ends[0] != ends[1] and ends[0] in PLURAL_ENDINGS and all(
+            word.translate(FOLD).startswith(stem) for word in (typed, right)):
         shown = [f"**-{end}**" if end else "no ending" for end in ends]
         return Reason(f"The plural of {one} has {shown[1]}, not {shown[0]}."
                       if ends[0] else f"The ending is missing: {shown[1]}.")
@@ -530,7 +558,7 @@ def _comparison(blank):
     typed, right = plain(blank.typed), plain(blank.right)
     if not base or blank.tags.get("quiz") != "230" or not form:
         return None
-    top = right.endswith(("ste", "sten", "test"))
+    top = right.endswith(("ste", "sten", "ßte", "ßten"))
     more = german.COMPARED.get(base, "")
     if typed.startswith("mehr ") and not top:
         return Reason("German does not compare with **mehr**: the adjective takes **-er**.")
@@ -564,6 +592,26 @@ COMPOUND = re.compile(r"(da|wo)(r?)(an|auf|aus|bei|durch|für|gegen|in|mit|nach|
                       r"vor|zu)$")
 
 
+def _people_or_things(blank):
+    """auf wen, but worauf and darauf."""
+    typed, right, kind = plain(blank.typed), plain(blank.right), blank.tags.get("kind", "")
+    found = COMPOUND.match(right)
+    if kind not in ("people", "wo-compound", "da-compound"):
+        return None
+    if found and typed == found.group(3):
+        return Reason(f"The preposition is right, but for a thing it needs **{found.group(1)}** in "
+                      f"front of it: **{right}**.")
+    if kind == "people" and COMPOUND.match(typed):
+        return Reason("Words with **wo** and **da** are only for things. For a person the "
+                      f"preposition stays on its own: **{right}**.")
+    if typed in german.SMALL_WORDS and not COMPOUND.match(typed):
+        return Reason(f"**{typed}** does not fit here. The verb in brackets takes "
+                      f"**{found.group(3) if found else right}**."
+                      if kind != "da-compound" else f"**{typed}** does not fit here. The word in "
+                      f"brackets is **{found.group(3)}**, so you need **{right}**.")
+    return None
+
+
 def _da_wo(blank):
     """darauf / worauf, auf was."""
     typed, right = plain(blank.typed), plain(blank.right)
@@ -583,6 +631,15 @@ def _da_wo(blank):
     return None
 
 
+def _split_prefix(blank):
+    """The second blank of a separable verb: an, auf and zu are prefixes here, not prepositions."""
+    verb = _infinitive_of(blank.prompt)
+    if blank.tags.get("quiz") != "220" or not blank.tags["blank"] or \
+            not verb.startswith(plain(blank.right)):
+        return None
+    return Reason(f"The verb is **{verb}**, so its prefix is **{blank.right}**.")
+
+
 def _small_word(blank):
     """wenn / als / wann, seit / vor, wo / wohin: what both words mean."""
     typed, right = plain(blank.typed), plain(blank.right)
@@ -595,14 +652,16 @@ def _small_word(blank):
                       f"word: **{pair}**.")
     phrase = blank.tags.get("structure", "")
     if phrase.startswith(right) and phrase in IN_ORDER_TO:
-        return Reason(f"**{typed}** = {words[typed]}. Here you need **{phrase}** "
-                      f"({IN_ORDER_TO[phrase]}).")
+        mine = f"{typed.removeprefix('an')} ... zu"
+        mine = f"**{mine}** = {IN_ORDER_TO[mine]}" if mine in IN_ORDER_TO else \
+            f"**{typed}** = {words[typed]}"
+        return Reason(f"{mine}. Here you need **{phrase}** ({IN_ORDER_TO[phrase]}).")
     return Reason(f"**{typed}** = {words[typed]}. **{right}** = {words[right]}.")
 
 
 # ---------- one blank ----------
-RULES = (_nicht_or_kein, _number, _contraction, _helper, _verb, _da_wo, _plural, _weak_noun,
-         _comparison, _pronoun)
+RULES = (_split_prefix, _nicht_or_kein, _number, _contraction, _helper, _verb, _people_or_things,
+         _da_wo, _plural, _weak_noun, _comparison, _pronoun)
 
 
 def _special_rules(quiz):
@@ -617,9 +676,10 @@ def _special_rules(quiz):
 
 def _blank_reason(quiz, blank):
     """The first rule that has something certain to say about one blank."""
-    rules = (_capitals, *_special_rules(quiz), _umlaut, _too_much, _small_word, _typo)
+    spelling = () if _is_an_answer(quiz, plain(blank.typed)) else (_typo,)
+    rules = (_capitals, *_special_rules(quiz), _umlaut, _too_much, _small_word, *spelling)
     if quiz.cfg.lang != "de":
-        rules = (_capitals, _umlaut, _too_much, _typo)
+        rules = (_capitals, _umlaut, _too_much, *spelling)
     return next((found for found in (rule(blank) for rule in rules) if found), None)
 
 
@@ -692,8 +752,9 @@ def _fill(quiz, question, given):
 # ---------- sentences ----------
 def _closest(quiz, question, given):
     """The accepted sentence that is most like the typed one, as words."""
-    mark = " / " if quiz.type_id == "dictation" else "~~"
-    variants = [words_of(text) for text in question["answer"].split(mark)]
+    mark = " / " if quiz.type_id == "dictation" else MARK
+    variants = [words_of(text)
+                for text in (*question["answer"].split(mark), *question.get("also", ()))]
     typed = [quiz.norm(word) for word in words_of(given)]
     return max(variants, key=lambda words: (
         Counter(typed) == Counter(quiz.norm(word) for word in words),
@@ -765,7 +826,7 @@ def _asked_case(prompt, typed, right):
     word = found.group(1).lower() if found else ""
     group = next((case for case, names in PREPOSITIONS.items()
                   if word in names.split(", ")), "")
-    if group == "Wechsel" and right in ("Akkusativ", "Dativ"):
+    if group == "Wechsel" and right in TWO_WAY:
         where = "a place (wo?)" if right == "Dativ" else "a direction (wohin?)"
         return Reason(f"**{word}** is a two-way preposition. This is {where}, so {right}.")
     if group == right:

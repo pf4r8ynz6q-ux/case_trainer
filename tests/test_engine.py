@@ -267,8 +267,29 @@ def test_word_order_alternatives_use_the_same_pieces(env):
             continue
         for question in quiz.questions:
             variants = [sorted(quiz.norm(variant).split())
-                        for variant in question["answer"].split("~~")]
+                        for variant in (*question["answer"].split("~~"), *question["also"])]
             assert all(words == variants[0] for words in variants), (quiz.id, question["answer"])
+
+
+def test_unusual_word_orders_count_but_are_not_shown(env):
+    """'Fußball spielen wir am Samstag' is right; the solution teaches the usual orders. Each
+    extra order is accepted, listed once, and never part of the solution."""
+    cfg, quizzes = env
+    quiz = quizzes["115_a1_a2_word_order"]
+    idx = next(i for i, q in enumerate(quiz.questions) if q["prompt"].startswith("wir spielen"))
+    feedback = Round(quiz, cfg, [idx]).grade(["Fußball spielen wir am Samstag."])
+    assert feedback.ok and "Fußball spielen" not in quiz.answer_text(quiz.questions[idx])
+    found = 0
+    for quiz in quizzes.values():
+        if quiz.type_id not in ("word_order", "combine"):
+            continue
+        for question in quiz.questions:
+            every = [quiz.norm(text) for text in (*question["answer"].split("~~"),
+                                                  *question["also"])]
+            assert len(every) == len(set(every)) and not any("+" in text for text in every)
+            assert all(quiz.check(question, [text]) for text in question["also"])
+            found += len(question["also"])
+    assert found > 50
 
 
 def test_listening_needs_the_website(env):

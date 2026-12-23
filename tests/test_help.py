@@ -60,7 +60,7 @@ def test_every_question_has_hints_that_do_not_give_the_answer_away(quizzes):
                 assert len(steps) == (len(question["options"]) > 2), where
             else:
                 assert 1 <= len(steps) <= 2 and all(steps), where
-            assert not any(re.search(r"[{}]|None", text) for text in steps), where
+            assert not any(re.search(r"[{}]|None|\b1 letters", text) for text in steps), where
             assert not given_away(quiz, question, steps), where
 
 
@@ -173,6 +173,30 @@ def test_right_answers_need_no_explanation(quizzes):
      "getrinkt follows the regular rule, but trinken is irregular: trinken, trank, getrunken."),
     ("210", "Sie fährt mit [dem Bus]", ["Akkusativ"], "mit takes the Dativ."),
     ("365", "Ich habe keine Lust, heute", ["kochen"], "The zu is missing."),
+    ("365", "Er will nicht", ["aufstehst"],
+     "aufstehst is the Präsens. Here you need the infinitive."),
+    ("365", "Es ist schwer, das Rauchen", ["aufgegeben"],
+     "aufgegeben is the Partizip II. Here you need the infinitive with zu: aufzugeben."),
+    ("365", "Er ging, ___ ein Wort", ["um", "zu"],
+     "(2) is right.\n(1) um ... zu = in order to. Here you need ohne ... zu (without doing "
+     "something)."),
+    ("135", "Wo ist ___ Freundin", ["seinen"],
+     "seinen is Akkusativ for masculine nouns and Dativ in the plural. Here you need the "
+     "Nominativ for a feminine or plural noun."),
+    ("217", "Ich gehe ___ Arzt", ["zur"],
+     "zur = zu + der. der is Dativ for feminine nouns. The case is right, but this noun is "
+     "masculine or neuter."),
+    ("217", "Sie geht ___ Schule", ["in der"],  # in die Schule counts, too
+     "der is the Dativ. This sentence needs the Akkusativ."),
+    ("220", "Ich ___ jeden Morgen um sechs", ["stehe", "an"],
+     "(1) is right.\n(2) The verb is aufstehen, so its prefix is auf."),
+    ("230", "Mein Bruder ist am", ["groß"],
+     "groß is the basic form. This sentence needs the superlative (-ste, am -sten)."),
+    ("330", "___ wem sprichst du", ["Damit"],
+     "Words with wo and da are only for things. For a person the preposition stays on its own: "
+     "mit."),
+    ("330", "Ich bin ___ einverstanden", ["mit"],
+     "The preposition is right, but for a thing it needs da in front of it: damit."),
     ("115", "ich komme aus Kanada", ["ich aus Kanada komme"],
      "All the words are right, only the order is not. It is right up to ich, then comes komme."),
 ])
@@ -184,11 +208,14 @@ def test_explanations_name_the_mistake(quizzes, number, prompt, given, text):
 @pytest.mark.parametrize("number, prompt, given, text", [
     ("340", "Das Fenster ___ schon", ["ist", "geöffnet", "geworden"], "In the passive"),
     ("400", "Kinder wollen", ["worden"], "worden is a participle. Here you need the infinitive"),
-    ("402", "So viel Lärm", ["man"], "man is only the Nominativ. This sentence needs einen."),
+    ("402", "So viel Lärm", ["man"], "(Dativ). This sentence needs the Akkusativ."),
     ("402", "Die Formulare", ["sind", "zu abgeben"], "in one word: abzugeben."),
     ("402", "Zum Glück", ["lösig"], "The ending is -bar"),
     ("405", "„Ich bin krank", ["ist"], "Here you need the Konjunktiv I: sei."),
-    ("405", "„Ich komme später", ["käme"], "käme is the Konjunktiv II. It is only used where"),
+    ("405", "„Ich komme später", ["käme"], "käme is the Konjunktiv II. Written German uses it"),
+    ("405", "„Wir haben keine Zeit", ["hatten"], "Here you need the Konjunktiv II: hätten."),
+    ("405", "Es ___ die Königin", ["gelebt"], "Here you need the Konjunktiv I: lebe."),
+    ("410", "Ihr ___ uns doch fragen", ["konntet", "können"], "hätte or wäre: here hättet."),
     ("405", "„Wir haben keine Zeit", ["haben"], "haben would look like the normal form."),
     ("405", "„Wir haben keine Zeit", ["habe"], "habe is singular"),
     ("405", "„Wann fährt", ["fährt ab"], "the verb stands in one word"),
@@ -201,6 +228,9 @@ def test_explanations_name_the_mistake(quizzes, number, prompt, given, text):
     ("440", "Sein Auto steht", ["soll"], "people say so. Here you need: the speaker is sure."),
     ("445", "Der Autofahrer", ["umfahren"], "This verb is separable here"),
     ("445", "Er hat den Vertrag", ["untergeschrieben"], "This verb is inseparable here"),
+    ("445", "Die Lehrerin", ["wiederholen"], "Here you need the Partizip II."),
+    ("445", "Wir haben die Baustelle", ["umfahrt"], "just like the infinitive: umfahren."),
+    ("455", "Die Firma, für", ["das"], "The preposition decides the case, the noun before"),
     ("450", "___ seiner Krankheit", ["Weil"], "In front of a noun you need a preposition: wegen."),
     ("455", "Er hat mir geholfen", ["was"], "With was it becomes one word: wofür."),
     ("455", "Die Frau, ___ Sohn", ["dessen"], "deren with a feminine noun or a plural."),
@@ -208,6 +238,15 @@ def test_explanations_name_the_mistake(quizzes, number, prompt, given, text):
 def test_explanations_for_b2(quizzes, number, prompt, given, text):
     """The rules of coach_b2.py, one example each."""
     assert text in why(quizzes, number, prompt, *given)
+
+
+@pytest.mark.parametrize("number, prompt, given", [
+    ("130", "die Hand", "Hunde"), ("230", "Im Winter ist es", "älter"),
+    ("402", "Seine Handschrift", "lösbar"), ("120", "Die Woche hat", "siebten")])
+def test_another_word_is_no_spelling_mistake(quizzes, number, prompt, given):
+    """Hunde is not a misspelled Hände: no 'Only the spelling is off', and not 'Almost!'."""
+    reason = coach.why(quizzes[number], ask(quizzes[number], prompt), [given])
+    assert reason is None or not reason.close and "spelling" not in reason.text
 
 
 def test_b2_rules_know_every_verb_of_their_quizzes(quizzes):

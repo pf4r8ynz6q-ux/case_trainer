@@ -284,7 +284,7 @@ Words are grouped into small themed decks. Progress is shared by all vocabulary 
 
 A "complete" deck has no cards of its own. It lists other decks with `include = stem, stem` under `[quiz]` (file names without `.ini`; nesting works) and the plugin merges their cards without duplicates. Use the same trick to build your own mixed decks, for example only the verb decks. Keep an English prompt mapped to the same German answer in every deck.
 
-Word-order lines look like `chunk / chunk / chunk | structure | English | note`. Chunk marks (`/`) are removed to build the sentence, punctuation and capitals are not checked, and alternative correct orders can be added with `~~` (`a b c ~~ a c b`). Plugins loaded from `plugins/` can only import modules that `casetrainer/core.py` already imports (such as `re` and `random`), because the packaged exe bundles just those.
+Word-order lines look like `chunk / chunk / chunk | structure | English | note`. Chunk marks (`/`) are removed to build the sentence, punctuation and capitals are not checked, and alternative correct orders can be added with `~~` (`a b c ~~ a c b`). An order after `~~ +` is correct but unusual: it counts when somebody types it, but the solution does not show it (`a b c ~~ + c a b`). Plugins loaded from `plugins/` can only import modules that `casetrainer/core.py` already imports (such as `re` and `random`), because the packaged exe bundles just those.
 
 ---
 
@@ -369,7 +369,7 @@ This compiles `app.py` using PyInstaller into `dist\CaseTrainer.exe` alongside t
 
 Author:             Jason Senecal
 Last Update:        11.12.26
-Version:            2.10
+Version:            2.11
 Latest Change:      Heavy refactor with Opus to optimize performance, mobile experience, and grammar guide.
 
 ## Website

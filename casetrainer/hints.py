@@ -46,11 +46,16 @@ def _nudge(quiz, question):
 
 
 # ---------- small helpers ----------
+def _count(word):
+    """'1 letter', '8 letters'."""
+    return f"{len(word)} letter{'' if len(word) == 1 else 's'}"
+
+
 def _letters(word):
     """'It starts with gega… and has 8 letters', or the same for every word of the answer."""
     words = word.split()
     if len(words) == 1:
-        return f"It starts with **{_start(word)}** and has {len(word)} letters."
+        return f"It starts with **{_start(word)}** and has {_count(word)}."
     parts = [_short(part) for part in words]
     return f"{len(words)} words: {', '.join(parts)}."
 
@@ -58,7 +63,7 @@ def _letters(word):
 def _first(word):
     """'It starts with g and has 8 letters'."""
     count = len(word.split())
-    size = f"has {len(word)} letters" if count == 1 else f"has {count} words"
+    size = f"has {_count(word)}" if count == 1 else f"has {count} words"
     return f"It starts with **{word[0]}** and {size}."
 
 
@@ -72,7 +77,7 @@ def _short(word):
     """'gega… (8 letters)', for a row of several blanks."""
     first, _space, rest = word.partition(" ")
     text = f"**{first} {MORE}** ({len(word.split())} words)" if rest else \
-        f"**{_start(word, 2)}** ({len(word)} letters)"
+        f"**{_start(word, 2)}** ({_count(word)})"
     return text.replace(" ", NBSP)
 
 
