@@ -134,7 +134,7 @@ def _penalty(rows):
         points += sum(len(run) - 2 for run in re.findall("0{5,}|1{5,}", line))
         points += 40 * len(re.findall("(?=10111010000|00001011101)", line))
     for upper, lower in zip(rows, rows[1:]):
-        points += 3 * sum(upper[x:x + 2] == lower[x:x + 2] in ("00", "11")
+        points += 3 * sum(upper[x:x + 2] in ("00", "11") and upper[x:x + 2] == lower[x:x + 2]
                           for x in range(len(rows) - 1))
     dark = sum(row.count("1") for row in rows) / len(rows) ** 2
     return points + 10 * int(abs(dark - .5) * 20)
