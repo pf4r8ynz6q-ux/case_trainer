@@ -12,13 +12,20 @@
     <button class="danger">Switch off</button>
   </form>
   {% elif pending %}
-  <p>1. In an authenticator app (any TOTP app), add an account with this key:</p>
-  <p><code>{{ spaced }}</code></p>
-  <p class="small muted">On a phone you can also <a href="{{ link }}">open it directly in the app</a>. Type the key by hand if that does not work; it is the same thing.</p>
-  <p>2. Type the 6-digit code the app shows now:</p>
+  <h2>1. Add this account to your app</h2>
+  <p>You need an authenticator app, for example Passwords on an iPhone, Google Authenticator or 1Password.</p>
+  <div class="qr">
+    <p>Scan this code with the camera of your phone, or from inside the app:</p>
+    <svg viewBox="0 0 {{ code.size }} {{ code.size }}" role="img" aria-label="QR code with your key" shape-rendering="crispEdges"><rect width="{{ code.size }}" height="{{ code.size }}" fill="#fff"/><path d="{{ code.path }}" fill="#000"/></svg>
+  </div>
+  <p class="same-device">Is the app on this device? <a href="{{ link }}">Open it directly in the app</a></p>
+  <p>Or type this key into the app:<br><code>{{ spaced }}</code></p>
+  <h2>2. Type the code from the app</h2>
+  <p>The app now shows a 6-digit code that changes every 30 seconds.</p>
   <form method="post" action="{{ url_for('twofactor.enable') }}">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-    <label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" required autofocus maxlength="10"></label>
+    {# no autofocus: it would scroll the QR code out of sight #}
+    <label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="10"></label>
     <button class="primary">Switch on</button>
   </form>
   {% else %}

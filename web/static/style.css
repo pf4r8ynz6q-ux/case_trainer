@@ -916,6 +916,16 @@ textarea:focus, select:focus { outline: none; border-color: var(--accent);
 
 .long { overflow-wrap: anywhere; }  /* an address on a phone */
 
+/* Two-factor login: a code to scan. A phone cannot scan its own screen, so it gets the link. */
+.qr svg { display: block; width: min(100%, 15rem); height: auto; margin: .6rem 0 1rem;
+  border-radius: 12px; border: 1px solid var(--edge); }
+@media (pointer: coarse) and (max-width: 600px) {
+  .qr { display: none; }
+  .same-device a { display: block; width: fit-content; margin-top: .5rem; padding: .7rem 1.1rem;
+    border-radius: 11px; background: var(--accent); color: var(--on-accent); font-weight: 600;
+    text-decoration: none; }
+}
+
 /* The welcome page: one card for each page of the app; the whole card is the link */
 .tour { max-width: 58rem; margin-left: auto; margin-right: auto; }
 .tour ul { list-style: none; margin: 1.1rem 0 1.4rem; padding: 0; display: grid; gap: .7rem;

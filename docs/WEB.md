@@ -86,8 +86,9 @@ With `CT_MAIL` / `CT_SMTP_*` set, the site
   switch off on the account page). Only a keyed hash of browser and network is stored;
 - supports **two-factor login** with any authenticator app (TOTP, RFC 6238, standard library
   only), eight one-time recovery codes shown once, replay protection, and a lockout after five
-  wrong codes. Without a QR library the page shows the key to type, plus an `otpauth://` link
-  for phones.
+  wrong codes. The page shows a QR code to scan, an `otpauth://` link for an app on the same
+  device (on phones instead of the code) and the key to type. `web/qr.py` draws the code on the
+  server without a library, so the key goes to no other service.
 
 Without mail settings none of the e-mail features appear and the site works as before
 (`reset-password` on the server). Tokens are random, stored only as SHA-256 hashes, single use

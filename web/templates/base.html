@@ -20,7 +20,7 @@
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>
 </head>
 {% from "_ui.html" import icon %}
-{% macro link(endpoints, target, name, label, short=None) -%}
+{% macro nav_item(endpoints, target, name, label, short=None) -%}
 <a href="{{ target }}"{% if request.endpoint in endpoints %} aria-current="page"{% endif %}>
   {{ icon(name) }}<span{% if short %} class="lbl-user"{% endif %}>{{ label }}</span>
   {%- if short %}<span class="lbl-short">{{ short }}</span>{% endif %}</a>
@@ -40,12 +40,12 @@
   <div id="site-menu" class="menu">
     <p class="menu-hello">Hello, <b>{{ g.user['username'] }}</b></p>
     <nav class="main-nav" aria-label="Main">
-      {{ link(['quiz.menu', 'quiz.play', 'quiz.results'], url_for('quiz.menu'), 'quiz', 'Quizzes') }}
-      {{ link(['quiz.stats'], url_for('quiz.stats'), 'stats', 'Statistics', 'Stats') }}
-      {{ link(['ref.index', 'ref.show_tab'], url_for('ref.index'), 'ref', 'Reference') }}
-      {{ link(['ref.guide'], url_for('ref.guide'), 'guide', 'Guide') }}
-      {{ link(['account.page', 'account.security', 'account.your_data', 'account.email', 'account.password', 'account.delete', 'access.page', 'twofactor.page'], url_for('account.page'), 'account', g.user['username'], 'Settings') }}
-      {% if g.user['role'] != 'user' %}{{ link(['panel.home', 'panel.users', 'panel.user', 'invites.invite', 'panel.notifications', 'panel.notification', 'panel.log'], url_for('panel.home'), 'admin', 'Admin') }}{% endif %}
+      {{ nav_item(['quiz.menu', 'quiz.play', 'quiz.results'], url_for('quiz.menu'), 'quiz', 'Quizzes') }}
+      {{ nav_item(['quiz.stats'], url_for('quiz.stats'), 'stats', 'Statistics', 'Stats') }}
+      {{ nav_item(['ref.index', 'ref.show_tab'], url_for('ref.index'), 'ref', 'Reference') }}
+      {{ nav_item(['ref.guide'], url_for('ref.guide'), 'guide', 'Guide') }}
+      {{ nav_item(['account.page', 'account.security', 'account.your_data', 'account.email', 'account.password', 'account.delete', 'access.page', 'twofactor.page'], url_for('account.page'), 'account', g.user['username'], 'Settings') }}
+      {% if g.user['role'] != 'user' %}{{ nav_item(['panel.home', 'panel.users', 'panel.user', 'invites.invite', 'panel.notifications', 'panel.notification', 'panel.log'], url_for('panel.home'), 'admin', 'Admin') }}{% endif %}
     </nav>
     <div class="tools">
       <form method="post" action="{{ url_for('account.theme') }}" class="inline">

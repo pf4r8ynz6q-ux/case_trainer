@@ -12,7 +12,7 @@ import time
 from flask import Blueprint, flash, g, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
 
-from web import auth, mailing, totp
+from web import auth, mailing, qr, totp
 from web.db import get_repo
 
 bp = Blueprint("twofactor", __name__)
@@ -137,9 +137,11 @@ def page():
         return redirect(url_for("account.security"))
     secret = g.user["totp_secret"]
     pending = bool(secret) and not g.user["totp_enabled"]
-    return render_template(
-        "twofactor.html", pending=pending, spaced=totp.spaced(secret) if pending else "",
-        link=totp.uri(secret, g.user["username"], "Case Trainer") if pending else "")
+    if not pending:
+        return render_template("twofactor.html", pending=False)
+    link = totp.uri(secret, g.user["username"], "Case Trainer")
+    return render_template("twofactor.html", pending=True, spaced=totp.spaced(secret), link=link,
+                           code=qr.drawing(link))
 
 
 @bp.post("/account/2fa/start")

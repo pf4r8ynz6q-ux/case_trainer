@@ -482,9 +482,10 @@ def test_the_page_script_gets_only_the_hints(app, client):
 def test_a_wrong_answer_is_explained(app, client):
     """The reason stands under the right answer; what was typed is escaped."""
     register(client)
-    post(client, "/start/500_vocab_a1_basics", page="/quizzes")
-    rnd, _parts = current_answer(app, 1)
-    typed = rnd.question["answer"] + "x"
+    typed = ""
+    while len(typed) < 6:  # one wrong letter in "neu" or "alt" is no near miss: draw again
+        post(client, "/start/500_vocab_a1_basics", page="/quizzes")
+        typed = current_answer(app, 1)[0].question["answer"] + "x"
     page = post(client, "/quiz", answer_form([typed]), page="/quizzes").get_data(as_text=True)
     assert "Almost!" in page and 'class="why"' in page and "<strong>" in page
     post(client, "/quiz", {"action": "exit"}, page="/quizzes")

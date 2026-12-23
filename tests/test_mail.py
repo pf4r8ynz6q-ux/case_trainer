@@ -376,6 +376,18 @@ def test_second_step_is_unreachable_without_the_password(client):
     assert client.get("/login/2fa").headers["Location"].endswith("/login")
 
 
+def test_the_set_up_page_links_to_the_authenticator_app(app, client):
+    """The link holds the same key as the text above it."""
+    register(client)
+    post(client, "/account/2fa/start", page="/account/2fa")
+    page = client.get("/account/2fa").get_data(as_text=True)
+    target = re.search(r'<a href="([^"]+)">Open it directly in the app</a>', page).group(1)
+    secret = repo_of(app).users.by_name("alice")["totp_secret"]
+    assert target.startswith("otpauth://totp/Case%20Trainer%3Aalice?")
+    assert f"?secret={secret}&amp;issuer=Case%20Trainer&amp;" in target
+    assert totp.spaced(secret) in page
+
+
 def test_switching_two_factor_off_needs_password_and_code(app, client):
     """Both the password and a current code are required."""
     register(client)
