@@ -145,7 +145,6 @@ def test_question_page_offers_the_link_only_after_answering(client):
 
 def test_missing_content_gives_empty_pages():
     """A language folder without cases.ini or guide.txt must not break start-up."""
-    from casetrainer import core  # pylint: disable=import-outside-toplevel
     cfg = core.Config()
     cfg.lang = "xx"
     (core.BASE / cfg.content_dir / "xx").mkdir(exist_ok=True)
