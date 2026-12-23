@@ -201,7 +201,7 @@ def test_reset_flow(app, client, outbox):
     mismatch = post(anonymous, path, {"new": NEW_PASSWORD, "confirm": "x"}, page=path)
     assert b"differ" in mismatch.data
     short = post(anonymous, path, {"new": "short", "confirm": "short"}, page=path)
-    assert b"at least 10" in short.data
+    assert b"at least 12" in short.data
     assert post(anonymous, path, {"new": NEW_PASSWORD, "confirm": NEW_PASSWORD},
                 page=path).status_code == 302
     assert anonymous.get(path).status_code == 400

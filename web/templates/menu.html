@@ -3,6 +3,15 @@
 {% block body %}
 <h1 class="hello">Hello, {{ g.user['username'] }}</h1>
 <p class="hello-sub">Pick a quiz to start.</p>
+{% if offer_passkey %}
+<section class="offer" data-passkey-offer aria-label="Suggestion" hidden>
+  <div><strong>Sign in faster next time</strong>
+    <p class="muted small">With a passkey you use Face ID, a fingerprint or the device PIN instead of typing your password. It is also safer. You can turn it on later, too: Settings, Security.</p></div>
+  <div class="buttons"><a class="button primary" href="{{ url_for('account.security') }}">Set up a passkey</a>
+    <button type="button" data-offer-close>Not now</button></div>
+</section>
+<script src="{{ url_for('static', filename='passkey.js') }}" defer></script>
+{% endif %}
 <section class="banner">
   {% if due and review %}
   <form method="post" action="{{ url_for('quiz.start', quiz_id=review.id) }}" class="inline">

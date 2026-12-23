@@ -10,14 +10,13 @@ from flask import (Blueprint, current_app, flash, g, redirect, render_template, 
                    session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from web import mailing, switches, turnstile
+from web import mailing, passwords, switches, turnstile
 from web.db import get_repo
 from web.mailer import valid_address
 
 bp = Blueprint("auth", __name__)
 
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.-]{3,30}$")
-MIN_PASSWORD, MAX_PASSWORD = 10, 128
 WINDOW_SECONDS = 15 * 60
 MAX_FAILS_PER_USER = 5
 MAX_FAILS_PER_IP = 30
@@ -33,17 +32,6 @@ def hash_password(password):
 def session_version(pw_hash):
     """Short fingerprint of the password hash; changing the password logs other devices out."""
     return hashlib.sha256(pw_hash.encode()).hexdigest()[:16]
-
-
-def password_problem(username, password):
-    """Why a new password is not acceptable, or None."""
-    if len(password) < MIN_PASSWORD:
-        return f"Use at least {MIN_PASSWORD} characters (a few words in a row is fine)."
-    if len(password) > MAX_PASSWORD:
-        return f"Use at most {MAX_PASSWORD} characters."
-    if password.lower() == username.lower():
-        return "The password must not be your username."
-    return None
 
 
 def create_user(users, username, password, email=None):
@@ -194,12 +182,14 @@ def register():
             mailing.send_verification(user)
             mailing.login_alert(user)  # records this browser; the first one sends nothing
             log_in(user)
+            session["offer_passkey"] = True  # the quiz menu suggests one, once
             if user["email"] and mailing.mail_on():
                 flash("We have sent you an e-mail. Open the link in it to confirm your address, "
                       "and we will send you a short introduction to the app.", "info")
             return redirect(url_for("quiz.menu"))
         flash(error, "error")
-    return render_template("register.html", needs_code=bool(config["INVITE_CODE"]))
+    return render_template("register.html", needs_code=bool(config["INVITE_CODE"]),
+                           typed=request.form)
 
 
 def _registration_error(form):
@@ -207,22 +197,20 @@ def _registration_error(form):
     config = current_app.config
     if config["INVITE_CODE"] and form.get("invite", "").strip() != config["INVITE_CODE"]:
         return "That invite code is not right."
-    return account_problem(form) or email_problem(form.get("email", "").strip())
+    email = form.get("email", "").strip()
+    return email_problem(email) or account_problem(form, email)
 
 
-def account_problem(form):
+def account_problem(form, email, role="user"):
     """What is wrong with the name and the passwords for a new account, or None."""
     username, password = form.get("username", "").strip(), form.get("password", "")
     if not USERNAME_RE.match(username):
         return "Usernames have 3-30 letters, digits, dots, dashes or underscores."
     if password != form.get("confirm", ""):
         return "The two passwords differ."
-    problem = password_problem(username, password)
-    if problem:
-        return problem
     if get_repo().users.by_name(username):
         return "That username is taken."
-    return None
+    return passwords.problem({"username": username, "email": email, "role": role}, password)
 
 
 def email_problem(email, own_id=None):

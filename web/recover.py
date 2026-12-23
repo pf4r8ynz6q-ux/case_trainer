@@ -4,8 +4,8 @@ import time
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
-from web import mailing, turnstile, welcome
-from web.auth import hash_password, password_problem, record_attempt, throttled
+from web import mailing, passwords, turnstile, welcome
+from web.auth import hash_password, record_attempt, throttled
 from web.db import get_repo
 
 bp = Blueprint("recover", __name__)
@@ -69,10 +69,9 @@ def reset(token):
         return _gone()
     if request.method == "POST":
         new = request.form.get("new", "")
-        problem = password_problem(user["username"], new)
-        if new != request.form.get("confirm", ""):
-            flash("The two passwords differ.", "error")
-        elif problem:
+        problem = "The two passwords differ." if new != request.form.get("confirm", "") \
+            else passwords.problem(user, new)
+        if problem:
             flash(problem, "error")
         elif get_repo().guard.take_token("reset", found.token_hash, time.time()) is None:
             return _gone()
@@ -83,7 +82,7 @@ def reset(token):
                 "The password of your account was just changed with a reset link."])
             flash("Password changed. Log in with the new one.", "info")
             return redirect(url_for("auth.login"))
-    return render_template("reset.html", token=token)
+    return render_template("reset.html", token=token, user=user)
 
 
 @bp.get("/verify/<token>")

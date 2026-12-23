@@ -98,7 +98,7 @@ def test_password_is_hashed_and_rules_apply(app, client):
     row = db_of(app).execute("SELECT pw_hash FROM users").fetchone()
     assert PASSWORD not in row["pw_hash"] and row["pw_hash"].split(":")[0] in ("scrypt", "pbkdf2")
     other = app.test_client()
-    assert b"at least 10" in register(other, "bob", "short").data
+    assert b"at least 12" in register(other, "bob", "short").data
     assert b"taken" in register(other, "Alice").data
     assert b"3-30" in register(other, "a b").data
 

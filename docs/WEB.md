@@ -53,7 +53,12 @@ read the same `cases.ini` and `guide.txt` as the desktop window, and the colours
 
 ## What is in place for security
 
-- Passwords: salted scrypt hashes; at least 10 characters; never stored or logged in clear text.
+- Passwords: salted scrypt hashes, never stored or logged in clear text. New ones have at least 12
+  characters (15 for admins) and are refused when they are easy to guess or known from a data leak
+  (`web/passwords.py`). For the leak check only the first five characters of the SHA-1 hash go to
+  `api.pwnedpasswords.com` ("Have I Been Pwned", no key needed). If that service does not answer
+  within 3 seconds, the password is accepted and the log says so. Old passwords keep working until
+  they are changed.
 - Login: five wrong passwords for one name (or 30 from one address) lock it for 15 minutes.
   Unknown names take as long as known ones, so the form does not reveal who has an account.
 - Sessions: signed, HttpOnly, SameSite=Lax and Secure cookies; a new session on every login;

@@ -1,18 +1,17 @@
 {% extends "base.html" %}
+{% import "_password.html" as box with context %}
 {% block title %}Create account{% endblock %}
 {% block body %}
 <section class="panel narrow">
   <h1>Create an account</h1>
   <form method="post">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-    <label>Username <input name="username" autocomplete="username" required autofocus
+    <label>Username <input name="username" value="{{ typed.username }}" autocomplete="username" required autofocus
            pattern="[A-Za-z0-9_.\-]{3,30}"></label>
     <p class="muted small">3-30 letters, digits, dots, dashes or underscores.</p>
-    <label>Password <input name="password" type="password" autocomplete="new-password" required minlength="10"></label>
-    <p class="muted small">At least 10 characters. A few words in a row is easier to remember than a short mix of symbols.</p>
-    <label>Repeat password <input name="confirm" type="password" autocomplete="new-password" required></label>
+    {{ box.new_password('password', 'Password', 'Repeat password', 'user') }}
     <label>E-mail address {% if not mail_on() %}(optional){% else %}(optional, needed to reset a forgotten password){% endif %}
-      <input name="email" type="email" autocomplete="email" maxlength="254"></label>
+      <input name="email" type="email" value="{{ typed.email }}" autocomplete="email" maxlength="254"></label>
     {% if needs_code %}
     <label>Invite code <input name="invite" autocomplete="off" {{ no_login }} required></label>
     {% endif %}

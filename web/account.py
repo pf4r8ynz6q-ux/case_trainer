@@ -10,9 +10,9 @@ from datetime import datetime
 from flask import Blueprint, flash, g, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
 
-from web import mailing, store
-from web.auth import (email_problem, hash_password, log_in, login_required, password_problem,
-                      record_attempt, throttled)
+from web import mailing, passwords, store
+from web.auth import (email_problem, hash_password, log_in, login_required, record_attempt,
+                      throttled)
 from web.db import get_repo
 
 bp = Blueprint("account", __name__, url_prefix="/account")
@@ -73,12 +73,13 @@ def password():
     if request.method == "GET":
         return render_template("account_password.html")
     form = request.form
-    problem = password_problem(g.user["username"], form.get("new", ""))
     if not check_password_hash(g.user["pw_hash"], form.get("current", "")):
-        flash("The current password is not right.", "error")
+        problem = "The current password is not right."
     elif form.get("new", "") != form.get("confirm", ""):
-        flash("The two new passwords differ.", "error")
-    elif problem:
+        problem = "The two new passwords differ."
+    else:
+        problem = passwords.problem(g.user, form.get("new", ""))
+    if problem:
         flash(problem, "error")
     else:
         users = get_repo().users

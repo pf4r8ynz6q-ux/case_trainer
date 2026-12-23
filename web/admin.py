@@ -9,7 +9,7 @@ import getpass
 import sys
 from datetime import datetime, timezone
 
-from web import auth, database_path, db, default_settings
+from web import auth, database_path, db, default_settings, passwords
 from web.mailer import valid_address
 
 COMMANDS = ["create-user", "reset-password", "set-email", "disable-2fa", "delete-user",
@@ -47,7 +47,9 @@ def _set_email(users, user, email):
 def _change_password(users, args):
     """create-user or reset-password."""
     password = _password()
-    problem = auth.password_problem(args.username, password)
+    account = users.by_name(args.username) or {"username": args.username, "email": args.value,
+                                               "role": "user"}
+    problem = passwords.problem(account, password)
     if problem:
         sys.exit(problem)
     if args.command == "create-user":

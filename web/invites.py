@@ -145,7 +145,7 @@ def join(token):
     if owner:
         return _accept(found, owner)
     if request.method == "POST":
-        problem = account_problem(request.form)
+        problem = account_problem(request.form, found["email"], "admin")
         if problem:
             flash(problem, "error")
         elif not data.take(found["id"]):

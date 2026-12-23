@@ -226,7 +226,7 @@ def test_mistakes_in_the_form_do_not_use_the_link_up(staffed, root, outbox):
     invite(root)
     guest, path = staffed.test_client(), link(outbox)
     for name, changes, said in (("nora", {"confirm": "something else"}, "two passwords differ"),
-                                ("nora", {"password": "short", "confirm": "short"}, "at least 10"),
+                                ("nora", {"password": "short", "confirm": "short"}, "at least 15"),
                                 (ALICE, {}, "username is taken"), ("n o", {}, "3-30 letters")):
         page = join(guest, path, name, **changes).get_data(as_text=True)
         assert said in page and f'value="{name}"' in page

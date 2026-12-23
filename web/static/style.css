@@ -953,3 +953,23 @@ textarea:focus, select:focus { outline: none; border-color: var(--accent);
 @media (hover: hover) { .tour li:has(a):hover { border-color: var(--accent);
   background: var(--accent-soft); } }
 [data-cb="contrast"] .tour li { border-width: 2px; }
+
+/* Choosing a password: four steps from weak to strong. The word next to the bar says the same. */
+.strength { display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem; margin: -.3rem 0 .35rem; }
+.strength[hidden] { display: none; }
+.strength span { height: .4rem; border-radius: 99px; background: var(--track); }
+.strength[data-level="1"] span:nth-child(-n+1) { background: var(--bad-fg); }
+.strength[data-level="2"] span:nth-child(-n+2) { background: var(--warn); }
+.strength[data-level="3"] span:nth-child(-n+3), .strength[data-level="4"] span { background: var(--ok-fg); }
+.strength-tip { margin: 0 0 .4rem; font-weight: 600; }
+.pw-tools { margin: .2rem 0 .6rem; }
+.pw-tools[hidden] { display: none; }
+
+/* The suggestion of a passkey after signing up */
+.offer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: .8rem 1.2rem; margin-bottom: 1rem; padding: 1rem 1.2rem; border-radius: 16px;
+  background: var(--accent-soft); border: 1px solid var(--edge); }
+.offer[hidden] { display: none; }
+.offer > div:first-child { flex: 1 1 18rem; }
+.offer p { margin: .25rem 0 0; color: var(--fg); }
+[data-cb="contrast"] .offer { border-width: 2px; }

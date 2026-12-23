@@ -6,6 +6,7 @@ from casetrainer import core
 from casetrainer.core import Quiz, register
 
 ARTICLE_GENDER = {"der": "masculine", "die": "feminine", "das": "neuter"}
+MAX_DEPTH = 6  # how many "complete" decks may include one another in a row
 RARE_PLURAL = "~"  # plural column: a plural exists (DWDS lists one) but is hardly ever used
 PLURAL_FORM = "pl"  # plural column: the card itself is a plural (die Eltern, die Nachrichten)
 
@@ -44,7 +45,7 @@ class VocabularyQuiz(Quiz):
         seen = {question["prompt"] for question in self.questions}
         folder = core.BASE / cfg.content_dir / cfg.lang
         for stem in (part.strip() for part in stems.split(",") if part.strip()):
-            if _depth >= 3:
+            if _depth >= MAX_DEPTH:
                 break
             other = VocabularyQuiz(folder / f"{stem}.ini", cfg, _depth + 1)
             for question in other.questions:

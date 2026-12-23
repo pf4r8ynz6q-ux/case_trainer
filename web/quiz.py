@@ -4,7 +4,7 @@ import re
 from datetime import datetime
 
 from flask import (Blueprint, abort, current_app, flash, g, make_response, redirect,
-                   render_template, request, url_for)
+                   render_template, request, session, url_for)
 
 from casetrainer import engine
 from casetrainer.engine import Round
@@ -126,7 +126,8 @@ def menu():
     review = cat.review_quiz()
     due = engine.due_count(cat.quizzes, history, cat.cfg.lang)
     return render_template("menu.html", shelves=build_shelves(cat, history, g.user["menu_open"]),
-                           due=due, review=review, daily=engine.DAILY)
+                           due=due, review=review, daily=engine.DAILY,
+                           offer_passkey=session.pop("offer_passkey", False))
 
 
 @bp.post("/quizzes/open")

@@ -32,6 +32,13 @@ def make_app(tmp_path, backend):
     return app
 
 
+@pytest.fixture(autouse=True)
+def no_leak_list(monkeypatch):
+    """The tests never ask the real list of leaked passwords (web/passwords.py): it is empty."""
+    from web import passwords  # pylint: disable=import-outside-toplevel
+    monkeypatch.setattr(passwords, "_leaked_hashes", lambda _start: [])
+
+
 @pytest.fixture(name="app")
 def app_fixture(tmp_path):
     """The website on SQLite (or on D1 when CT_TEST_BACKEND=d1)."""

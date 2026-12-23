@@ -42,6 +42,10 @@ PLURAL_FORM = "pl"  # card: the word is entered in the plural (die Eltern): plur
 PARSER_VERSION = 4  # cached results from an older parser are looked up again
 REVIEWED = {  # checked by hand: card -> why the DWDS result is not a mistake on the card
     "das Praktikum": "die Praktika is the standard plural (Duden); DWDS shows Praktiken too",
+    "der Handel": "no plural for trade; die Händel (quarrels) is a different word",
+    "die Beförderung": "die Beförderungen is normal for promotions at work",
+    "der Abgeordnete": "endings like an adjective: die Abgeordneten, but viele Abgeordnete",
+    "die künstliche Intelligenz": "adjective + noun, no entry of its own; it is die Intelligenz",
 }
 USAGE_LABELS = {"selten", "ch", "a", "d", "österr", "österreichisch", "schweiz", "schweizerisch",
                 "veraltet", "veraltend", "landschaftlich", "umgangssprachlich", "regional",

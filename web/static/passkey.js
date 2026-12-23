@@ -102,7 +102,18 @@ async function settingsPage(form) {
   }
 }
 
+// Quiz menu, once after signing up: a suggestion, only on devices that can do it.
+async function offerPasskey(box) {
+  box.querySelector("[data-offer-close]").addEventListener("click", () => {
+    box.remove();
+    document.getElementById("main").focus({ preventScroll: true });
+  });
+  box.hidden = !(await passkeysOnThisDevice());
+}
+
 document.addEventListener("DOMContentLoaded", () => {
+  const offer = document.querySelector("[data-passkey-offer]");
+  if (offer) { offerPasskey(offer); }
   const login = document.querySelector("[data-passkey-login]");
   if (login) { signInPage(login); }
   const setup = document.querySelector("[data-passkey-add]");

@@ -238,13 +238,13 @@ The file name starts with a number, and the number decides the order inside each
 | `100`-`199` | A1 grammar | `100`-`150`: present tense, articles in Nominativ and Akkusativ, modal verbs, question words, negation and imperative, word order basics, numbers/dates/time, noun gender, plurals, pronouns, possessives, gap texts, listening, reading |
 | `200`-`299` | A2 grammar | `200`-`275`: articles in all cases, dieser/jeder/welcher, possessives in all cases, adjective endings after der and ein, identify the case, prepositions, contractions (am, im, zum, ins ...), separable verbs, reflexive pronouns, comparatives, haben/sein, Partizip II, verb government, two-way prepositions, Präteritum, subordinate clauses, Futur, gap texts, listening, reading |
 | `300`-`399` | B1 grammar | `300`-`390`: adjective endings without an article, strong verbs (three forms), longer word order, genitive, relative pronouns, verb prepositions, da-/wo- compounds, Konjunktiv II, passive, combining sentences, cloze texts, wenn/als/wann, two-part connectors, time prepositions (listed under A2), zu + infinitive, lassen/brauchen, n-declension, indirect questions, Plusquamperfekt, listening, reading |
-| `400`-`499` | B2 grammar | free |
+| `400`-`499` | B2 grammar | `400`-`480`: passive and its alternatives, Konjunktiv I, Konjunktiv II of the past, participles before the noun, connectors, formal prepositions, adjectives and nouns with prepositions, noun-verb phrases, modal verbs for guessing, prefixes of both kinds, noun style, relative clauses, word order, cloze texts, listening, reading |
 | `500`-`599` | A1 vocabulary | `500`-`540`: basics, twelve starter decks, matching pairs |
 | `600`-`699` | A2 vocabulary | `600`-`640`: daily life, food, shopping, hobbies, travel, weather, verbs, small words, matching pairs |
 | `700`-`799` | B1 vocabulary | `700`-`720`: work, society and media, feelings, connectors, verbs |
-| `800`-`899` | B2 vocabulary | free |
-| `900`-`949` | Cumulative "complete" vocabulary decks | `900` A1, `910` A2, `920` B1 (`930` is free for B2) |
-| `950`-`998` | Mixed practice | `950` daily mix (vocabulary is a setting), `960` B1 grammar mix |
+| `800`-`899` | B2 vocabulary | `800`-`840`: business and work, politics and society, science and technology, health, opinions and character, connectors and phrases, verbs, matching pairs |
+| `900`-`949` | Cumulative "complete" vocabulary decks | `900` A1, `910` A2, `920` B1, `930` B2 |
+| `950`-`998` | Mixed practice | `950` daily mix (vocabulary is a setting), `960` B1 grammar mix, `965` B2 grammar mix |
 | `999` | Due for review (spaced repetition mix) | `999` |
 
 A "complete" deck includes other decks by file name (`include = ...`), so if you rename a deck, update the `include` lines too. Results are stored under the file name. If you do rename a quiz, add `"old_name": "new_name"` to `content/<lang>/renames.json` and the history is carried over the next time the app starts. That is how the move from the old two-digit numbers was done, and an old file left next to its renamed copy is ignored (the desktop app moves it to `content/<lang>/_replaced/`).
@@ -280,7 +280,8 @@ Words are grouped into small themed decks. Progress is shared by all vocabulary 
 | Starter (A1) | people and family, the body, rooms and furniture, greetings, colors, describing things, time, first verbs, question words and small words, clothes, animals and nature, classroom and office | 12-35 each |
 | A1 / A2 | everyday basics (`500`), work/health/daily life (`600`), food, shopping, hobbies, travel, weather, more verbs, small words (`605`-`635`) | 21-67 each |
 | B1 | work, society and media, feelings, connectors and adverbs, verbs (`700`-`720`) | 31-47 each |
-| Complete | `900` A1 complete, `910` A2 complete (A1 + A2), `920` B1 complete (everything) | 300 / 544 / 746 |
+| B2 | business and work, politics and society, science and technology, health, opinions and character, connectors and phrases, verbs (`800`-`830`) | 39-46 each |
+| Complete | `900` A1 complete, `910` A2 complete (A1 + A2), `920` B1 complete (A1 to B1), `930` B2 complete (everything) | 300 / 544 / 746 / 1,049 |
 
 A "complete" deck has no cards of its own. It lists other decks with `include = stem, stem` under `[quiz]` (file names without `.ini`; nesting works) and the plugin merges their cards without duplicates. Use the same trick to build your own mixed decks, for example only the verb decks. Keep an English prompt mapped to the same German answer in every deck.
 
@@ -290,7 +291,7 @@ Word-order lines look like `chunk / chunk / chunk | structure | English | note`.
 
 ## The Quiz Menu
 
-Quizzes are grouped by `level`: **Daily practice** (mixed rounds) first, then **A1**, **A2**, **B1**, each split into *Grammar and practice* and *Vocabulary* (vocabulary starts collapsed). Quizzes without a level go to **Other**. Use the "Show levels" check boxes to hide whole levels, click a heading (Quiz, Questions, Attempts, Best, Avg) to sort inside every group, and click again to reverse. Expanded/collapsed groups and hidden levels are remembered while the app is running.
+Quizzes are grouped by `level`: **Daily practice** (mixed rounds) first, then **A1**, **A2**, **B1**, **B2**, each split into *Grammar and practice* and *Vocabulary* (vocabulary starts collapsed). Quizzes without a level go to **Other**. Use the "Show levels" check boxes to hide whole levels, click a heading (Quiz, Questions, Attempts, Best, Avg) to sort inside every group, and click again to reverse. Expanded/collapsed groups and hidden levels are remembered while the app is running.
 
 ## Spaced Repetition and Due Review
 
@@ -369,7 +370,7 @@ This compiles `app.py` using PyInstaller into `dist\CaseTrainer.exe` alongside t
 
 Author:             Jason Senecal
 Last Update:        11.12.26
-Version:            2.11
+Version:            2.12
 Latest Change:      Heavy refactor with Opus to optimize performance, mobile experience, and grammar guide.
 
 ## Website

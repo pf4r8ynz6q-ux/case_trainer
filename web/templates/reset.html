@@ -1,14 +1,15 @@
 {% extends "base.html" %}
+{% import "_password.html" as box with context %}
 {% block title %}New password{% endblock %}
 {% block body %}
 <section class="panel narrow">
   <h1>Choose a new password</h1>
   <form method="post">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-    <label>New password <input name="new" type="password" autocomplete="new-password" required minlength="10" autofocus></label>
-    <label>Repeat new password <input name="confirm" type="password" autocomplete="new-password" required></label>
+    <input type="text" name="username" value="{{ user['username'] }}" autocomplete="username" hidden>
+    {{ box.new_password('new', 'New password', 'Repeat new password', user['role']) }}
     <button class="primary">Change password</button>
   </form>
-  <p class="muted small">At least 10 characters. Other devices are logged out when you do this.</p>
+  <p class="muted small">Other devices are logged out when you do this.</p>
 </section>
 {% endblock %}

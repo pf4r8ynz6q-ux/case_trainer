@@ -346,6 +346,23 @@ def test_other_correct_words_count_and_show_the_usual_one(env):
         assert feedback.ok is right and "die Fahrkarte, also: das Ticket" in feedback.detail
 
 
+def test_complete_decks_hold_every_word_up_to_their_level(env):
+    """Each complete deck has all cards of its level and of the levels below, and a word is the
+    same card in every deck (progress is matched by the English prompt)."""
+    _cfg, quizzes = env
+    decks = [quiz for quiz in quizzes.values() if quiz.type_id == "vocab"]
+    cards = {}
+    for deck in decks:
+        for question in deck.questions:
+            assert cards.setdefault(question["prompt"], question["answer"]) == question["answer"]
+    levels = ["A1", "A2", "B1", "B2"]
+    for complete in (deck for deck in decks if deck.cumulative):
+        below = levels[:levels.index(complete.level) + 1]
+        words = {question["prompt"] for deck in decks for question in deck.questions
+                 if not deck.cumulative and deck.level in below}
+        assert {question["prompt"] for question in complete.questions} == words, complete.id
+
+
 def test_vocabulary_in_the_daily_mix_is_a_setting(env):
     """One daily mix; the setting decides about vocabulary, also while a round is resumed."""
     cfg, quizzes = env

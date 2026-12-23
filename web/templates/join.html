@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_password.html" as box with context %}
 {% import "_ui.html" as ui with context %}
 {% block title %}Create your admin account{% endblock %}
 {% block body %}
@@ -12,9 +13,7 @@
     <label>Username <input name="username" value="{{ username }}" autocomplete="username" required autofocus
            pattern="[A-Za-z0-9_.\-]{3,30}"></label>
     <p class="muted small">3-30 letters, digits, dots, dashes or underscores.</p>
-    <label>Password <input name="password" type="password" autocomplete="new-password" required minlength="10"></label>
-    <p class="muted small">At least 10 characters. A few words in a row is easier to remember than a short mix of symbols.</p>
-    <label>Repeat password <input name="confirm" type="password" autocomplete="new-password" required></label>
+    {{ box.new_password('password', 'Password', 'Repeat password', 'admin') }}
     <button class="primary">Create admin account</button>
   </form>
   <p class="muted small">After this you turn on a passkey or two-factor login. The admin pages need one of them.</p>

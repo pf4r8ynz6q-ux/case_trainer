@@ -15,8 +15,8 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 from casetrainer import core
 from web import (access, account, auth, d1, db, invites, looks, mailer, mailing,
-                 notices, panel, passkey, pwa, quiz, recover, reference, security, switches,
-                 timing, turnstile, twofactor, welcome)
+                 notices, panel, passkey, passwords, pwa, quiz, recover, reference, security,
+                 switches, timing, turnstile, twofactor, welcome)
 from web.catalog import Catalog
 
 
@@ -121,6 +121,7 @@ def create_app(overrides=None):
     app.jinja_env.globals.update({  # what every template can use
         "mail_on": mailing.mail_on,
         "no_login": NO_LOGIN,
+        "passwords": passwords,
         "access_classes": access.classes,
         "announce_on": access.announce_on,
         "access_colours": access.colours,
