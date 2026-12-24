@@ -115,9 +115,9 @@ Most of these can be changed from **File > Settings** without editing the file.
 
 ---
 
-## Adding Quizzes
+## Adding Quizzes (Desktop App only)
 
-Add a new `.ini` file under `content/<Lang_Code>/`:
+For the Desktop executable, one can add a new `.ini` file under `content/<Lang_Code>/`:
 
 ```ini
 [quiz]
